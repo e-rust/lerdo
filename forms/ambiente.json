@@ -1,0 +1,95 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmAmbiente",
+    "caption": "Ambiente de treino",
+    "on_show": "form_show",
+    "on_close_query": "form_close_query",
+    "width": 780,
+    "height": 600,
+    "padding": 20,
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTitulo",
+        "text": "Ambiente de treino",
+        "height": 30,
+        "align": "top",
+        "style": "title"
+      },
+      {
+        "class": "Label",
+        "name": "lblExplica",
+        "text": "O Lerdo treina com um Python próprio, numa pasta só dele: nada é instalado no sistema. Escolha a placa que vai treinar e clique em Preparar (o download tem alguns GB).",
+        "wrap": true,
+        "height": 44,
+        "align": "top",
+        "style": "muted"
+      },
+      {
+        "class": "Label",
+        "name": "lblPlaca",
+        "height": 24,
+        "align": "top",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblAcelerador",
+        "text": "Treinar com",
+        "height": 22,
+        "align": "top",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "Layout",
+        "name": "lyAcelerador",
+        "height": 36,
+        "align": "top",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnPreparar",
+            "text": "Preparar",
+            "icon": "fluent:arrow-download",
+            "width": 140,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "style": "accent",
+            "on_click": "btnPreparar_click"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbAcelerador",
+            "items": "GPU AMD (ROCm);GPU NVIDIA (CUDA);Só CPU",
+            "item_index": 0,
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblEstado",
+        "wrap": true,
+        "height": 44,
+        "align": "top",
+        "margins": [0, 12, 0, 0]
+      },
+      {
+        "class": "ProgressBar",
+        "name": "pbAmbiente",
+        "max": 1,
+        "align": "top",
+        "margins": [0, 4, 0, 12]
+      },
+      {
+        "class": "Memo",
+        "name": "memLog",
+        "read_only": true,
+        "align": "client",
+        "style": "flat"
+      }
+    ]
+  }
+}

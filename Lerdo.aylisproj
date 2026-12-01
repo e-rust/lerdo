@@ -1,0 +1,59 @@
+{
+  "aylis_project": 1,
+  "name": "Lerdo",
+  "language": "rust",
+  "main_form": "frmPrincipal",
+  "forms": [
+    {
+      "name": "frmPrincipal",
+      "file": "forms/principal.json",
+      "auto_create": true
+    },
+    {
+      "name": "frmNovoProjeto",
+      "file": "forms/novo_projeto.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmProjeto",
+      "file": "forms/projeto.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmAmbiente",
+      "file": "forms/ambiente.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraMiniatura",
+      "file": "forms/framiniatura.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraCaixa",
+      "file": "forms/fracaixa.json",
+      "auto_create": false
+    }
+  ],
+  "theme": "themes/lerdo.json",
+  "font": "Inter",
+  "locale": "pt-BR",
+  "publish": {
+    "icon": "assets/images/lerdo_icone.png"
+  },
+  "render": {
+    "windows": "d2d",
+    "linux": "auto",
+    "macos": "auto",
+    "android": "auto",
+    "ios": "cpu"
+  },
+  "text": {
+    "windows": "core",
+    "linux": "core",
+    "macos": "core",
+    "android": "core",
+    "ios": "core",
+    "web": "layout"
+  }
+}

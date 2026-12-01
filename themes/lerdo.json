@@ -1,0 +1,14 @@
+{
+  "name": "Lerdo",
+  "base": "Aylis Light",
+  "colors": {
+    "primary": "#9333EA",
+    "primary_hover": "#A855F7",
+    "primary_pressed": "#7E22CE",
+    "primary_soft": "#9333EA1A",
+    "primary_container": "#F3E8FF",
+    "on_primary_container": "#581C87",
+    "selection": "#9333EA40",
+    "focus_ring": "#A855F7"
+  }
+}

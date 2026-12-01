@@ -1,0 +1,9 @@
+# O cache do Python do worker de treino.
+__pycache__/
+
+# Estado local da IDE do Aylis (a própria pasta tem um .gitignore; aqui por garantia).
+.aylis/*
+!.aylis/app-icon.ico
+
+# O que o publish do Aylis gera.
+dist/

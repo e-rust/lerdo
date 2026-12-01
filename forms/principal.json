@@ -1,0 +1,147 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmPrincipal",
+    "caption": "Lerdo",
+    "position": "screen_center",
+    "remember_placement": true,
+    "on_show": "form_show",
+    "on_close_query": "form_close_query",
+    "width": 1360,
+    "height": 860,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlLateral",
+        "width": 290,
+        "align": "left",
+        "padding": [12, 16, 12, 12],
+        "style": "sidebar",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblApp",
+            "text": "Lerdo",
+            "height": 30,
+            "align": "top",
+            "style": "title"
+          },
+          {
+            "class": "Label",
+            "name": "lblSubtitulo",
+            "text": "Classificação e detecção com o ONNX pronto no fim.",
+            "wrap": true,
+            "height": 40,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Button",
+            "name": "btnNovo",
+            "text": "Novo projeto",
+            "icon": "fluent:add",
+            "height": 38,
+            "align": "top",
+            "margins": [0, 8, 0, 12],
+            "style": "accent",
+            "on_click": "btnNovo_click"
+          },
+          {
+            "class": "Panel",
+            "name": "pnlAmbiente",
+            "height": 96,
+            "align": "bottom",
+            "margins": [0, 12, 0, 0],
+            "padding": 10,
+            "style": "card",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnAmbiente",
+                "text": "Ambiente",
+                "icon": "settings",
+                "align": "bottom",
+                "style": "outline",
+                "on_click": "btnAmbiente_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblAmbiente",
+                "text": "Verificando o ambiente de treino...",
+                "v_align": "leading",
+                "wrap": true,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "Button",
+            "name": "btnExcluir",
+            "text": "Excluir projeto",
+            "icon": "fluent:delete",
+            "align": "bottom",
+            "margins": [0, 8, 0, 0],
+            "enabled": false,
+            "style": "outline",
+            "on_click": "btnExcluir_click"
+          },
+          {
+            "class": "ListView",
+            "name": "lvProjetos",
+            "items": [
+              {
+                "title": "Nenhum projeto ainda",
+                "detail": "Clique em Novo projeto para começar."
+              }
+            ],
+            "on_change": "lvProjetos_change",
+            "on_item_click": "lvProjetos_item_click",
+            "align": "client",
+            "style": "flat"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyConteudo",
+        "align": "client",
+        "padding": 16,
+        "children": [
+          {
+            "class": "EmptyState",
+            "name": "esVazio",
+            "icon": "fluent:folder-open",
+            "title": "Nenhum projeto aberto",
+            "text": "Escolha um projeto na lista ao lado ou crie um novo.",
+            "action": "Novo projeto",
+            "on_action": "esVazio_action",
+            "align": "client",
+            "accent_color": "primary"
+          },
+          {
+            "class": "Frame",
+            "name": "frNovo",
+            "form": "frmNovoProjeto",
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "Frame",
+            "name": "frProjeto",
+            "form": "frmProjeto",
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "Frame",
+            "name": "frAmbiente",
+            "form": "frmAmbiente",
+            "align": "client",
+            "visible": false
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraMiniatura",
+    "transparent": true,
+    "width": 180,
+    "height": 196,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlCard",
+        "hover_fill": "primary/6",
+        "interactive": true,
+        "stroke": "text_muted/30",
+        "stroke_width": 1,
+        "align": "client",
+        "padding": 6,
+        "cursor": "pointer",
+        "style": "card",
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyRotulos",
+            "height": 38,
+            "align": "bottom",
+            "margins": [2, 4, 2, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblLegenda",
+                "text": "categoria",
+                "bold": true,
+                "height": 18,
+                "align": "top"
+              },
+              {
+                "class": "Label",
+                "name": "lblDetalhe",
+                "text": "arquivo.jpg",
+                "align": "client",
+                "style": "caption"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyFoto",
+            "align": "client",
+            "clip_children": true,
+            "children": [
+              {
+                "class": "Image",
+                "name": "imgFoto",
+                "align": "client",
+                "hit_test": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

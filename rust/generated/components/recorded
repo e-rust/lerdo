@@ -1,0 +1,26 @@
+{
+  "rust/fraCaixa": {
+    "nanos": 1796085503248000100,
+    "len": 464
+  },
+  "rust/fraMiniatura": {
+    "nanos": 1796085503246482300,
+    "len": 476
+  },
+  "rust/frmAmbiente": {
+    "nanos": 1796088258063451200,
+    "len": 7027
+  },
+  "rust/frmNovoProjeto": {
+    "nanos": 1796085720715116600,
+    "len": 7245
+  },
+  "rust/frmPrincipal": {
+    "nanos": 1796088320528664100,
+    "len": 8483
+  },
+  "rust/frmProjeto": {
+    "nanos": 1796092481840116900,
+    "len": 52725
+  }
+}

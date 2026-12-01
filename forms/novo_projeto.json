@@ -1,0 +1,267 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmNovoProjeto",
+    "caption": "Novo projeto",
+    "width": 760,
+    "height": 640,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlCartao",
+        "width": 660,
+        "height": 600,
+        "align": "center",
+        "padding": 24,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblTituloNovo",
+            "text": "Novo projeto",
+            "height": 34,
+            "align": "top",
+            "margins": [0, 0, 0, 12],
+            "style": "title"
+          },
+          {
+            "class": "Layout",
+            "name": "lyBotoes",
+            "height": 40,
+            "align": "bottom",
+            "margins": [0, 16, 0, 0],
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnCriar",
+                "text": "Criar",
+                "default_button": true,
+                "width": 120,
+                "align": "right",
+                "style": "accent",
+                "on_click": "btnCriar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnCancelar",
+                "text": "Cancelar",
+                "width": 120,
+                "align": "right",
+                "margins": [0, 0, 8, 0],
+                "style": "outline",
+                "on_click": "btnCancelar_click"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblNome",
+            "text": "Nome do projeto",
+            "height": 22,
+            "align": "top"
+          },
+          {
+            "class": "Edit",
+            "name": "edtNome",
+            "placeholder": "Ex.: Peças com defeito",
+            "height": 36,
+            "align": "top"
+          },
+          {
+            "class": "RadioGroup",
+            "name": "rgTipo",
+            "caption": "Tipo",
+            "items": "Classificação;Detecção",
+            "item_index": 0,
+            "columns": 2,
+            "on_change": "rgTipo_change",
+            "height": 64,
+            "align": "top",
+            "margins": [0, 12, 0, 0]
+          },
+          {
+            "class": "Layout",
+            "name": "lyClassificacao",
+            "height": 110,
+            "align": "top",
+            "margins": [0, 12, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblPastaBase",
+                "text": "Pasta base: uma subpasta por categoria, com as imagens dentro",
+                "height": 22,
+                "align": "top"
+              },
+              {
+                "class": "Layout",
+                "name": "lyPastaBase",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnPastaBase",
+                    "text": "Escolher...",
+                    "width": 120,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "style": "outline",
+                    "on_click": "btnPastaBase_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtPastaBase",
+                    "placeholder": "C:\\dados\\categorias",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblDicaClassificacao",
+                "text": "Se a pasta tiver train\\ e val\\ (ou valid\\), essa divisão é usada; senão, 20% das imagens de cada categoria ficam para a validação.",
+                "wrap": true,
+                "align": "client",
+                "margins": [0, 6, 0, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyDeteccao",
+            "height": 270,
+            "align": "top",
+            "margins": [0, 12, 0, 0],
+            "visible": false,
+            "children": [
+              {
+                "class": "RadioGroup",
+                "name": "rgFormato",
+                "caption": "Formato dos retângulos",
+                "items": "YOLO (um .txt por imagem);COCO (um .json)",
+                "item_index": 0,
+                "columns": 2,
+                "on_change": "rgFormato_change",
+                "height": 64,
+                "align": "top"
+              },
+              {
+                "class": "Label",
+                "name": "lblImagens",
+                "text": "Pasta das imagens",
+                "height": 22,
+                "align": "top",
+                "margins": [0, 10, 0, 0]
+              },
+              {
+                "class": "Layout",
+                "name": "lyImagens",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnImagens",
+                    "text": "Escolher...",
+                    "width": 120,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "style": "outline",
+                    "on_click": "btnImagens_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtImagens",
+                    "placeholder": "C:\\dados\\imagens",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblAnotacoes",
+                "text": "Pasta dos .txt (vazio: junto das imagens ou na pasta labels ao lado)",
+                "height": 22,
+                "align": "top",
+                "margins": [0, 10, 0, 0]
+              },
+              {
+                "class": "Layout",
+                "name": "lyAnotacoes",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnAnotacoes",
+                    "text": "Escolher...",
+                    "width": 120,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "style": "outline",
+                    "on_click": "btnAnotacoes_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtAnotacoes",
+                    "placeholder": "Opcional",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblClasses",
+                "text": "Nomes das classes (opcional: classes.txt, obj.names ou data.yaml)",
+                "height": 22,
+                "align": "top",
+                "margins": [0, 10, 0, 0]
+              },
+              {
+                "class": "Layout",
+                "name": "lyClasses",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnClasses",
+                    "text": "Escolher...",
+                    "width": 120,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "style": "outline",
+                    "on_click": "btnClasses_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtClasses",
+                    "placeholder": "Procurado sozinho se ficar vazio",
+                    "align": "client"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgPasta",
+        "title": "Escolha a pasta",
+        "kind": "folder",
+        "on_select": "dlgPasta_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgArquivo",
+        "title": "Escolha o arquivo",
+        "filter": "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*",
+        "on_select": "dlgArquivo_select"
+      }
+    ]
+  }
+}

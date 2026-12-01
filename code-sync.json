@@ -1,0 +1,357 @@
+{
+  "revisions": {
+    "frmAmbiente.btnPreparar_click": 2,
+    "frmAmbiente.form_close_query": 2,
+    "frmAmbiente.form_show": 3,
+    "frmNovoProjeto.btnAnotacoes_click": 1,
+    "frmNovoProjeto.btnCancelar_click": 1,
+    "frmNovoProjeto.btnClasses_click": 1,
+    "frmNovoProjeto.btnCriar_click": 2,
+    "frmNovoProjeto.btnImagens_click": 1,
+    "frmNovoProjeto.btnPastaBase_click": 1,
+    "frmNovoProjeto.dlgArquivo_select": 1,
+    "frmNovoProjeto.dlgPasta_select": 1,
+    "frmNovoProjeto.rgFormato_change": 1,
+    "frmNovoProjeto.rgTipo_change": 1,
+    "frmPrincipal.btnAmbiente_click": 1,
+    "frmPrincipal.btnExcluir_click": 2,
+    "frmPrincipal.btnNovo_click": 2,
+    "frmPrincipal.esVazio_action": 1,
+    "frmPrincipal.form_close_query": 3,
+    "frmPrincipal.form_show": 3,
+    "frmPrincipal.lvProjetos_change": 1,
+    "frmPrincipal.lvProjetos_item_click": 1,
+    "frmProjeto.btnAbrirPasta_click": 1,
+    "frmProjeto.btnEscolherTeste_click": 1,
+    "frmProjeto.btnParar_click": 1,
+    "frmProjeto.btnTestarAmostra_click": 1,
+    "frmProjeto.btnTreinar_click": 1,
+    "frmProjeto.btnVerificar_click": 1,
+    "frmProjeto.cbFiltro_change": 1,
+    "frmProjeto.cbMetricaComp_change": 1,
+    "frmProjeto.cdsTreinos_after_scroll": 1,
+    "frmProjeto.dlgTeste_select": 1,
+    "frmProjeto.form_close_query": 2,
+    "frmProjeto.pgGaleria_change": 2,
+    "frmProjeto.tcProjeto_change": 2
+  },
+  "languages": {
+    "rust": {
+      "bindings": {
+        "frmAmbiente/btnPreparar.on_click": "btnPreparar_click",
+        "frmAmbiente/frmAmbiente.on_close_query": "form_close_query",
+        "frmAmbiente/frmAmbiente.on_show": "form_show",
+        "frmNovoProjeto/btnAnotacoes.on_click": "btnAnotacoes_click",
+        "frmNovoProjeto/btnCancelar.on_click": "btnCancelar_click",
+        "frmNovoProjeto/btnClasses.on_click": "btnClasses_click",
+        "frmNovoProjeto/btnCriar.on_click": "btnCriar_click",
+        "frmNovoProjeto/btnImagens.on_click": "btnImagens_click",
+        "frmNovoProjeto/btnPastaBase.on_click": "btnPastaBase_click",
+        "frmNovoProjeto/dlgArquivo.on_select": "dlgArquivo_select",
+        "frmNovoProjeto/dlgPasta.on_select": "dlgPasta_select",
+        "frmNovoProjeto/rgFormato.on_change": "rgFormato_change",
+        "frmNovoProjeto/rgTipo.on_change": "rgTipo_change",
+        "frmPrincipal/btnAmbiente.on_click": "btnAmbiente_click",
+        "frmPrincipal/btnExcluir.on_click": "btnExcluir_click",
+        "frmPrincipal/btnNovo.on_click": "btnNovo_click",
+        "frmPrincipal/esVazio.on_action": "esVazio_action",
+        "frmPrincipal/frmPrincipal.on_close_query": "form_close_query",
+        "frmPrincipal/frmPrincipal.on_show": "form_show",
+        "frmPrincipal/lvProjetos.on_change": "lvProjetos_change",
+        "frmPrincipal/lvProjetos.on_item_click": "lvProjetos_item_click",
+        "frmProjeto/btnAbrirPasta.on_click": "btnAbrirPasta_click",
+        "frmProjeto/btnEscolherTeste.on_click": "btnEscolherTeste_click",
+        "frmProjeto/btnParar.on_click": "btnParar_click",
+        "frmProjeto/btnTestarAmostra.on_click": "btnTestarAmostra_click",
+        "frmProjeto/btnTreinar.on_click": "btnTreinar_click",
+        "frmProjeto/btnVerificar.on_click": "btnVerificar_click",
+        "frmProjeto/cbFiltro.on_change": "cbFiltro_change",
+        "frmProjeto/cbMetricaComp.on_change": "cbMetricaComp_change",
+        "frmProjeto/cdsTreinos.after_scroll": "cdsTreinos_after_scroll",
+        "frmProjeto/dlgTeste.on_select": "dlgTeste_select",
+        "frmProjeto/pgGaleria.on_change": "pgGaleria_change",
+        "frmProjeto/tcProjeto.on_change": "tcProjeto_change"
+      },
+      "handlers": {
+        "frmAmbiente.btnPreparar_click": {
+          "hash": "v2:ff0c5da29156d55f",
+          "seen": 2
+        },
+        "frmAmbiente.form_close_query": {
+          "hash": "v2:934ba3204688e3f9",
+          "seen": 2
+        },
+        "frmAmbiente.form_show": {
+          "hash": "v2:0ec382b2a318858f",
+          "seen": 3
+        },
+        "frmNovoProjeto.btnAnotacoes_click": {
+          "hash": "v2:4a414e034b8e4331",
+          "seen": 1
+        },
+        "frmNovoProjeto.btnCancelar_click": {
+          "hash": "v2:66c151a43ff38927",
+          "seen": 1
+        },
+        "frmNovoProjeto.btnClasses_click": {
+          "hash": "v2:a7ecb9506148cb39",
+          "seen": 1
+        },
+        "frmNovoProjeto.btnCriar_click": {
+          "hash": "v2:438d552ed6cf615b",
+          "seen": 2
+        },
+        "frmNovoProjeto.btnImagens_click": {
+          "hash": "v2:a097af65580d4ecb",
+          "seen": 1
+        },
+        "frmNovoProjeto.btnPastaBase_click": {
+          "hash": "v2:aee09c1c80c0992f",
+          "seen": 1
+        },
+        "frmNovoProjeto.dlgArquivo_select": {
+          "hash": "v2:755644e453fe6ec0",
+          "seen": 1
+        },
+        "frmNovoProjeto.dlgPasta_select": {
+          "hash": "v2:755644e453fe6ec0",
+          "seen": 1
+        },
+        "frmNovoProjeto.rgFormato_change": {
+          "hash": "v2:709d61d69169c8af",
+          "seen": 1
+        },
+        "frmNovoProjeto.rgTipo_change": {
+          "hash": "v2:dcf4645e7f114d01",
+          "seen": 1
+        },
+        "frmPrincipal.btnAmbiente_click": {
+          "hash": "v2:97aecfeae51b433e",
+          "seen": 1
+        },
+        "frmPrincipal.btnExcluir_click": {
+          "hash": "v2:022b055d11830770",
+          "seen": 2
+        },
+        "frmPrincipal.btnNovo_click": {
+          "hash": "v2:4d5656f6cabdd5c2",
+          "seen": 2
+        },
+        "frmPrincipal.esVazio_action": {
+          "hash": "v2:4d5656f6cabdd5c2",
+          "seen": 1
+        },
+        "frmPrincipal.form_close_query": {
+          "hash": "v2:bb91ac9c6fbfe7f7",
+          "seen": 3
+        },
+        "frmPrincipal.form_show": {
+          "hash": "v2:804bdc6fc9aa6141",
+          "seen": 3
+        },
+        "frmPrincipal.lvProjetos_change": {
+          "hash": "v2:5de106ea3a3507fd",
+          "seen": 1
+        },
+        "frmPrincipal.lvProjetos_item_click": {
+          "hash": "v2:c22b2d47d96f1af4",
+          "seen": 1
+        },
+        "frmProjeto.btnAbrirPasta_click": {
+          "hash": "v2:9dad0cc9fd6757ec",
+          "seen": 1
+        },
+        "frmProjeto.btnEscolherTeste_click": {
+          "hash": "v2:22e75d31a77dda3f",
+          "seen": 1
+        },
+        "frmProjeto.btnParar_click": {
+          "hash": "v2:b5382a3fd4080859",
+          "seen": 1
+        },
+        "frmProjeto.btnTestarAmostra_click": {
+          "hash": "v2:08845ee2e527c9b5",
+          "seen": 1
+        },
+        "frmProjeto.btnTreinar_click": {
+          "hash": "v2:785aefd59c7092e9",
+          "seen": 1
+        },
+        "frmProjeto.btnVerificar_click": {
+          "hash": "v2:5dc6fc2f3cde5936",
+          "seen": 1
+        },
+        "frmProjeto.cbFiltro_change": {
+          "hash": "v2:fea1286c59777235",
+          "seen": 1
+        },
+        "frmProjeto.cbMetricaComp_change": {
+          "hash": "v2:d696d281e4e32bec",
+          "seen": 1
+        },
+        "frmProjeto.cdsTreinos_after_scroll": {
+          "hash": "v2:ce72c1d5f5d60dd2",
+          "seen": 1
+        },
+        "frmProjeto.dlgTeste_select": {
+          "hash": "v2:0e1cc4799b98f5f1",
+          "seen": 1
+        },
+        "frmProjeto.form_close_query": {
+          "hash": "v2:8ad9c8d2ea1aff06",
+          "seen": 2
+        },
+        "frmProjeto.pgGaleria_change": {
+          "hash": "v2:94600867630d06b5",
+          "seen": 2
+        },
+        "frmProjeto.tcProjeto_change": {
+          "hash": "v2:92ad6d662e99141c",
+          "seen": 2
+        }
+      }
+    }
+  },
+  "components": [
+    "btnAbrir",
+    "btnAbrirPasta",
+    "btnAmbiente",
+    "btnAnotacoes",
+    "btnCancelar",
+    "btnClasses",
+    "btnCriar",
+    "btnEscolherTeste",
+    "btnExcluir",
+    "btnImagens",
+    "btnNovo",
+    "btnParar",
+    "btnPastaBase",
+    "btnPreparar",
+    "btnTestarAmostra",
+    "btnTreinar",
+    "btnVerificar",
+    "cbAcelerador",
+    "cbDispositivo",
+    "cbFiltro",
+    "cbMetricaComp",
+    "cbModelo",
+    "cdsTreinos",
+    "chtComparar",
+    "chtMetricas",
+    "dgTreinos",
+    "dlgArquivo",
+    "dlgPasta",
+    "dlgTeste",
+    "dsTreinos",
+    "edtAnotacoes",
+    "edtClasses",
+    "edtImagens",
+    "edtNome",
+    "edtPastaBase",
+    "esVazio",
+    "flowGaleria",
+    "flowTeste",
+    "frAmbiente",
+    "frNovo",
+    "frProjeto",
+    "fraCaixa",
+    "fraMiniatura",
+    "frmAmbiente",
+    "frmNovoProjeto",
+    "frmPrincipal",
+    "frmProjeto",
+    "gbDados",
+    "gbResultado",
+    "gbTreino",
+    "imgFoto",
+    "imgPrevia",
+    "imgPreviaTeste",
+    "lblAcelerador",
+    "lblAmbiente",
+    "lblAnotacoes",
+    "lblApp",
+    "lblCaixa",
+    "lblClasses",
+    "lblComoLer",
+    "lblComparar",
+    "lblDados",
+    "lblDetalhe",
+    "lblDicaClassificacao",
+    "lblDispositivo",
+    "lblEpocas",
+    "lblEstado",
+    "lblEtapa",
+    "lblExplica",
+    "lblFiltro",
+    "lblGaleria",
+    "lblImagens",
+    "lblLegenda",
+    "lblLimiar",
+    "lblLote",
+    "lblMetricaComp",
+    "lblModelo",
+    "lblNome",
+    "lblOnnx",
+    "lblPastaBase",
+    "lblPlaca",
+    "lblPrevia",
+    "lblPreviaDetalhe",
+    "lblPreviaTeste",
+    "lblPreviaTesteDetalhe",
+    "lblSubtitulo",
+    "lblTaxa",
+    "lblTeste",
+    "lblTipo",
+    "lblTitulo",
+    "lblTituloNovo",
+    "lvProjetos",
+    "lyAcelerador",
+    "lyAcoes",
+    "lyAnotacoes",
+    "lyBotoes",
+    "lyCabecalho",
+    "lyClasses",
+    "lyClassificacao",
+    "lyCompararTopo",
+    "lyConteudo",
+    "lyDeteccao",
+    "lyDireita",
+    "lyFoto",
+    "lyGaleriaTopo",
+    "lyImagens",
+    "lyLimiar",
+    "lyPastaBase",
+    "lyPrevia",
+    "lyPreviaTeste",
+    "lyProgresso",
+    "lyRotulos",
+    "lyTesteTopo",
+    "lyTitulos",
+    "lyTopo",
+    "memLog",
+    "nbEpocas",
+    "nbLimiar",
+    "nbLote",
+    "nbTaxa",
+    "pbAmbiente",
+    "pbTreino",
+    "pgGaleria",
+    "pnlAmbiente",
+    "pnlCard",
+    "pnlCartao",
+    "pnlLateral",
+    "pnlPrevia",
+    "pnlPreviaTeste",
+    "rcCaixa",
+    "rgFormato",
+    "rgTipo",
+    "sbConfig",
+    "sbGaleria",
+    "sbTeste",
+    "tabComparar",
+    "tabGaleria",
+    "tabTestar",
+    "tabTreino",
+    "tcProjeto"
+  ]
+}

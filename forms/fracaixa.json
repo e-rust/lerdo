@@ -1,0 +1,33 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraCaixa",
+    "transparent": true,
+    "width": 100,
+    "height": 80,
+    "hit_test": false,
+    "children": [
+      {
+        "class": "Rectangle",
+        "name": "rcCaixa",
+        "stroke": "primary",
+        "stroke_width": 2,
+        "align": "client",
+        "hit_test": false
+      },
+      {
+        "class": "Label",
+        "name": "lblCaixa",
+        "text": "classe",
+        "bold": true,
+        "left": 3,
+        "top": 1,
+        "width": 160,
+        "height": 16,
+        "text_color": "primary",
+        "font_size": 11
+      }
+    ]
+  }
+}

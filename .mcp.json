@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "aylis": {
+      "command": "F:\\aylis\\target\\debug\\aylis-tool.exe",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

@@ -1,8 +1,21 @@
+<p align="center">
+  <img src="docs/images/icone.png" alt="Ícone do Lerdo" width="160" height="160">
+</p>
+
 # Lerdo
 
 Treino de **classificação** e de **detecção** (retângulos) em imagens, com o modelo pronto em
 **ONNX** no fim. Feito com o [Aylis](../aylis); o treino usa só bibliotecas de licença livre
 (Apache 2.0), sem a AGPL do Ultralytics.
+
+![Treino: as métricas por época e o log](docs/images/treino.webp)
+
+| | |
+|---|---|
+| ![Galeria: as imagens do projeto com as caixas](docs/images/galeria.webp) | ![Testar: o ONNX nas imagens, com a confiança de cada caixa](docs/images/testar.webp) |
+| **Galeria**: as imagens do projeto, com as caixas da anotação | **Testar**: o ONNX rodando nas imagens, com a confiança de cada caixa |
+| ![Comparar: os treinos lado a lado](docs/images/comparar.webp) | ![Início: a lista de projetos e o ambiente](docs/images/inicio.webp) |
+| **Comparar**: os treinos lado a lado, para acertar os parâmetros | **Início**: os projetos e o ambiente (a placa e o PyTorch) |
 
 ## Como usar
 

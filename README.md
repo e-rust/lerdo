@@ -8,14 +8,27 @@ Treino de **classificação** e de **detecção** (retângulos) em imagens, com 
 **ONNX** no fim. Feito com o [Aylis](../aylis); o treino usa só bibliotecas de licença livre
 (Apache 2.0), sem a AGPL do Ultralytics.
 
+## Telas
+
+**1. Início**: os projetos e o ambiente (a placa e o PyTorch).
+
+![Início: a lista de projetos e o ambiente](docs/images/inicio.webp)
+
+**2. Treino**: o modelo e os parâmetros, as métricas por época e o log.
+
 ![Treino: as métricas por época e o log](docs/images/treino.webp)
 
-| | |
-|---|---|
-| ![Galeria: as imagens do projeto com as caixas](docs/images/galeria.webp) | ![Testar: o ONNX nas imagens, com a confiança de cada caixa](docs/images/testar.webp) |
-| **Galeria**: as imagens do projeto, com as caixas da anotação | **Testar**: o ONNX rodando nas imagens, com a confiança de cada caixa |
-| ![Comparar: os treinos lado a lado](docs/images/comparar.webp) | ![Início: a lista de projetos e o ambiente](docs/images/inicio.webp) |
-| **Comparar**: os treinos lado a lado, para acertar os parâmetros | **Início**: os projetos e o ambiente (a placa e o PyTorch) |
+**3. Galeria**: as imagens do projeto, com as caixas da anotação.
+
+![Galeria: as imagens do projeto com as caixas](docs/images/galeria.webp)
+
+**4. Testar**: o ONNX rodando nas imagens, com a confiança de cada caixa.
+
+![Testar: o ONNX nas imagens, com a confiança de cada caixa](docs/images/testar.webp)
+
+**5. Comparar**: os treinos lado a lado, para acertar os parâmetros.
+
+![Comparar: os treinos lado a lado](docs/images/comparar.webp)
 
 ## Como usar
 

@@ -1,0 +1,2 @@
+models/base/*.safetensors filter=lfs diff=lfs merge=lfs -text
+models/base/*.pth filter=lfs diff=lfs merge=lfs -text

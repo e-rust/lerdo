@@ -711,6 +711,7 @@ impl FrmProjeto {
             "onnx_path": p.onnx_path(),
             "data": data,
             "train": train,
+            "base_models": store::base_models_dir(),
         })
     }
 

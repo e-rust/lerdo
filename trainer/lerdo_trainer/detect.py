@@ -170,7 +170,14 @@ def run(job: dict) -> None:
     watcher.start()
 
     emit("stage", stage="train", message="Treinando o RF-DETR")
-    model = model_cls()
+    # O peso base da pasta `models/base` do Lerdo, se ele estiver lá; senão o RF-DETR baixa.
+    size = cfg.get("size", "medium")
+    local = Path(job["base_models"]) / f"rf-detr-{size}.pth" if job.get("base_models") else None
+    if local is not None and local.is_file():
+        emit("stage", stage="train", message=f"Peso base: {local.name} (local)")
+        model = model_cls(pretrain_weights=str(local))
+    else:
+        model = model_cls()
     # scale_jitter False: sem o recorte aleatório do RF-DETR. Ficam o espelho e o quadrado inteiro
     # em tamanhos variados; como as imagens já chegam quadradas (letterbox em detdata.py), nada é
     # recortado nem muda de proporção.

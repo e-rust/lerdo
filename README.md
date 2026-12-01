@@ -90,7 +90,7 @@ faixas e divida pela escala do letterbox (a aba Testar faz isso em
 | `rust/src/pyenv.rs` | O Python portátil e as bibliotecas (versões fixas) |
 | `rust/src/worker.rs` | O processo do Python e os eventos dele |
 | `trainer/lerdo_trainer/` | O treino em Python (embutido no executável e gravado na pasta do app ao abrir) |
-| `models/base/` | Os pesos base (pré-treinados) de onde o treino parte, pelo Git LFS: EfficientNet-B0 (`timm/efficientnet_b0.ra_in1k`, Apache 2.0) e RF-DETR Nano (Roboflow, Apache 2.0) |
+| `models/base/` | Os pesos base (pré-treinados) de onde o treino parte, pelo Git LFS: EfficientNet-B0 (`timm/efficientnet_b0.ra_in1k`, Apache 2.0) e RF-DETR Nano (Roboflow, Apache 2.0). O treino usa o arquivo daqui (ou de `models\base` ao lado do executável) no lugar de baixar; um modelo que não estiver aqui é baixado da internet como antes (`<nome do timm>.safetensors` ou `rf-detr-<tamanho>.pth`) |
 
 O worker conversa com o app pela saída padrão: cada linha `@@lerdo {json}` é um evento
 (`stage`, `progress`, `metric`, `done`, `error`...); o resto é o log das bibliotecas.

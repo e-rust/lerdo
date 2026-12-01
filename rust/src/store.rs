@@ -2,7 +2,7 @@
 //! `%USERPROFILE%\.lerdo\projects\<id>` (`LERDO_HOME` troca a pasta base). Na pasta do
 //! projeto ficam também os treinos (`runs\`) e o ONNX final (`onnx\`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,15 @@ pub fn app_dir() -> PathBuf {
         return PathBuf::from(dir);
     }
     home().join(".lerdo")
+}
+
+/// A pasta dos pesos base (os pré-treinados de onde o treino parte), se existir: a `models/base`
+/// ao lado do executável (o app publicado) ou a do repositório (o app compilado pela IDE). O
+/// treino usa o arquivo dela no lugar de baixar; o modelo que não estiver lá é baixado como antes.
+pub fn base_models_dir() -> Option<PathBuf> {
+    let beside_exe = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("models").join("base")));
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(|root| root.join("models").join("base"));
+    beside_exe.into_iter().chain(repo).find(|dir| dir.is_dir())
 }
 
 fn home() -> PathBuf {

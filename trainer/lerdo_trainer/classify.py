@@ -114,7 +114,14 @@ def run(job: dict) -> None:
     if len(classes) < 2:
         raise ValueError("A pasta precisa de pelo menos duas subpastas (uma por categoria).")
 
-    model = timm.create_model(cfg["model"], pretrained=True, num_classes=len(classes))
+    # O peso base da pasta `models/base` do Lerdo, se ele estiver lá; senão o timm baixa.
+    local = Path(job["base_models"]) / f"{cfg['model']}.safetensors" if job.get("base_models") else None
+    if local is not None and local.is_file():
+        emit("stage", stage="prepare", message=f"Peso base: {local.name} (local)")
+        model = timm.create_model(cfg["model"], pretrained=True, num_classes=len(classes),
+                                  pretrained_cfg_overlay={"file": str(local)})
+    else:
+        model = timm.create_model(cfg["model"], pretrained=True, num_classes=len(classes))
     data_cfg = resolve_model_data_config(model)
     if cfg.get("img_size"):
         data_cfg["input_size"] = (3, int(cfg["img_size"]), int(cfg["img_size"]))

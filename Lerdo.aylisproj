@@ -39,6 +39,8 @@
   "font": "Inter",
   "locale": "pt-BR",
   "publish": {
+    "app_name": "Lerdo",
+    "version": "0.1.0",
     "icon": "assets/images/lerdo_icone.png"
   },
   "render": {

@@ -306,6 +306,11 @@ impl FrmProjeto {
         self.nbTaxa.set_value(ui, project.train.lr);
         let device = store::DEVICES.iter().position(|d| *d == project.train.device).unwrap_or(0);
         self.cbDispositivo.set_item_index(ui, device as i64);
+        self.cbDesempenho.set_item_index(ui, i64::from(!project.train.auto));
+        self.nbProcessos.set_value(ui, f64::from(project.train.workers));
+        let cache = store::CACHES.iter().position(|c| *c == project.train.cache).unwrap_or(0);
+        self.cbMemoria.set_item_index(ui, cache as i64);
+        self.chkVariacaoPadrao.set_checked(ui, project.train.default_augment);
 
         let onnx = project.last_run.as_ref().filter(|r| r.status == "done" && std::path::Path::new(&r.onnx).is_file());
         match onnx {
@@ -318,6 +323,7 @@ impl FrmProjeto {
         let detection = project.task == Task::Detection;
         self.lblComoLer.set_text(ui, how_to_read(project.task));
         self.data.project = project;
+        self.show_performance(ui);
         self.chkTesteGiro.set_checked(ui, false);
         self.reset_copies(ui);
         self.fill_project_tab(ui);
@@ -818,6 +824,14 @@ impl FrmProjeto {
             batch_size: self.nbLote.value(ui).round().max(1.0) as u32,
             lr: self.nbTaxa.value(ui).max(1e-7),
             device: device.to_string(),
+            auto: self.cbDesempenho.item_index(ui) != 1,
+            workers: self.nbProcessos.value(ui).round().max(0.0) as u32,
+            cache: usize::try_from(self.cbMemoria.item_index(ui))
+                .ok()
+                .and_then(|i| store::CACHES.get(i))
+                .unwrap_or(&"auto")
+                .to_string(),
+            default_augment: self.chkVariacaoPadrao.checked(ui),
         }
     }
 
@@ -843,15 +857,19 @@ impl FrmProjeto {
                 }),
             },
         };
+        // No automático o worker escolhe (0 e `auto`).
+        let (batch, workers, cache) = if t.auto { (0, 0, "auto") } else { (t.batch_size, t.workers, t.cache.as_str()) };
         let train = match p.task {
             Task::Classification => json!({
-                "model": t.model, "epochs": t.epochs, "batch_size": t.batch_size, "lr": t.lr,
-                "device": t.device,
+                "model": t.model, "epochs": t.epochs, "batch_size": batch, "lr": t.lr,
+                "device": t.device, "workers": workers, "cache": cache,
+                "default_augment": t.default_augment,
             }),
             // O RF-DETR soma 4 lotes antes de cada passo: o lote efetivo fica 4x maior.
             Task::Detection => json!({
-                "size": t.model, "epochs": t.epochs, "batch_size": t.batch_size, "grad_accum_steps": 4,
-                "lr": t.lr, "device": t.device,
+                "size": t.model, "epochs": t.epochs, "batch_size": batch, "grad_accum_steps": 4,
+                "lr": t.lr, "device": t.device, "workers": workers,
+                "default_augment": t.default_augment,
             }),
         };
         json!({
@@ -1469,6 +1487,11 @@ impl FrmProjeto {
         let recipe = index.and_then(|i| self.data.project.copies.recipes.get(i).cloned()).unwrap_or_default();
         self.data.copy_loading = true;
         self.lblCopiaSel.set_text(ui, index.map_or_else(|| "Nenhuma cópia escolhida".to_string(), |i| format!("Cópia {}", i + 1)));
+        self.nbRecorteMin.set_value(ui, recipe.crop_min);
+        self.nbRecorteMax.set_value(ui, recipe.crop_max);
+        let anchor = store::CROP_ANCHORS.iter().position(|(key, _)| *key == recipe.crop_anchor).unwrap_or(0);
+        self.cbRecorteDe.set_item_index(ui, anchor as i64);
+        self.cbRecorteProp.set_item_index(ui, i64::from(recipe.crop_aspect == "manter"));
         self.nbGirar.set_value(ui, recipe.rotate);
         self.edtCantos.set_text(ui, store::color_text(&recipe.fill));
         let flip = store::FLIPS.iter().position(|(key, _)| *key == recipe.flip).unwrap_or(0);
@@ -1511,7 +1534,12 @@ impl FrmProjeto {
         let Some(index) = self.data.copy_selected else { return };
         let Some(old) = self.data.project.copies.recipes.get(index).cloned() else { return };
         let flip = usize::try_from(self.cbEspelhar.item_index(ui)).ok().and_then(|i| store::FLIPS.get(i)).map_or("none", |(key, _)| *key);
+        let anchor = usize::try_from(self.cbRecorteDe.item_index(ui)).ok().and_then(|i| store::CROP_ANCHORS.get(i));
         let recipe = store::Recipe {
+            crop_min: self.nbRecorteMin.value(ui).clamp(10.0, 100.0),
+            crop_max: self.nbRecorteMax.value(ui).clamp(10.0, 100.0),
+            crop_anchor: anchor.map_or("aleatorio", |(key, _)| *key).to_string(),
+            crop_aspect: if self.cbRecorteProp.item_index(ui) == 1 { "manter" } else { "livre" }.to_string(),
             rotate: self.nbGirar.value(ui),
             fill: store::parse_color(&self.edtCantos.text(ui)).unwrap_or_else(|_| old.fill.clone()),
             flip: flip.to_string(),
@@ -2044,6 +2072,23 @@ impl FrmProjeto {
         if let (Some(edit), Some(path)) = (self.data.project_pick.take(), value.into_iter().next()) {
             edit.set_text(ui, path);
         }
+    }
+
+    pub fn cbDesempenho_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
+        let _ = (sender, value);
+        self.show_performance(ui);
+    }
+
+    /// No desempenho automático, o lote, os processos e o lugar das imagens não se escolhem.
+    fn show_performance(&mut self, ui: &mut Ui) {
+        let manual = self.cbDesempenho.item_index(ui) == 1;
+        self.nbLote.set_enabled(ui, manual);
+        self.nbProcessos.set_enabled(ui, manual);
+        self.cbMemoria.set_enabled(ui, manual);
+        // O RF-DETR lê as imagens do disco a cada época.
+        let classification = self.data.project.task == Task::Classification;
+        self.lyMemoria.set_visible(ui, classification);
+        self.gbTreino.set_height(ui, if classification { 414.0 } else { 342.0 });
     }
 }
 

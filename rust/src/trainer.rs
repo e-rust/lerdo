@@ -15,7 +15,10 @@ const FILES: &[(&str, &str)] = &[
     ("detect.py", include_str!("../../trainer/lerdo_trainer/detect.py")),
     ("envinfo.py", include_str!("../../trainer/lerdo_trainer/envinfo.py")),
     ("events.py", include_str!("../../trainer/lerdo_trainer/events.py")),
+    ("gpuaug.py", include_str!("../../trainer/lerdo_trainer/gpuaug.py")),
+    ("imgcache.py", include_str!("../../trainer/lerdo_trainer/imgcache.py")),
     ("letterbox.py", include_str!("../../trainer/lerdo_trainer/letterbox.py")),
+    ("perf.py", include_str!("../../trainer/lerdo_trainer/perf.py")),
     ("onnx_utils.py", include_str!("../../trainer/lerdo_trainer/onnx_utils.py")),
     ("predict.py", include_str!("../../trainer/lerdo_trainer/predict.py")),
 ];

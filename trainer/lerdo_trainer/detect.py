@@ -4,7 +4,8 @@ Só os tamanhos com licença Apache 2.0 (Nano, Small, Medium, Large); os outros 
 têm a licença da Roboflow, que pede plano pago para uso comercial.
 
 O job (`job["train"]`): `size` (`nano`, `small`, `medium`, `large`), `epochs`, `batch_size`,
-`grad_accum_steps`, `lr`. Os dados: veja `detdata.py`.
+`grad_accum_steps`, `lr`, `workers` (os processos que preparam e carregam as imagens; 0: o
+automático, veja `perf.py`). Os dados: veja `detdata.py`.
 """
 
 import csv
@@ -18,8 +19,11 @@ from .detdata import prepare
 from .events import emit
 from .letterbox import PAD_GRAY
 from .onnx_utils import check_onnx, measure_speed
+from .perf import loaders
 
-SIZES = ("nano", "small", "medium", "large")
+#: A entrada de cada tamanho; o treino varia o quadrado até `SCALE_MARGIN` acima dela.
+SIZES = {"nano": 384, "small": 512, "medium": 576, "large": 704}
+SCALE_MARGIN = 320
 #: O mínimo de ajustes (passos do otimizador) por época.
 MIN_STEPS = 10
 #: Abaixo deste mAP50 o fim do treino avisa que o modelo detecta mal.
@@ -150,13 +154,14 @@ def run(job: dict) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     emit("stage", stage="prepare", message="Convertendo as anotações")
-    batch = int(cfg.get("batch_size", 4))
+    batch = int(cfg.get("batch_size") or 4)
     accum = int(cfg.get("grad_accum_steps", 4))
     # Poucas imagens dariam 1 ou 2 ajustes por época, e o modelo sai do treino sem aprender
     # (as caixas com ~10% de confiança). Então: sem somar lotes (1 ajuste por lote) e, ainda
     # faltando, as imagens de treino repetidas até cada época ter MIN_STEPS ajustes.
     summary = prepare(job["data"], out_dir / "dataset", min_train=batch * MIN_STEPS,
-                      copies=job.get("copies"))
+                      copies=job.get("copies"), workers=cfg.get("workers"),
+                      limit=SIZES.get(cfg.get("size", "medium"), 704) + SCALE_MARGIN)
     if summary["copies"]:
         emit("stage", stage="prepare",
              message=f"Cópias com filtros: {summary['copies']} imagens a mais no treino")
@@ -182,12 +187,18 @@ def run(job: dict) -> None:
         model = model_cls(pretrain_weights=str(local))
     else:
         model = model_cls()
-    # scale_jitter False: sem o recorte aleatório do RF-DETR. Ficam o espelho e o quadrado inteiro
-    # em tamanhos variados; como as imagens já chegam quadradas (letterbox em detdata.py), nada é
-    # recortado nem muda de proporção.
+    # scale_jitter False: sem o recorte aleatório do RF-DETR. Com a variação padrão, metade das
+    # imagens sai espelhada (aug_config None) e o quadrado inteiro entra em tamanhos variados
+    # (multi_scale); sem ela, só valem as cópias (aug_config vazio) e o tamanho é o do modelo. Como as imagens já chegam
+    # quadradas (letterbox em detdata.py), nada é recortado nem muda de proporção.
+    workers = loaders(cfg.get("workers"), summary["train"])
+    emit("stage", stage="train", message=f"Desempenho: lote {batch}, {workers} processos carregando as imagens")
+    (out_dir / "perf.json").write_text(json.dumps({"batch_size": batch, "workers": workers}), encoding="utf-8")
+    augment = bool(cfg.get("default_augment", True))
     args = dict(dataset_dir=str(out_dir / "dataset"), epochs=epochs, batch_size=batch,
                 grad_accum_steps=accum, lr=float(cfg.get("lr", 1e-4)), output_dir=str(train_dir),
-                scale_jitter=False)
+                scale_jitter=False, aug_config=None if augment else {}, multi_scale=augment,
+                num_workers=workers)
     if cfg.get("device") == "cpu":
         args["device"] = "cpu"
     started = time.monotonic()

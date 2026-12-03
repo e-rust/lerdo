@@ -311,8 +311,10 @@ fn tools() -> Value {
                     "project": project_arg(),
                     "model": { "type": "string", "description": "O modelo: classificação mobilenetv4_conv_small.e2400_r224_in1k, efficientnet_b0.ra_in1k ou convnext_tiny.in12k_ft_in1k; detecção nano, small, medium ou large (o RF-DETR)." },
                     "epochs": { "type": "integer", "minimum": 1, "maximum": 1000 },
-                    "batch_size": { "type": "integer", "minimum": 1, "maximum": 512 },
+                    "batch_size": { "type": "integer", "minimum": 1, "maximum": 512, "description": "Um lote fixo (desliga o desempenho automático)." },
+                    "auto": { "type": "boolean", "description": "O desempenho automático: o lote e os processos saem do que a máquina tem livre (o padrão)." },
                     "lr": { "type": "number", "exclusiveMinimum": 0, "description": "A taxa de aprendizado." },
+                    "default_augment": { "type": "boolean", "description": "A variação padrão do treino (ligada por padrão): espelha metade das imagens e varia as cores na classificação e o tamanho na detecção. Desligada, só valem os filtros da aba Cópias; melhor assim com textos e documentos." },
                     "device": { "type": "string", "enum": ["auto", "gpu", "cpu"] }
                 },
                 "required": ["project"]
@@ -480,6 +482,13 @@ fn train(args: &Value, poster: &Poster) -> Result<Value, String> {
     }
     if let Some(batch) = args.get("batch_size").and_then(Value::as_u64) {
         t.batch_size = batch.clamp(1, 512) as u32;
+        t.auto = false; // o lote pedido vale; o resto fica automático (0)
+    }
+    if let Some(auto) = args.get("auto").and_then(Value::as_bool) {
+        t.auto = auto;
+    }
+    if let Some(augment) = args.get("default_augment").and_then(Value::as_bool) {
+        t.default_augment = augment;
     }
     if let Some(lr) = args.get("lr").and_then(Value::as_f64) {
         if lr <= 0.0 {

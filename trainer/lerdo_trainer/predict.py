@@ -20,6 +20,7 @@ evento traz `source` (a imagem de onde saiu) e `variant` ("45° · preto · pret
 """
 
 import json
+import random
 import time
 from pathlib import Path
 
@@ -28,7 +29,7 @@ from PIL import Image
 
 from .events import emit
 from .letterbox import PAD_GRAY, letterbox
-from .augment import apply, label, recipes
+from .augment import apply, crop_box, label, recipes
 
 
 def _session(onnx_path: Path):
@@ -210,7 +211,8 @@ def run(job: dict) -> None:
             done += 1
             target = out_dir / f"{i:04d}_{k:02d}.png"
             try:
-                turned = apply(image, recipe)
+                # A semente fixa: o mesmo teste recorta sempre o mesmo pedaço.
+                turned = apply(image, recipe, crop_box(image.size, recipe, random.Random(f"{Path(path).name}:{k}")))
                 turned.save(target)
                 result = timed(turned)
                 emit("prediction", image=str(target), source=path, variant=label(recipe), width=turned.width,

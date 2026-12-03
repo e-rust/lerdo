@@ -623,6 +623,95 @@
                     "children": [
                       {
                         "class": "Layout",
+                        "name": "lyRecorte",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblRecorte",
+                            "text": "Recorte (% de/até)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbRecorteMin",
+                            "value": 100,
+                            "min": 10,
+                            "increment": 5,
+                            "on_change": "nbFiltro_change",
+                            "text": "100",
+                            "width": 84,
+                            "align": "left",
+                            "margins": [0, 0, 6, 0],
+                            "hint": "O menor tamanho que sobra de cada lado. 100 nos dois desliga o recorte."
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbRecorteMax",
+                            "value": 100,
+                            "min": 10,
+                            "increment": 5,
+                            "on_change": "nbFiltro_change",
+                            "text": "100",
+                            "align": "client",
+                            "hint": "O maior tamanho que sobra de cada lado."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyRecorteDe",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblRecorteDe",
+                            "text": "Recortar de",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cbRecorteDe",
+                            "items": "Aleatório;Centro;Topo;Base;Esquerda;Direita",
+                            "item_index": 0,
+                            "on_change": "cbEspelhar_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyRecorteProp",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblRecorteProp",
+                            "text": "Proporção",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cbRecorteProp",
+                            "items": "Livre;Manter",
+                            "item_index": 0,
+                            "on_change": "cbEspelhar_change",
+                            "align": "client",
+                            "hint": "Livre: a largura e a altura do recorte são sorteadas separadas."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
                         "name": "lyGirar",
                         "height": 34,
                         "align": "top",
@@ -937,7 +1026,7 @@
                       {
                         "class": "Label",
                         "name": "lblFiltrosAjuda",
-                        "text": "Os filtros desta linha se somam numa cópia só. O valor neutro (0; gama 1) desliga o filtro. A ordem é: giro, espelho, cores, preto e branco, desfoque, nitidez, ruído e JPEG.",
+                        "text": "Os filtros desta linha se somam numa cópia só. O valor neutro (0; gama 1; recorte 100) desliga o filtro. A ordem é: recorte, giro, espelho, cores, preto e branco, desfoque, nitidez, ruído e JPEG.",
                         "wrap": true,
                         "height": 92,
                         "align": "top",
@@ -1025,7 +1114,7 @@
                     "class": "GroupBox",
                     "name": "gbTreino",
                     "caption": "Treino",
-                    "height": 226,
+                    "height": 414,
                     "align": "top",
                     "padding": [12, 24, 12, 12],
                     "children": [
@@ -1159,6 +1248,99 @@
                             ]
                           }
                         ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyDesempenho",
+                        "height": 64,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Layout",
+                            "name": "lyModoDesempenho",
+                            "width": 186,
+                            "align": "left",
+                            "margins": [0, 0, 12, 0],
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblDesempenho",
+                                "text": "Desempenho",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "ComboBox",
+                                "name": "cbDesempenho",
+                                "items": "Automático;Manual",
+                                "item_index": 0,
+                                "on_change": "cbDesempenho_change",
+                                "height": 34,
+                                "align": "top",
+                                "hint": "Automático: o lote e os processos saem do que a máquina tem livre."
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyProcessos",
+                            "align": "client",
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblProcessos",
+                                "text": "Processos (0: automático)",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "NumberBox",
+                                "name": "nbProcessos",
+                                "max": 61,
+                                "height": 34,
+                                "align": "top",
+                                "hint": "Os processos que leem as imagens."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyMemoria",
+                        "height": 64,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblMemoria",
+                            "text": "Onde ficam as imagens no treino",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cbMemoria",
+                            "items": "Automático;Memória da GPU;Memória do computador;Arquivo temporário no disco",
+                            "item_index": 0,
+                            "height": 34,
+                            "align": "top"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkVariacaoPadrao",
+                        "text": "Variação padrão do treino",
+                        "checked": true,
+                        "left": 8,
+                        "top": 8,
+                        "height": 30,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "hint": "Marcado: o treino espelha metade das imagens e varia as cores (classificação) ou o tamanho (detecção). Desmarcado: só valem os filtros da aba Cópias. Com textos e documentos, desmarque."
                       }
                     ]
                   },

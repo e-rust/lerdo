@@ -67,10 +67,11 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmProjeto.btnRemoverCopia_click", aylis::prelude::instances::form_handler(FrmProjeto::btnRemoverCopia_click));
     ui.register_handler("frmProjeto.lvCopias_change", aylis::prelude::instances::form_handler(FrmProjeto::lvCopias_change));
     ui.register_handler("frmProjeto.nbFiltro_change", aylis::prelude::instances::form_handler(FrmProjeto::nbFiltro_change));
-    ui.register_handler("frmProjeto.edtCantos_change", aylis::prelude::instances::form_handler(FrmProjeto::edtCantos_change));
     ui.register_handler("frmProjeto.cbEspelhar_change", aylis::prelude::instances::form_handler(FrmProjeto::cbEspelhar_change));
+    ui.register_handler("frmProjeto.edtCantos_change", aylis::prelude::instances::form_handler(FrmProjeto::edtCantos_change));
     ui.register_handler("frmProjeto.chkPretoBranco_change", aylis::prelude::instances::form_handler(FrmProjeto::chkPretoBranco_change));
     ui.register_handler("frmProjeto.btnOutraImagem_click", aylis::prelude::instances::form_handler(FrmProjeto::btnOutraImagem_click));
+    ui.register_handler("frmProjeto.cbDesempenho_change", aylis::prelude::instances::form_handler(FrmProjeto::cbDesempenho_change));
     ui.register_handler("frmProjeto.btnParar_click", aylis::prelude::instances::form_handler(FrmProjeto::btnParar_click));
     ui.register_handler("frmProjeto.btnTreinar_click", aylis::prelude::instances::form_handler(FrmProjeto::btnTreinar_click));
     ui.register_handler("frmProjeto.btnAbrirPasta_click", aylis::prelude::instances::form_handler(FrmProjeto::btnAbrirPasta_click));

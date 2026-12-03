@@ -4,9 +4,6 @@ A imagem é reduzida (ou ampliada) até o lado maior ter o tamanho do quadrado e
 nele; o que sobra (faixas em cima e embaixo, ou dos lados) vira cinza. O treino, a validação e
 o teste do ONNX usam esta mesma conta, e o `.json` ao lado do ONNX a descreve para quem usar o
 modelo fora do Lerdo (`"resize": "letterbox"`).
-
-Fica no nível do módulo (e as classes também): no Windows os processos do DataLoader recriam
-as transformações pelo nome.
 """
 
 from PIL import Image
@@ -25,19 +22,6 @@ def letterbox(image: Image.Image, size: int, fill: int = PAD_GRAY) -> tuple[Imag
     left, top = (size - nw) // 2, (size - nh) // 2
     canvas.paste(resized, (left, top))
     return canvas, scale, left, top
-
-
-class Letterbox:
-    """A transformação de imagem (torchvision) que faz o letterbox."""
-
-    def __init__(self, size: int, fill: int = PAD_GRAY):
-        self.size, self.fill = size, fill
-
-    def __call__(self, image: Image.Image) -> Image.Image:
-        return letterbox(image.convert("RGB"), self.size, self.fill)[0]
-
-    def __repr__(self) -> str:
-        return f"Letterbox(size={self.size}, fill={self.fill})"
 
 
 def square_canvas(image: Image.Image, fill: int = PAD_GRAY) -> tuple[Image.Image, int, int]:

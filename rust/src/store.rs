@@ -185,7 +185,20 @@ pub struct TrainSettings {
     pub lr: f64,
     /// `auto`, `gpu` ou `cpu`.
     pub device: String,
+    /// O desempenho automático: o lote, os processos e onde as imagens ficam saem do que a
+    /// máquina tem livre (`trainer/lerdo_trainer/perf.py`). Desligado, valem os campos abaixo.
+    pub auto: bool,
+    /// Os processos que leem as imagens (0: automático).
+    pub workers: u32,
+    /// Onde as imagens ficam no treino de classificação: `auto`, `gpu`, `ram` ou `disk`.
+    pub cache: String,
+    /// A variação padrão do treino: o espelho e as cores (classificação) ou o tamanho (detecção).
+    /// Desligada, só valem os filtros da aba Cópias.
+    pub default_augment: bool,
 }
+
+/// Onde as imagens do treino ficam, na ordem do ComboBox.
+pub const CACHES: &[&str] = &["auto", "gpu", "ram", "disk"];
 
 impl TrainSettings {
     /// Valores de partida que funcionam na maioria dos dados.
@@ -197,6 +210,10 @@ impl TrainSettings {
                 batch_size: 32,
                 lr: 5e-4,
                 device: "auto".into(),
+                auto: true,
+                workers: 0,
+                cache: "auto".into(),
+                default_augment: true,
             },
             Task::Detection => Self {
                 model: "medium".into(),
@@ -204,6 +221,10 @@ impl TrainSettings {
                 batch_size: 4,
                 lr: 1e-4,
                 device: "auto".into(),
+                auto: true,
+                workers: 0,
+                cache: "auto".into(),
+                default_augment: true,
             },
         }
     }
@@ -233,6 +254,13 @@ pub struct LastRun {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Recipe {
+    /// O recorte: o menor e o maior tamanho que sobra de cada lado, em % (100 nos dois desliga).
+    pub crop_min: f64,
+    pub crop_max: f64,
+    /// De onde sai o pedaço (veja [`CROP_ANCHORS`]).
+    pub crop_anchor: String,
+    /// `livre` sorteia a largura e a altura separadas; `manter` usa a mesma fração nas duas.
+    pub crop_aspect: String,
     /// Em graus, no sentido anti-horário: o quadro cresce para a imagem caber inteira.
     pub rotate: f64,
     /// A cor dos cantos que sobram do giro, em `#RRGGBB`.
@@ -261,6 +289,10 @@ pub struct Recipe {
 impl Default for Recipe {
     fn default() -> Self {
         Self {
+            crop_min: 100.0,
+            crop_max: 100.0,
+            crop_anchor: "aleatorio".into(),
+            crop_aspect: "livre".into(),
             rotate: 0.0,
             fill: "#000000".into(),
             flip: "none".into(),
@@ -281,6 +313,16 @@ impl Default for Recipe {
 /// O espelho: o valor gravado e o texto da tela.
 pub const FLIPS: &[(&str, &str)] = &[("none", "Não"), ("h", "Horizontal"), ("v", "Vertical"), ("hv", "Os dois")];
 
+/// De onde sai o pedaço do recorte: o valor gravado e o texto da tela.
+pub const CROP_ANCHORS: &[(&str, &str)] = &[
+    ("aleatorio", "Aleatório"),
+    ("centro", "Centro"),
+    ("topo", "Topo"),
+    ("base", "Base"),
+    ("esquerda", "Esquerda"),
+    ("direita", "Direita"),
+];
+
 fn num_text(value: f64) -> String {
     format!("{}", (value * 1000.0).round() / 1000.0).replace('.', ",")
 }
@@ -297,14 +339,34 @@ impl Recipe {
 
     /// A receita muda alguma coisa (uma toda neutra só repetiria a imagem e fica fora do treino).
     pub fn is_active(&self) -> bool {
-        // A cor dos cantos sozinha não muda nada (sem giro não há canto).
+        // A cor dos cantos sozinha não muda nada (sem giro não há canto), nem o lugar do recorte.
         let neutral = Recipe::default();
-        Recipe { rotate: self.angle(), fill: neutral.fill.clone(), ..self.clone() } != neutral
+        let rest = Recipe {
+            rotate: self.angle(),
+            fill: neutral.fill.clone(),
+            crop_min: neutral.crop_min,
+            crop_max: neutral.crop_max,
+            crop_anchor: neutral.crop_anchor.clone(),
+            crop_aspect: neutral.crop_aspect.clone(),
+            ..self.clone()
+        };
+        self.crop().is_some() || rest != neutral
+    }
+
+    /// O menor e o maior tamanho do recorte, em ordem; `None` sem recorte.
+    fn crop(&self) -> Option<(f64, f64)> {
+        let (a, b) = (self.crop_min.clamp(10.0, 100.0), self.crop_max.clamp(10.0, 100.0));
+        (a.min(b) < 100.0).then(|| (a.min(b), a.max(b)))
     }
 
     /// O texto da receita ("45° · preto · preto e branco"), o mesmo do `label` do Python.
     pub fn label(&self) -> String {
         let mut parts = Vec::new();
+        if let Some((low, high)) = self.crop() {
+            let size = if low == high { num_text(low) } else { format!("{}–{}", num_text(low), num_text(high)) };
+            let anchor = CROP_ANCHORS.iter().find(|(key, _)| *key == self.crop_anchor).map_or("Aleatório", |(_, text)| *text);
+            parts.push(format!("recorte {size}% · {}", anchor.to_lowercase()));
+        }
         let angle = self.angle();
         if angle != 0.0 {
             if [90.0, 180.0, 270.0].contains(&angle) {

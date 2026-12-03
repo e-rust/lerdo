@@ -8,13 +8,19 @@ O job (`job["data"]`):
   treino por receita (veja `augment.py`).
 
 O job (`job["train"]`): `model` (nome do timm), `epochs`, `batch_size`, `lr`, `img_size`
-(0: o do modelo), `workers`, `device` (`auto`, `gpu`, `cpu`).
+(0: o do modelo), `device` (`auto`, `gpu`, `cpu`) e, com 0 ou `auto` para a escolha automática
+de `perf.py`: `batch_size`, `workers` (os processos que leem as imagens) e `cache` (onde elas
+ficam: `gpu`, `ram` ou `disk`).
+
+Cada arquivo é lido uma vez só, no começo (`imgcache.py`, com todos os núcleos), e fica na
+memória da GPU quando cabe; as cópias, as cores, o espelho e o letterbox de cada época são feitos
+lá (`gpuaug.py`), numa thread que monta os próximos lotes enquanto o modelo treina (`Prefetch`).
+Assim o processador não segura a GPU: antes, cada época abria e girava os arquivos inteiros de
+novo, uma vez por cópia, com 4 processos.
 """
 
 import json
 import math
-import os
-import random
 import time
 from pathlib import Path
 
@@ -22,27 +28,14 @@ from torchvision.datasets import ImageFolder
 
 from .events import Throttle, emit
 from .envinfo import device_label, pick_device
-from .letterbox import PAD_GRAY, Letterbox
+from .letterbox import PAD_GRAY
 from .onnx_utils import check_onnx, export_onnx, measure_speed
-from .augment import Augment, recipes
+from .augment import PREVIEW_PX, recipes
+from . import imgcache, perf
 
 VAL_NAMES = ("val", "valid", "validation")
-#: O mínimo de lotes por época (veja o DataLoader do treino).
+#: O mínimo de lotes por época (veja o laço do treino).
 MIN_STEPS = 10
-
-
-def _transforms(data_cfg: dict):
-    """O treino e a validação com letterbox: a imagem nunca é recortada nem muda de proporção.
-
-    No treino, só o que não corta nem deforma: brilho, contraste e saturação variando (antes do
-    letterbox, para as faixas ficarem sempre no mesmo cinza) e o espelho na metade das vezes.
-    """
-    from torchvision import transforms as T
-
-    size = int(data_cfg["input_size"][1])
-    tail = [Letterbox(size), T.ToTensor(), T.Normalize(data_cfg["mean"], data_cfg["std"])]
-    train = T.Compose([T.ColorJitter(0.2, 0.2, 0.2), T.RandomHorizontalFlip(), *tail])
-    return train, T.Compose(tail)
 
 
 def _split_dirs(root: Path):
@@ -59,54 +52,34 @@ def _classes(folder: Path) -> list[str]:
 
 
 class FixedClasses(ImageFolder):
-    """ImageFolder com a lista de categorias dada: a validação pode não ter todas.
+    """ImageFolder com a lista de categorias dada: a validação pode não ter todas."""
 
-    Fica no nível do módulo: no Windows os processos do DataLoader nascem do zero (spawn) e
-    recriam o dataset pelo nome dele no módulo, então ele não pode ser uma classe local.
-    """
-
-    def __init__(self, root, classes, transform):
+    def __init__(self, root, classes):
         self._fixed = classes
-        super().__init__(root, transform=transform)
+        super().__init__(root)
 
     def find_classes(self, directory):
         present = [c for c in self._fixed if (Path(directory) / c).is_dir()]
         return present, {c: self._fixed.index(c) for c in present}
 
 
-def _with_copies(make, train_tf, copies):
-    """O treino com as cópias: o dataset original e um por receita de filtros.
+def _build_samples(data: dict):
+    """As categorias e as listas (arquivo, categoria) do treino e da validação."""
+    import random
 
-    `make(transform)` cria o dataset de treino com aquela transformação; a receita vem antes do
-    resto (cores, espelho e letterbox), então as faixas do letterbox continuam cinza.
-    """
-    from torch.utils.data import ConcatDataset
-    from torchvision import transforms as T
-
-    parts = [make(train_tf)]
-    for recipe in recipes(copies):
-        parts.append(make(T.Compose([Augment(recipe), train_tf])))
-    return parts[0] if len(parts) == 1 else ConcatDataset(parts)
-
-
-def _build_datasets(data: dict, train_tf, val_tf, copies=None):
     root = Path(data["dir"])
     train_dir, val_dir = _split_dirs(root)
     if train_dir is not None:
         classes = _classes(train_dir)
-        train = _with_copies(lambda tf: FixedClasses(train_dir, classes, tf), train_tf, copies)
-        return classes, train, FixedClasses(val_dir, classes, val_tf)
-
-    import torch.utils.data as tud
+        return classes, FixedClasses(train_dir, classes).samples, FixedClasses(val_dir, classes).samples
 
     classes = _classes(root)
-    full_train = FixedClasses(root, classes, train_tf)
-    full_val = FixedClasses(root, classes, val_tf)
+    samples = FixedClasses(root, classes).samples
     fraction = float(data.get("val_fraction", 0.2))
 
     # Sorteio por categoria: toda categoria com 2+ imagens tem pelo menos uma na validação.
     by_class: dict[int, list[int]] = {}
-    for index, (_, target) in enumerate(full_train.samples):
+    for index, (_, target) in enumerate(samples):
         by_class.setdefault(target, []).append(index)
     rng = random.Random(42)
     train_idx, val_idx = [], []
@@ -115,25 +88,105 @@ def _build_datasets(data: dict, train_tf, val_tf, copies=None):
         n_val = max(1, round(len(indices) * fraction)) if len(indices) > 1 else 0
         val_idx += indices[:n_val]
         train_idx += indices[n_val:]
-    # As cópias giradas só no treino: a validação mede as imagens como elas são.
-    train = _with_copies(lambda tf: tud.Subset(FixedClasses(root, classes, tf), train_idx), train_tf, copies)
-    return classes, train, tud.Subset(full_val, val_idx)
+    return classes, [samples[i] for i in train_idx], [samples[i] for i in val_idx]
 
 
-def _sample_paths(dataset) -> list[str]:
-    """Os arquivos de um dataset (ImageFolder ou um Subset dele)."""
-    indices = getattr(dataset, "indices", None)
-    base = getattr(dataset, "dataset", dataset)
-    samples = getattr(base, "samples", [])
-    if indices is not None:
-        return [samples[i][0] for i in indices]
-    return [path for path, _ in samples]
+def _load_images(train_samples, val_samples, size: int, cfg: dict, device, folder: Path):
+    """As imagens num lugar só (`gpuaug.Bank`): as de treino reduzidas, as de validação no
+    letterbox, e quanto 1 px da prévia vale em cada uma das de treino."""
+    import torch
+
+    from .gpuaug import Bank
+
+    # O arquivo temporário de um treino derrubado no meio ficaria ocupando o disco.
+    for old in folder.parent.glob("*/imagens*.tmp"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    work = size * imgcache.WORK_SCALE
+    tasks = [("train", p, work) for p, _ in train_samples] + [("val", p, size) for p, _ in val_samples]
+    total = 3 * (len(train_samples) * work * work + len(val_samples) * size * size)
+    place = perf.place(total, device, cfg.get("cache") or "auto")
+    workers = perf.readers(cfg.get("workers"), len(tasks))
+    where = {"gpu": "na memória da GPU", "ram": "na memória do computador", "disk": "num arquivo temporário"}[place]
+    emit("stage", stage="prepare",
+         message=f"Lendo as imagens uma vez só: {len(tasks)} arquivos, {workers} processos, "
+                 f"{total / 1024 ** 3:.1f} GB {where}".replace(".", ","))
+    train = Bank(len(train_samples), work, place, folder / "imagens.tmp", device)
+    val = Bank(len(val_samples), size, place, folder / "imagens_val.tmp", device)
+    pixel_scale, throttle = [], Throttle()
+    for k, result in enumerate(imgcache.stream(imgcache.load, tasks, workers)):
+        if k < len(train_samples):
+            image, full = result
+            train.put(k, image)
+            pixel_scale.append(max(image.shape[:2]) / max(1, min(PREVIEW_PX, full)))
+        else:
+            val.put(k - len(train_samples), result)
+        if throttle.ready():
+            emit("stage", stage="prepare", message=f"Lendo as imagens: {k + 1} de {len(tasks)}")
+    if device.type == "cuda":
+        torch.cuda.synchronize()  # a thread dos lotes lê numa outra fila da GPU
+    return train, pixel_scale, val, workers, place
+
+
+class Prefetch:
+    """Monta os próximos lotes numa thread, numa fila de trabalho (stream) da GPU à parte,
+    enquanto o modelo treina o lote atual: a GPU não espera a montagem.
+
+    `make(chunk)` devolve (imagens, categorias); `chunks`: os índices de cada lote da época.
+    """
+
+    def __init__(self, make, chunks, device, depth: int = 4):
+        import queue
+        import threading
+
+        import torch
+
+        self.device, self.torch = device, torch
+        self.queue = queue.Queue(maxsize=depth)
+        self.stream = torch.cuda.Stream(device) if perf.side_queue(device) else None
+        self.thread = threading.Thread(target=self._work, args=(make, chunks), daemon=True)
+        self.thread.start()
+
+    def _work(self, make, chunks):
+        torch = self.torch
+        try:
+            for chunk in chunks:
+                if self.stream is None:
+                    self.queue.put((make(chunk), None))
+                    continue
+                with torch.cuda.stream(self.stream):
+                    ready = make(chunk)
+                    done = torch.cuda.Event()
+                    done.record(self.stream)
+                self.queue.put((ready, done))
+            self.queue.put((None, None))
+        except BaseException as exc:  # noqa: BLE001 - o erro sobe no laço do treino
+            self.queue.put((exc, None))
+
+    def __iter__(self):
+        while True:
+            item, done = self.queue.get()
+            if isinstance(item, BaseException):
+                raise item
+            if item is None:
+                return
+            if done is not None:
+                current = self.torch.cuda.current_stream(self.device)
+                current.wait_event(done)
+                for tensor in item:  # a memória foi tomada na outra fila: avisa quem usa
+                    tensor.record_stream(current)
+            yield item
 
 
 def run(job: dict) -> None:
     import timm
     import torch
     from timm.data import resolve_model_data_config
+
+    from .gpuaug import make_batch as gpu_batch
+    from .gpuaug import normalize, to_device
 
     cfg = job["train"]
     out_dir = Path(job["out_dir"])
@@ -156,36 +209,75 @@ def run(job: dict) -> None:
     data_cfg = resolve_model_data_config(model)
     if cfg.get("img_size"):
         data_cfg["input_size"] = (3, int(cfg["img_size"]), int(cfg["img_size"]))
-    train_tf, val_tf = _transforms(data_cfg)
+    size = int(data_cfg["input_size"][1])
 
-    classes, train_ds, val_ds = _build_datasets(job["data"], train_tf, val_tf, job.get("copies"))
-    copies = len(recipes(job.get("copies")))
+    classes, train_samples, val_samples = _build_samples(job["data"])
+    recipe_list = recipes(job.get("copies"))
+    copies = len(recipe_list)
+    # Cada item do treino é (imagem, receita); a receita -1 é a imagem como ela é.
+    items = [(i, r) for r in range(-1, copies) for i in range(len(train_samples))]
     if copies:
         emit("stage", stage="prepare",
-             message=f"Cópias com filtros: {copies} de cada imagem de treino ({len(train_ds) // (copies + 1)} → {len(train_ds)})")
-    emit("dataset", classes=classes, train=len(train_ds), val=len(val_ds))
-    if len(train_ds) == 0 or len(val_ds) == 0:
+             message=f"Cópias com filtros: {copies} de cada imagem de treino ({len(train_samples)} → {len(items)})")
+    emit("dataset", classes=classes, train=len(items), val=len(val_samples))
+    if not train_samples or not val_samples:
         raise ValueError("Imagens de menos para treinar e validar.")
 
-    workers = int(cfg.get("workers", min(4, os.cpu_count() or 1)))
-    batch = int(cfg.get("batch_size", 32))
-    loader_args = dict(batch_size=batch, num_workers=workers, pin_memory=device.type == "cuda",
-                       persistent_workers=workers > 0)
-    # Poucas imagens dariam 1 ou 2 passos por época: o modelo quase não sai do lugar e aprende a
-    # responder sempre a mesma classe. Com menos de MIN_STEPS lotes, a época sorteia imagens (com
-    # reposição) até ter MIN_STEPS lotes.
-    if len(train_ds) < MIN_STEPS * batch:
-        sampler = torch.utils.data.RandomSampler(train_ds, replacement=True, num_samples=MIN_STEPS * batch)
-        train_dl = torch.utils.data.DataLoader(train_ds, sampler=sampler, drop_last=True, **loader_args)
-    else:
-        train_dl = torch.utils.data.DataLoader(train_ds, shuffle=True, drop_last=True, **loader_args)
-    val_dl = torch.utils.data.DataLoader(val_ds, shuffle=False, **loader_args)
+    train_bank, pixel_scale, val_bank, workers, place = _load_images(train_samples, val_samples, size, cfg,
+                                                                     device, out_dir)
+    val_images = val_bank.data
+    train_targets = torch.tensor([t for _, t in train_samples])
+    val_targets = torch.tensor([t for _, t in val_samples], device=device)
+    mean, std = data_cfg["mean"], data_cfg["std"]
 
-    model.to(device)
+    # O modelo na GPU usa a memória no formato dos Tensor Cores (channels_last).
+    use_amp = device.type == "cuda"
+    memory_format = torch.channels_last if use_amp else torch.contiguous_format
+    model.to(device, memory_format=memory_format)
+    amp_dtype = perf.precision() if use_amp else torch.bfloat16
+    asked = int(cfg.get("batch_size") or 0)
+    batch, graph = asked or perf.first_batch(len(items)), False
     epochs = int(cfg.get("epochs", 30))
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(cfg.get("lr", 5e-4)), weight_decay=0.05)
-    steps_total = epochs * max(1, len(train_dl))
-    warmup = min(steps_total // 10, len(train_dl))
+    # Medir a placa custa alguns segundos: num treino curto não compensa.
+    if use_amp and epochs * len(items) // batch > 1000:
+        emit("stage", stage="prepare", message="Medindo a placa para escolher o lote")
+        batch, graph = perf.tune(model, size, batch, memory_format, amp_dtype, len(items), grow=not asked)
+    # O lote escolhido maior que o de partida pede uma taxa maior (a raiz da proporção, no AdamW).
+    lr = float(cfg.get("lr", 5e-4)) * (1 if asked else math.sqrt(max(1, batch / perf.BASE_BATCH)))
+    emit("stage", stage="prepare",
+         message=f"Desempenho: lote {batch}, {str(amp_dtype)[6:] if use_amp else 'float32'}"
+                 f"{', rede gravada na GPU' if graph else ''}")
+    (out_dir / "perf.json").write_text(json.dumps({
+        "batch_size": batch, "workers": workers, "cache": place, "graph": graph, "lr": lr}), encoding="utf-8")
+    # Poucas imagens dariam 1 ou 2 passos por época: o modelo quase não sai do lugar e aprende a
+    # responder sempre a mesma classe. Com menos de MIN_STEPS lotes, a época sorteia itens (com
+    # reposição) até ter MIN_STEPS lotes.
+    few = len(items) < MIN_STEPS * batch
+    steps = MIN_STEPS if few else len(items) // batch
+
+    def epoch_order():
+        if few:
+            return torch.randint(len(items), (MIN_STEPS * batch,))
+        return torch.randperm(len(items))
+
+    # A variação padrão (o espelho e as cores sorteados em toda imagem); desligada, só valem as cópias.
+    augment = bool(cfg.get("default_augment", True))
+
+    def make_batch(chosen):
+        pairs = [items[k] for k in chosen]
+        ready = gpu_batch(train_bank.data, train_bank.sizes, pairs, recipe_list, pixel_scale, size, mean, std,
+                          augment=augment, device=device)
+        targets = to_device(train_targets[[i for i, _ in pairs]], device)
+        return ready.contiguous(memory_format=memory_format), targets
+
+    # O cuDNN escolhe o algoritmo mais rápido para a entrada (sempre do mesmo tamanho). No ROCm a
+    # procura dobra o tempo do começo e não acelera nada depois.
+    torch.backends.cudnn.benchmark = use_amp and not perf.is_rocm()
+    # fused: o AdamW numa conta só na GPU (sem ele, o passo de lote 32 levava quase o dobro).
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05,
+                                  fused=device.type == "cuda")
+    steps_total = epochs * steps
+    warmup = min(steps_total // 10, steps)
 
     def lr_factor(step: int) -> float:
         if step < warmup:
@@ -195,42 +287,49 @@ def run(job: dict) -> None:
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_factor)
     criterion = torch.nn.CrossEntropyLoss(label_smoothing=0.1)
-    # bf16 quando a GPU tem (RDNA4, Ampere em diante): o fp16 deu perda NaN no ROCm, e o bf16
-    # tem a faixa do fp32, sem precisar do GradScaler.
-    use_amp = device.type == "cuda"
-    amp_dtype = torch.bfloat16 if use_amp and torch.cuda.is_bf16_supported() else torch.float16
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp and amp_dtype == torch.float16)
+    net = model
+    if graph:
+        sample, _ = make_batch(list(range(batch)) if len(items) >= batch else [0] * batch)
+        try:
+            net = perf.graphed(model.train(), sample, amp_dtype)
+        except Exception as exc:  # noqa: BLE001 - sem a gravação o treino só fica mais lento
+            emit("stage", stage="prepare", message=f"A rede não pôde ser gravada na GPU: {exc}")
+            graph = False
     best_acc, best_loss, best_path = -1.0, math.inf, out_dir / "best.pt"
     throttle = Throttle()
 
     emit("stage", stage="train", message=f"Treinando na {device_label(device)}")
     for epoch in range(1, epochs + 1):
         model.train()
-        started, total_loss, seen = time.monotonic(), 0.0, 0
-        for step, (images, targets) in enumerate(train_dl, 1):
-            images, targets = images.to(device, non_blocking=True), targets.to(device, non_blocking=True)
-            with torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                loss = criterion(model(images), targets)
+        started, seen = time.monotonic(), 0
+        # A soma fica na GPU: ler a perda a cada passo faria o processador esperar a GPU.
+        total_loss = torch.zeros((), device=device)
+        order = epoch_order()
+        chunks = [order[(s - 1) * batch:s * batch].tolist() for s in range(1, steps + 1)]
+        for step, (images_b, targets) in enumerate(Prefetch(make_batch, chunks, device), 1):
+            with torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp, cache_enabled=not graph):
+                loss = criterion(net(images_b), targets)
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
             scheduler.step()
-            total_loss += float(loss) * images.size(0)
-            seen += images.size(0)
+            total_loss += loss.detach().float() * images_b.size(0)
+            seen += images_b.size(0)
             if throttle.ready():
-                emit("progress", epoch=epoch, epochs=epochs, step=step, steps=len(train_dl),
-                     loss=total_loss / seen)
+                emit("progress", epoch=epoch, epochs=epochs, step=step, steps=steps, loss=float(total_loss) / seen)
 
         val_loss, correct, count = 0.0, 0, 0
         model.eval()
         with torch.no_grad(), torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-            for images, targets in val_dl:
-                images, targets = images.to(device), targets.to(device)
-                logits = model(images)
-                val_loss += float(criterion(logits, targets)) * images.size(0)
+            for start in range(0, len(val_images), batch):
+                chunk = val_images[start:start + batch].to(device).float() / 255
+                targets = val_targets[start:start + batch]
+                logits = model(normalize(chunk, mean, std).contiguous(memory_format=memory_format))
+                val_loss += float(criterion(logits, targets)) * chunk.size(0)
                 correct += int((logits.argmax(1) == targets).sum())
-                count += images.size(0)
+                count += chunk.size(0)
         acc = correct / max(1, count)
         mean_val_loss = val_loss / max(1, count)
         # Com poucas imagens de validação a acurácia empata muito: no empate, a menor perda.
@@ -238,17 +337,20 @@ def run(job: dict) -> None:
         if best:
             best_acc, best_loss = acc, mean_val_loss
             torch.save(model.state_dict(), best_path)
-        emit("metric", epoch=epoch, epochs=epochs, train_loss=total_loss / max(1, seen),
+        emit("metric", epoch=epoch, epochs=epochs, train_loss=float(total_loss) / max(1, seen),
              val_loss=mean_val_loss, val_acc=acc, best=best,
              seconds=round(time.monotonic() - started, 1))
 
+    net = val_images = None
+    train_bank.close()
+    val_bank.close()
     emit("stage", stage="export", message="Gerando o ONNX")
     model.load_state_dict(torch.load(best_path, map_location="cpu"))
-    model.to("cpu").eval()
+    model.to("cpu", memory_format=torch.contiguous_format).eval()
     wrapped = torch.nn.Sequential(model, torch.nn.Softmax(dim=1))
-    size = data_cfg["input_size"][1:]
+    size_hw = data_cfg["input_size"][1:]
     onnx_path = Path(job["onnx_path"])
-    export_onnx(wrapped, (1, 3, *size), onnx_path, output_names=["probabilities"])
+    export_onnx(wrapped, (1, 3, *size_hw), onnx_path, output_names=["probabilities"])
 
     metadata = {
         "lerdo": 1,
@@ -256,8 +358,8 @@ def run(job: dict) -> None:
         "model": cfg["model"],
         "labels": classes,
         "input": {
-            "name": "input", "layout": "NCHW", "color": "RGB", "size": list(size),
-            "scale": 1 / 255, "mean": list(data_cfg["mean"]), "std": list(data_cfg["std"]),
+            "name": "input", "layout": "NCHW", "color": "RGB", "size": list(size_hw),
+            "scale": 1 / 255, "mean": list(mean), "std": list(std),
             # A imagem inteira no quadrado: o lado maior vai ao tamanho (bicúbica), centralizada,
             # e o resto em cinza `pad`. Sem recorte e sem mudar a proporção.
             "resize": "letterbox", "pad": PAD_GRAY, "interpolation": "bicubic",
@@ -269,12 +371,12 @@ def run(job: dict) -> None:
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
     emit("stage", stage="verify", message="Conferindo o ONNX")
-    check_onnx(onnx_path, (1, 3, *size), reference=wrapped)
+    check_onnx(onnx_path, (1, 3, *size_hw), reference=wrapped)
     # Acertar só o que o chute acertaria (1 em N classes): o ONNX sai, mas com o aviso.
     warning = ""
     if best_acc <= 1 / len(classes) + 0.1:
         warning = (f"A acurácia ficou em {best_acc:.0%}, perto do chute ({1 / len(classes):.0%}): o modelo "
                    "não aprendeu a separar as categorias. Treine mais épocas, use mais imagens ou "
                    "confira se as pastas estão certas.")
-    speed = measure_speed(onnx_path, _sample_paths(val_ds))
+    speed = measure_speed(onnx_path, [p for p, _ in val_samples])
     emit("done", onnx=str(onnx_path), metadata=str(meta_path), val_acc=best_acc, warning=warning, speed=speed)

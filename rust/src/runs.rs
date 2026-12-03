@@ -81,6 +81,9 @@ pub fn list(project: &Project) -> Vec<Run> {
             let train = job.get("train")?;
             let key = train.get("model").or_else(|| train.get("size")).and_then(Value::as_str).unwrap_or_default();
             let model = models.iter().find(|m| m.key == key).map_or(key.to_string(), |m| m.label.to_string());
+            // No desempenho automático o job vai com o lote 0: o escolhido está no perf.json.
+            let batch = train.get("batch_size").and_then(Value::as_u64).filter(|b| *b > 0);
+            let batch = batch.or_else(|| read_json(&dir.join("perf.json"))?.get("batch_size")?.as_u64());
             let metrics: Vec<Value> = std::fs::read_to_string(dir.join(METRICS_FILE))
                 .unwrap_or_default()
                 .lines()
@@ -99,7 +102,7 @@ pub fn list(project: &Project) -> Vec<Run> {
                 started,
                 model,
                 epochs: train.get("epochs").and_then(Value::as_u64).unwrap_or(0) as u32,
-                batch: train.get("batch_size").and_then(Value::as_u64).unwrap_or(0) as u32,
+                batch: batch.unwrap_or(0) as u32,
                 lr: train.get("lr").and_then(Value::as_f64).unwrap_or(0.0),
                 metrics,
                 status,

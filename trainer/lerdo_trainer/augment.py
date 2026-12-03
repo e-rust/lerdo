@@ -4,6 +4,10 @@ filtros que gera uma cópia de cada imagem de treino, com os efeitos somados.
 O job traz `copies`: a lista das receitas, cada uma um dict com os filtros (o valor neutro
 desliga o filtro):
 
+- `crop_min`, `crop_max`: o recorte, em % de cada lado que sobra (10 a 100; 100 nos dois
+  desliga). A fração é sorteada entre os dois; `crop_aspect`: `"livre"` sorteia a largura e a
+  altura separadas, `"manter"` usa a mesma nas duas; `crop_anchor`: de onde sai o pedaço
+  (`"aleatorio"`, `"centro"`, `"topo"`, `"base"`, `"esquerda"`, `"direita"`);
 - `rotate`: graus no sentido anti-horário; o quadro cresce para a imagem girada caber inteira
   (nada é cortado nem muda de proporção) e os cantos que sobram levam a cor `fill`;
 - `flip`: `"none"`, `"h"` (espelho horizontal), `"v"` (vertical) ou `"hv"` (os dois);
@@ -16,15 +20,16 @@ desliga o filtro):
 - `noise`: o ruído gaussiano, em % de 255;
 - `jpeg`: a qualidade de uma compressão JPEG (0 desliga), como uma câmera ruim.
 
-A ordem é sempre essa: a geometria (giro e espelho), as cores, o preto e branco, o desfoque e
+A ordem é sempre essa: o recorte (a foto já chega cortada), a geometria (giro e espelho), as cores, o preto e branco, o desfoque e
 a nitidez, o ruído e o JPEG. Depois a imagem segue o caminho de sempre (o letterbox).
 
-Fica no nível do módulo (e a classe também): no Windows os processos do DataLoader recriam
-as transformações pelo nome.
+Na classificação o treino usa os mesmos filtros feitos na GPU (`gpuaug.py`), com um recorte
+sorteado a cada época; na detecção, no teste e na prévia é o código daqui.
 """
 
 import io
 import math
+import random
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
@@ -33,9 +38,20 @@ COLOR_NAMES = {"#000000": "preto", "#FFFFFF": "branco", "#808080": "cinza", "#FF
                "#00FF00": "verde", "#0000FF": "azul", "#FFFF00": "amarelo"}
 
 #: Os filtros com o valor neutro (desligado).
-NEUTRAL = {"rotate": 0.0, "fill": "#000000", "flip": "none", "brightness": 0.0, "contrast": 0.0,
+NEUTRAL = {"crop_min": 100.0, "crop_max": 100.0, "crop_anchor": "aleatorio", "crop_aspect": "livre",
+           "rotate": 0.0, "fill": "#000000", "flip": "none", "brightness": 0.0, "contrast": 0.0,
            "saturation": 0.0, "hue": 0.0, "gamma": 1.0, "gray": False, "blur": 0.0, "sharpen": 0.0,
            "noise": 0.0, "jpeg": 0}
+
+#: As opções que sozinhas não mudam a imagem.
+PASSIVE = ("fill", "crop_min", "crop_max", "crop_anchor", "crop_aspect")
+
+#: De onde sai o pedaço do recorte: a posição (x, y) de 0 a 1, `None` para sortear.
+ANCHORS = {"aleatorio": (None, None), "centro": (0.5, 0.5), "topo": (None, 0.0), "base": (None, 1.0),
+           "esquerda": (0.0, None), "direita": (1.0, None)}
+
+ANCHOR_NAMES = {"aleatorio": "aleatório", "centro": "centro", "topo": "topo", "base": "base",
+                "esquerda": "esquerda", "direita": "direita"}
 
 FLIP_NAMES = {"h": "espelho horizontal", "v": "espelho vertical", "hv": "espelho nos dois sentidos"}
 
@@ -48,16 +64,51 @@ def parse_color(text: str) -> tuple[int, int, int]:
 
 
 def normalize(recipe: dict) -> dict:
-    """A receita com todos os filtros (os que faltam, neutros) e o giro entre 0 e 360."""
+    """A receita com todos os filtros (os que faltam, neutros), o giro entre 0 e 360 e o recorte
+    de 10 a 100 com o menor antes do maior."""
     r = {**NEUTRAL, **(recipe or {})}
     r["rotate"] = float(r["rotate"]) % 360
+    low, high = (min(100.0, max(10.0, float(r[k]))) for k in ("crop_min", "crop_max"))
+    r["crop_min"], r["crop_max"] = min(low, high), max(low, high)
     return r
 
 
 def is_active(recipe: dict) -> bool:
     """A receita muda alguma coisa (uma receita toda neutra só repetiria a imagem)."""
     r = normalize(recipe)
-    return any(r[k] != NEUTRAL[k] for k in NEUTRAL if k != "fill")
+    return has_crop(r) or any(r[k] != NEUTRAL[k] for k in NEUTRAL if k not in PASSIVE)
+
+
+def has_crop(r: dict) -> bool:
+    """A receita (já normalizada) recorta: com `crop_min` em 100 sobra a imagem inteira."""
+    return r["crop_min"] < 100
+
+
+def crop_box(size: tuple[int, int], recipe: dict, rng=random, boxes=None) -> tuple[int, int, int, int] | None:
+    """O pedaço sorteado `(x0, y0, x1, y1)` em pixels, ou `None` sem recorte.
+
+    `boxes` (`(classe, x, y, w, h)`): as anotações; o pedaço cresce e anda até conter todas
+    inteiras (uma caixa cortada ensinaria o detector a marcar meio objeto).
+    """
+    r = normalize(recipe)
+    if not has_crop(r):
+        return None
+    fw = rng.uniform(r["crop_min"], r["crop_max"]) / 100
+    fh = fw if r["crop_aspect"] == "manter" else rng.uniform(r["crop_min"], r["crop_max"]) / 100
+    spots = ANCHORS.get(r["crop_anchor"], ANCHORS["aleatorio"])
+    spans = []
+    for axis, (full, fraction, spot) in enumerate(zip(size, (fw, fh), spots)):
+        low = min((b[1 + axis] for b in boxes), default=full) if boxes else full
+        high = max((b[1 + axis] + b[3 + axis] for b in boxes), default=0) if boxes else 0
+        low, high = max(0, math.floor(low)), min(full, math.ceil(high))
+        length = max(1, round(full * fraction), high - low)
+        start = round((full - length) * (rng.random() if spot is None else spot))
+        if high > low:  # dentro do que ainda contém todas as caixas
+            start = max(high - length, min(start, low))
+        start = max(0, min(start, full - length))
+        spans.append((start, start + length))
+    (x0, x1), (y0, y1) = spans
+    return None if (x0, y0, x1, y1) == (0, 0, *size) else (x0, y0, x1, y1)
 
 
 def recipes(copies) -> list[dict]:
@@ -77,6 +128,10 @@ def label(recipe: dict) -> str:
     """O texto da receita ("45° · preto · preto e branco"), o mesmo da lista da tela."""
     r = normalize(recipe)
     parts = []
+    if has_crop(r):
+        low, high = _num(r["crop_min"]), _num(r["crop_max"])
+        text = f"recorte {low}%" if low == high else f"recorte {low}–{high}%"
+        parts.append(f"{text} · {ANCHOR_NAMES.get(r['crop_anchor'], 'aleatório')}")
     if r["rotate"]:
         angle = f"{_num(r['rotate'])}°"
         if r["rotate"] in (90.0, 180.0, 270.0):
@@ -106,9 +161,12 @@ def label(recipe: dict) -> str:
     return " · ".join(parts) or "sem filtro"
 
 
-def apply(image: Image.Image, recipe: dict) -> Image.Image:
-    """A imagem com os filtros da receita, na ordem do módulo."""
+def apply(image: Image.Image, recipe: dict, crop=None) -> Image.Image:
+    """A imagem com os filtros da receita, na ordem do módulo. `crop`: o pedaço já sorteado por
+    `crop_box` (quem leva as caixas junto sorteia antes; sem ele, a imagem não é recortada)."""
     r = normalize(recipe)
+    if crop:
+        image = image.crop(crop)
     image = image.convert("RGB")
     angle = r["rotate"]
     if angle in (90.0, 180.0, 270.0):  # sem interpolação: exato e sem cantos
@@ -155,14 +213,17 @@ def apply(image: Image.Image, recipe: dict) -> Image.Image:
     return image
 
 
-def transform_boxes(boxes, size: tuple[int, int], new_size: tuple[int, int], recipe: dict):
-    """As caixas `(classe, x, y, w, h)` em pixels, levadas para a imagem da receita (o giro e o
-    espelho; os outros filtros não mexem nelas).
+def transform_boxes(boxes, size: tuple[int, int], new_size: tuple[int, int], recipe: dict, crop=None):
+    """As caixas `(classe, x, y, w, h)` em pixels, levadas para a imagem da receita (o recorte
+    `crop`, o giro e o espelho; os outros filtros não mexem nelas).
 
     No giro cada caixa vira o retângulo que contém os quatro cantos dela girados: num ângulo
     que não é múltiplo de 90° ela fica um pouco maior que o objeto (o formato só tem caixa reta).
     """
     r = normalize(recipe)
+    if crop:
+        boxes = [(c, x - crop[0], y - crop[1], bw, bh) for c, x, y, bw, bh in boxes]
+        size = (crop[2] - crop[0], crop[3] - crop[1])
     w, h = size
     nw, nh = new_size
     cx, cy, ncx, ncy = w / 2, h / 2, nw / 2, nh / 2
@@ -190,19 +251,6 @@ def transform_boxes(boxes, size: tuple[int, int], new_size: tuple[int, int], rec
     return out
 
 
-class Augment:
-    """A transformação de imagem (torchvision) de uma receita, antes do resto."""
-
-    def __init__(self, recipe: dict):
-        self.recipe = normalize(recipe)
-
-    def __call__(self, image: Image.Image) -> Image.Image:
-        return apply(image, self.recipe)
-
-    def __repr__(self) -> str:
-        return f"Augment({label(self.recipe)})"
-
-
 #: O lado maior da imagem da prévia (as caixas são proporcionais: o tamanho não muda nada).
 PREVIEW_PX = 800
 
@@ -225,10 +273,12 @@ def preview(job: dict) -> None:
     for index, recipe in enumerate(job.get("copies") or []):
         target = out_dir / f"{index:02d}.png"
         try:
-            copy = apply(image, recipe)
+            # A semente fixa: a prévia não muda a cada clique.
+            crop = crop_box((w, h), recipe, random.Random(42 + index), boxes)
+            copy = apply(image, recipe, crop)
             copy.save(target)
             nw, nh = copy.size
-            moved = [[c, x / nw, y / nh, bw / nw, bh / nh] for c, x, y, bw, bh in transform_boxes(boxes, (w, h), (nw, nh), recipe)]
+            moved = [[c, x / nw, y / nh, bw / nw, bh / nh] for c, x, y, bw, bh in transform_boxes(boxes, (w, h), (nw, nh), recipe, crop)]
             emit("copy", index=index, image=str(target), label=label(recipe), width=nw, height=nh, boxes=moved)
         except Exception as exc:  # noqa: BLE001 - uma receita ruim não para as outras
             emit("copy", index=index, label=label(recipe), error=str(exc))

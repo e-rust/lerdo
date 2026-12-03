@@ -66,13 +66,19 @@ untime`, e ao lado o worker, os pesos
 4. **Galeria** (aba): as imagens do projeto, 48 por página, filtradas por categoria, com as
    caixas desenhadas na detecção; clicar numa mostra a imagem grande ao lado.
 5. **Cópias** (aba): uma lista de receitas de filtros. Cada linha gera uma cópia a mais de cada
-   imagem de treino, com os efeitos da linha somados: girar (o quadro cresce para a imagem
+   imagem de treino, com os efeitos da linha somados: recortar (sobra de X% a Y% de cada lado,
+   de um lugar sorteado ou fixo; na detecção, sempre com as caixas inteiras), girar (o quadro cresce para a imagem
    caber inteira, sem cortar, e os cantos levam a cor escolhida), espelhar, brilho, contraste,
    saturação, matiz, gama, preto e branco, desfoque, nitidez, ruído e compressão JPEG. Na
    detecção as caixas acompanham o giro e o espelho. A prévia ao lado mostra uma imagem real
    do projeto passada por cada linha, pelo mesmo código do treino (`augment.py`); "Outra
    imagem" sorteia outra. A validação fica com as imagens como são.
-6. **Treino** (aba): escolha o modelo, as épocas e o lote. O gráfico mostra a perda e a
+6. **Treino** (aba): escolha o modelo e as épocas. Em **Desempenho**, o automático (o padrão)
+   escolhe o lote, os processos e onde as imagens ficam conforme a máquina; o manual deixa
+   escolher. Com **Variação padrão do treino** marcada (o padrão), metade das imagens sai espelhada na
+   horizontal, a classificação sorteia até 20% de brilho, contraste e saturação e a detecção varia o
+   tamanho da imagem. Com textos e documentos, é melhor desmarcar.
+   Desmarcada, só mudam as imagens os filtros da aba Cópias. O gráfico mostra a perda e a
    acurácia (ou o mAP) por época; o botão Parar interrompe. No fim, o ONNX pronto roda em até
    20 imagens da validação e o tempo médio por imagem (na CPU, pelo ONNX Runtime) vira uma
    métrica do treino: aparece no resumo e na coluna **ms/imagem** da aba Comparar.
@@ -117,12 +123,12 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP) só
 | Classificação | MobileNetV4 Small, EfficientNet-B0, ConvNeXt Tiny ([timm](https://github.com/huggingface/pytorch-image-models)) | Apache 2.0; os pesos vêm de treinos no ImageNet, que tem termos próprios: confira o cartão de cada modelo antes de uso comercial |
 | Detecção | RF-DETR Nano, Small, Medium, Large ([Roboflow](https://github.com/roboflow/rf-detr)) | Apache 2.0 (os outros tamanhos do RF-DETR têm licença da Roboflow e ficam de fora) |
 
-**As imagens nunca são recortadas nem mudam de proporção** (no treino, na validação e no ONNX):
+**As imagens nunca são recortadas nem mudam de proporção** (no treino, na validação e no ONNX; só
+uma cópia com o filtro de recorte, pedida na aba Cópias, sai cortada):
 o Lerdo usa *letterbox*. A imagem inteira é reduzida até o lado maior ter o tamanho do modelo,
 fica no centro do quadrado, e o que sobra vira cinza 114 (`"resize": "letterbox"` e `"pad": 114`
-no `.json`). No treino, a variação fica no que não corta nem deforma: o espelho (metade das vezes)
-e, na classificação, brilho, contraste e saturação; na detecção, também o quadrado inteiro em
-tamanhos variados.
+no `.json`). A **Variação padrão do treino** (aba Treino) também não corta nem deforma: espelha metade das
+imagens e muda as cores na classificação e o tamanho do quadrado inteiro na detecção.
 
 O ONNX da **classificação** recebe `input` `[lote, 3, H, W]` (a imagem em letterbox, RGB, 0..1,
 normalizada com a média e o desvio do `.json`) e devolve `probabilities` `[lote, classes]`.
@@ -146,6 +152,7 @@ faixas e divida pela escala do letterbox (a aba Testar faz isso em
 | `rust/src/worker.rs` | O processo do Python e os eventos dele |
 | `rust/src/mcp.rs` | O servidor MCP, a ponte stdio e a entrada no Claude Desktop |
 | `trainer/lerdo_trainer/` | O treino em Python (embutido no executável e gravado na pasta do app ao abrir) |
+| `trainer/lerdo_trainer/perf.py` | O desempenho automático (o lote, os processos e a memória) |
 | `models/base/` | Os pesos base (pré-treinados) de onde o treino parte, pelo Git LFS: EfficientNet-B0 (`timm/efficientnet_b0.ra_in1k`, Apache 2.0) e RF-DETR Nano (Roboflow, Apache 2.0). O treino usa o arquivo daqui (ou de `models\base` ao lado do executável) no lugar de baixar; um modelo que não estiver aqui é baixado da internet como antes (`<nome do timm>.safetensors` ou `rf-detr-<tamanho>.pth`) |
 
 O worker conversa com o app pela saída padrão: cada linha `@@lerdo {json}` é um evento

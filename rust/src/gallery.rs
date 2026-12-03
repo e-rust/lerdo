@@ -266,8 +266,9 @@ pub struct Thumb {
     pub size: Option<(u32, u32)>,
 }
 
-pub const CARD_W: f32 = 180.0;
-pub const CARD_H: f32 = 196.0;
+/// O tamanho do `fraMiniatura` (três por linha na janela padrão, com a prévia ao lado).
+pub const CARD_W: f32 = 164.0;
+pub const CARD_H: f32 = 180.0;
 pub const GAP: f32 = 12.0;
 /// A área da imagem dentro do cartão (o cartão menos o enchimento e as legendas).
 const PHOTO: (f32, f32) = (CARD_W - 12.0, CARD_H - 12.0 - 42.0);
@@ -284,8 +285,94 @@ pub fn mark_selected(ui: &mut Ui, cards: &[Panel], selected: Option<usize>) {
     }
 }
 
-/// Devolve os cartões criados, na ordem de `items` (para marcar o selecionado).
-pub fn fill_grid(ui: &mut Ui, flow: FlowLayout, scroll: ComponentId, items: &[Thumb], on_click: impl Fn(&mut Ui, usize) + Clone + 'static) -> Vec<Panel> {
+/// O lado maior da miniatura em pixels (a foto do cartão numa tela com escala 1,5).
+const THUMB_PX: u32 = 240;
+/// Miniaturas por thread: as de uma página saem em paralelo, e as primeiras aparecem logo.
+const THUMB_BATCH: usize = 6;
+/// Quantas miniaturas o cache guarda (cerca de 230 KB cada).
+const CACHE_MAX: usize = 400;
+
+/// Uma miniatura pronta e o tamanho da imagem original (para as caixas).
+type Ready = (aylis::core::Image, (u32, u32));
+type CacheKey = (PathBuf, Option<std::time::SystemTime>);
+
+/// As miniaturas já feitas: voltar a uma página não lê os arquivos de novo. A data do
+/// arquivo entra na chave: uma imagem trocada é lida de novo.
+static CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<CacheKey, Ready>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Lê e reduz uma imagem (numa thread: os arquivos no OneDrive e as fotos grandes demoram).
+/// `None`: o formato não decodifica aqui (o cartão usa o arquivo como é).
+fn cache_key(path: &Path) -> CacheKey {
+    (path.to_path_buf(), std::fs::metadata(path).and_then(|m| m.modified()).ok())
+}
+
+fn cached(key: &CacheKey) -> Option<Ready> {
+    CACHE.lock().ok().and_then(|c| c.get(key).cloned())
+}
+
+fn thumbnail(path: &Path) -> Option<Ready> {
+    let key = cache_key(path);
+    if let Some(hit) = cached(&key) {
+        return Some(hit);
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let full = ::image::load_from_memory(&bytes).ok()?;
+    let size = (full.width(), full.height());
+    let small = if size.0 > THUMB_PX || size.1 > THUMB_PX { full.thumbnail(THUMB_PX, THUMB_PX) } else { full };
+    let rgba = small.to_rgba8();
+    let ready = (aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw()), size);
+    if let Ok(mut cache) = CACHE.lock() {
+        if cache.len() >= CACHE_MAX {
+            cache.clear();
+        }
+        cache.insert(key, ready.clone());
+    }
+    Some(ready)
+}
+
+/// Faz já a miniatura de um arquivo pequeno (a cópia da prévia, de até 800 px): o cartão dele
+/// entra com a foto, sem passar vazio pela grade refeita.
+pub fn preload(path: &Path) {
+    let _ = thumbnail(path);
+}
+
+/// O que a miniatura pronta precisa do cartão.
+struct Slot {
+    path: PathBuf,
+    card: Panel,
+    image: ComponentId,
+    layer: ComponentId,
+    boxes: Vec<NormBox>,
+    size: Option<(u32, u32)>,
+}
+
+/// Põe a miniatura no cartão, se ele ainda é o da mesma imagem (a página pode ter mudado).
+fn show_thumb(ui: &mut Ui, slot: Slot, ready: Option<Ready>) {
+    if slot.card.hint(ui) != slot.path.display().to_string() {
+        return;
+    }
+    let size = match ready {
+        Some((picture, size)) => {
+            if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(slot.image) {
+                view.set_picture(Some(picture));
+            }
+            ui.request_repaint();
+            Some(size)
+        }
+        None => {
+            let _ = aylis::prelude::ImageView::set_image_file(ui, slot.image, &slot.path.display().to_string());
+            slot.size.or_else(|| image_size(&slot.path))
+        }
+    };
+    if !slot.boxes.is_empty() {
+        draw_boxes(ui, slot.layer, slot.image, PHOTO, slot.size.or(size), &slot.boxes);
+    }
+}
+
+/// Devolve os cartões criados, na ordem de `items` (para marcar o selecionado). As fotos
+/// chegam depois, de threads (`owner`: o form, para o fim só rodar se ele ainda existir).
+pub fn fill_grid(ui: &mut Ui, owner: ComponentId, flow: FlowLayout, scroll: ComponentId, items: &[Thumb], on_click: impl Fn(&mut Ui, usize) + Clone + 'static) -> Vec<Panel> {
     let mut cards = Vec::with_capacity(items.len());
     let old = ui.children(flow.id).to_vec();
     ui.free_many(&old);
@@ -295,19 +382,42 @@ pub fn fill_grid(ui: &mut Ui, flow: FlowLayout, scroll: ComponentId, items: &[Th
     let rows = items.len().div_ceil(cols);
     let height = if rows == 0 { 0.0 } else { rows as f32 * (CARD_H + GAP) - GAP };
     flow.set_height(ui, f64::from(height));
+    let mut slots = Vec::with_capacity(items.len());
     for (i, item) in items.iter().enumerate() {
         let Ok(card) = FraMiniatura::create_in(ui, flow.id) else { continue };
         card.lblLegenda.set_text(ui, item.title.clone());
         card.lblDetalhe.set_text(ui, item.detail.clone());
+        // O caminho na dica também diz, quando a foto chega, se o cartão ainda é o dela.
         card.pnlCard.set_hint(ui, item.path.display().to_string());
-        let _ = card.imgFoto.set_image_file(ui, &item.path.display().to_string());
-        if !item.boxes.is_empty() {
-            let size = item.size.or_else(|| image_size(&item.path));
-            draw_boxes(ui, card.lyFoto.id, card.imgFoto.id, PHOTO, size, &item.boxes);
-        }
         let click = on_click.clone();
         ui.on(card.pnlCard.id, "on_click", move |ui, _, _| click(ui, i));
         cards.push(card.pnlCard);
+        slots.push(Slot {
+            path: item.path.clone(),
+            card: card.pnlCard,
+            image: card.imgFoto.id,
+            layer: card.lyFoto.id,
+            boxes: item.boxes.clone(),
+            size: item.size,
+        });
+    }
+    // As já no cache entram agora: a grade refeita a cada resultado do teste não pisca.
+    let mut missing = Vec::new();
+    for slot in slots {
+        match cached(&cache_key(&slot.path)) {
+            Some(ready) => show_thumb(ui, slot, Some(ready)),
+            None => missing.push(slot),
+        }
+    }
+    let mut slots = missing.into_iter().peekable();
+    while slots.peek().is_some() {
+        let batch: Vec<Slot> = slots.by_ref().take(THUMB_BATCH).collect();
+        let paths: Vec<PathBuf> = batch.iter().map(|s| s.path.clone()).collect();
+        ui.background(owner, move || paths.iter().map(|p| thumbnail(p)).collect::<Vec<_>>(), move |ui, ready| {
+            for (slot, ready) in batch.into_iter().zip(ready) {
+                show_thumb(ui, slot, ready);
+            }
+        });
     }
     cards
 }

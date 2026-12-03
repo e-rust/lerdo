@@ -13,6 +13,13 @@ pub struct FrmAmbiente {
     pub cbAcelerador: ComboBox,
     pub lblEstado: Label,
     pub pbAmbiente: ProgressBar,
+    pub gbMcp: GroupBox,
+    pub lyMcpLinha: Layout,
+    pub chkMcp: CheckBox,
+    pub lblPortaMcp: Label,
+    pub nbPortaMcp: NumberBox,
+    pub btnClaudeDesktop: Button,
+    pub lblMcp: Label,
     pub memLog: Memo,
     pub data: super::ambiente::Data,
 }
@@ -31,6 +38,13 @@ pub struct FrmAmbienteComponents {
     pub cbAcelerador: ComboBox,
     pub lblEstado: Label,
     pub pbAmbiente: ProgressBar,
+    pub gbMcp: GroupBox,
+    pub lyMcpLinha: Layout,
+    pub chkMcp: CheckBox,
+    pub lblPortaMcp: Label,
+    pub nbPortaMcp: NumberBox,
+    pub btnClaudeDesktop: Button,
+    pub lblMcp: Label,
     pub memLog: Memo,
 }
 
@@ -58,6 +72,13 @@ impl FrmAmbiente {
             cbAcelerador: ComboBox { id: handles::resolve(ui, root, "cbAcelerador", "ComboBox", &mut problems) },
             lblEstado: Label { id: handles::resolve(ui, root, "lblEstado", "Label", &mut problems) },
             pbAmbiente: ProgressBar { id: handles::resolve(ui, root, "pbAmbiente", "ProgressBar", &mut problems) },
+            gbMcp: GroupBox { id: handles::resolve(ui, root, "gbMcp", "GroupBox", &mut problems) },
+            lyMcpLinha: Layout { id: handles::resolve(ui, root, "lyMcpLinha", "Layout", &mut problems) },
+            chkMcp: CheckBox { id: handles::resolve(ui, root, "chkMcp", "CheckBox", &mut problems) },
+            lblPortaMcp: Label { id: handles::resolve(ui, root, "lblPortaMcp", "Label", &mut problems) },
+            nbPortaMcp: NumberBox { id: handles::resolve(ui, root, "nbPortaMcp", "NumberBox", &mut problems) },
+            btnClaudeDesktop: Button { id: handles::resolve(ui, root, "btnClaudeDesktop", "Button", &mut problems) },
+            lblMcp: Label { id: handles::resolve(ui, root, "lblMcp", "Label", &mut problems) },
             memLog: Memo { id: handles::resolve(ui, root, "memLog", "Memo", &mut problems) },
             data: Default::default(),
         };
@@ -75,6 +96,13 @@ impl FrmAmbiente {
             cbAcelerador: instance.cbAcelerador,
             lblEstado: instance.lblEstado,
             pbAmbiente: instance.pbAmbiente,
+            gbMcp: instance.gbMcp,
+            lyMcpLinha: instance.lyMcpLinha,
+            chkMcp: instance.chkMcp,
+            lblPortaMcp: instance.lblPortaMcp,
+            nbPortaMcp: instance.nbPortaMcp,
+            btnClaudeDesktop: instance.btnClaudeDesktop,
+            lblMcp: instance.lblMcp,
             memLog: instance.memLog,
         }));
         Ok(Box::new(instance))
@@ -134,6 +162,7 @@ impl FrmAmbiente {
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
             "btnPreparar" => Some(self.btnPreparar),
+            "btnClaudeDesktop" => Some(self.btnClaudeDesktop),
             _ => None,
         }
     }
@@ -141,6 +170,19 @@ impl FrmAmbiente {
     /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
     pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
         self.find_button(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkMcp" => Some(self.chkMcp),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
     }
 
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
@@ -156,6 +198,19 @@ impl FrmAmbiente {
         self.find_combo_box(ui.name(sender)?)
     }
 
+    /// O GroupBox deste form com o nome (`None` se não há um GroupBox com ele).
+    pub fn find_group_box(&self, name: &str) -> Option<GroupBox> {
+        match name {
+            "gbMcp" => Some(self.gbMcp),
+            _ => None,
+        }
+    }
+
+    /// O GroupBox que disparou o evento (`None` se o `sender` não é um GroupBox deste form).
+    pub fn sender_as_group_box(&self, ui: &Ui, sender: ComponentId) -> Option<GroupBox> {
+        self.find_group_box(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -164,6 +219,8 @@ impl FrmAmbiente {
             "lblPlaca" => Some(self.lblPlaca),
             "lblAcelerador" => Some(self.lblAcelerador),
             "lblEstado" => Some(self.lblEstado),
+            "lblPortaMcp" => Some(self.lblPortaMcp),
+            "lblMcp" => Some(self.lblMcp),
             _ => None,
         }
     }
@@ -177,6 +234,7 @@ impl FrmAmbiente {
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
             "lyAcelerador" => Some(self.lyAcelerador),
+            "lyMcpLinha" => Some(self.lyMcpLinha),
             _ => None,
         }
     }
@@ -197,6 +255,19 @@ impl FrmAmbiente {
     /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
     pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
         self.find_memo(ui.name(sender)?)
+    }
+
+    /// O NumberBox deste form com o nome (`None` se não há um NumberBox com ele).
+    pub fn find_number_box(&self, name: &str) -> Option<NumberBox> {
+        match name {
+            "nbPortaMcp" => Some(self.nbPortaMcp),
+            _ => None,
+        }
+    }
+
+    /// O NumberBox que disparou o evento (`None` se o `sender` não é um NumberBox deste form).
+    pub fn sender_as_number_box(&self, ui: &Ui, sender: ComponentId) -> Option<NumberBox> {
+        self.find_number_box(ui.name(sender)?)
     }
 
     /// O ProgressBar deste form com o nome (`None` se não há um ProgressBar com ele).

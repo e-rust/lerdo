@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::generated::{FrmAmbiente, FrmPrincipal};
+use crate::mcp;
 use crate::pyenv::{self, Accel, EnvStatus, Msg};
 
 /// Quantas linhas de log a tela guarda.
@@ -29,6 +30,8 @@ pub struct Data {
     /// A preparação em andamento (o sinal de parar).
     stop: Option<Arc<AtomicBool>>,
     log: VecDeque<String>,
+    /// A caixa do MCP está sendo preenchida pelo código: os `on_change` não gravam.
+    mcp_loading: bool,
 }
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -47,6 +50,7 @@ impl FrmAmbiente {
 
     /// O estado gravado e a placa de vídeo (não mexe numa preparação em andamento).
     fn refresh(&mut self, ui: &mut Ui) {
+        self.show_mcp(ui);
         if self.data.stop.is_some() {
             return;
         }
@@ -55,7 +59,7 @@ impl FrmAmbiente {
             ui,
             format!(
                 "O Lerdo treina com um Python próprio, em {}: nada é instalado no sistema. Escolha a placa que vai treinar e clique em Preparar (o download tem alguns GB).",
-                crate::store::app_dir().display()
+                pyenv::env_dir().display()
             ),
         );
         self.lblEstado.set_text(ui, saved.as_ref().map_or_else(|| "Ainda não preparado.".to_string(), EnvStatus::describe));
@@ -174,5 +178,77 @@ impl FrmAmbiente {
                 ui.with_form(form, move |f: &mut FrmAmbiente, ui| f.on_done(ui, result));
             });
         });
+    }
+
+    // ---- O servidor MCP ----
+
+    /// A caixa do servidor MCP com o que está gravado e o estado de agora.
+    fn show_mcp(&mut self, ui: &mut Ui) {
+        let settings = mcp::settings();
+        self.data.mcp_loading = true;
+        self.chkMcp.set_checked(ui, settings.enabled);
+        self.nbPortaMcp.set_value(ui, f64::from(settings.port));
+        self.data.mcp_loading = false;
+        self.update_mcp_status(ui, None);
+    }
+
+    fn update_mcp_status(&mut self, ui: &mut Ui, error: Option<&str>) {
+        let in_desktop = mcp::claude_config_paths().iter().any(|path| {
+            std::fs::read_to_string(path)
+                .ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .is_some_and(|c| c.pointer(&format!("/mcpServers/{}", mcp::SERVER_NAME)).is_some())
+        });
+        let desktop = if in_desktop { " Já está no Claude Desktop." } else { "" };
+        let text = match (error, mcp::running_port()) {
+            (Some(e), _) => format!("⚠ {e}"),
+            (None, Some(port)) => format!(
+                "Ligado em http://127.0.0.1:{port}/mcp (só esta máquina conecta).{desktop}\nNo Claude Code: claude mcp add --transport http lerdo http://127.0.0.1:{port}/mcp"
+            ),
+            (None, None) => format!("Desligado. \"Adicionar ao Claude Desktop\" liga o servidor e grava o Lerdo na configuração dele.{desktop}"),
+        };
+        self.lblMcp.set_text(ui, text);
+    }
+
+    /// Grava a escolha da tela e liga, religa ou desliga o servidor.
+    fn apply_mcp(&mut self, ui: &mut Ui) -> Result<(), String> {
+        let settings = mcp::Settings { enabled: self.chkMcp.checked(ui), port: self.nbPortaMcp.value(ui).round().clamp(1024.0, 65535.0) as u16 };
+        mcp::save_settings(&settings)?;
+        let result = mcp::apply(ui.poster());
+        self.update_mcp_status(ui, result.as_ref().err().map(String::as_str));
+        result
+    }
+
+    pub fn chkMcp_change(&mut self, ui: &mut Ui, sender: crate::generated::CheckBox, value: bool) {
+        let _ = (sender, value);
+        if !self.data.mcp_loading {
+            let _ = self.apply_mcp(ui);
+        }
+    }
+
+    pub fn nbPortaMcp_change(&mut self, ui: &mut Ui, sender: crate::generated::NumberBox, value: f64) {
+        let _ = (sender, value);
+        if !self.data.mcp_loading {
+            let _ = self.apply_mcp(ui);
+        }
+    }
+
+    /// Liga o servidor e põe o Lerdo no `claude_desktop_config.json` (a ponte stdio deste executável).
+    pub fn btnClaudeDesktop_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        self.data.mcp_loading = true;
+        self.chkMcp.set_checked(ui, true);
+        self.data.mcp_loading = false;
+        self.apply_mcp(ui)?;
+        let port = mcp::running_port().unwrap_or(mcp::DEFAULT_PORT);
+        let files = mcp::add_to_claude_desktop(port)?;
+        let list: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
+        self.update_mcp_status(ui, None);
+        let text = format!(
+            "O Lerdo foi adicionado ao Claude Desktop ({}).\n\nFeche o Claude Desktop (também pelo ícone da bandeja) e abra de novo para ele carregar o servidor. Com o Lerdo fechado, o Claude abre o Lerdo quando precisar.",
+            list.join("; ")
+        );
+        let _ = message_dlg(ui, &text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+        Ok(())
     }
 }

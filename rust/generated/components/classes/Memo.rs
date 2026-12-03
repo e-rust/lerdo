@@ -217,6 +217,18 @@ impl Memo {
     pub fn set_text_menu(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "text_menu", value)
     }
+    pub fn suggest_triggers(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "suggest_triggers"))
+    }
+    pub fn set_suggest_triggers(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "suggest_triggers", Into::<String>::into(value))
+    }
+    pub fn highlight_words(self, ui: &Ui) -> Vec<String> {
+        handles::read_list(ui, self.id, "highlight_words")
+    }
+    pub fn set_highlight_words(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
+        handles::write(ui, self.id, "highlight_words", handles::list_value(value))
+    }
     pub fn caret_color(self, ui: &Ui) -> aylis::prelude::Color {
         handles::read(ui, self.id, "caret_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
     }
@@ -265,11 +277,17 @@ impl Memo {
     pub fn set_on_bookmarks_change(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_bookmarks_change", Into::<String>::into(value))
     }
-    pub fn on_paste(self, ui: &Ui) -> String {
-        handles::text(ui, handles::read(ui, self.id, "on_paste"))
+    pub fn on_suggest(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_suggest"))
     }
-    pub fn set_on_paste(self, ui: &mut Ui, value: impl Into<String>) {
-        handles::write(ui, self.id, "on_paste", Into::<String>::into(value))
+    pub fn set_on_suggest(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_suggest", Into::<String>::into(value))
+    }
+    pub fn on_suggestion_pick(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_suggestion_pick"))
+    }
+    pub fn set_on_suggestion_pick(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_suggestion_pick", Into::<String>::into(value))
     }
     pub fn sel_start(self, ui: &Ui) -> i64 {
         handles::read(ui, self.id, "sel_start").and_then(|v| v.to_i64().ok()).unwrap_or_default()
@@ -300,6 +318,9 @@ impl Memo {
     }
     pub fn set_caret_column(self, ui: &mut Ui, value: i64) {
         handles::write(ui, self.id, "caret_column", value)
+    }
+    pub fn suggestions_open(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "suggestions_open").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
@@ -414,6 +435,18 @@ impl Memo {
     }
     pub fn set_accepts_drops(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "accepts_drops", value)
+    }
+    pub fn accepts_files(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "accepts_files").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_accepts_files(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "accepts_files", value)
+    }
+    pub fn captures_zoom_wheel(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "captures_zoom_wheel").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_captures_zoom_wheel(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "captures_zoom_wheel", value)
     }
     pub fn drag_data(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "drag_data"))
@@ -534,6 +567,12 @@ impl Memo {
     }
     pub fn set_auto_size(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "auto_size", value)
+    }
+    pub fn auto_width(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "auto_width").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_auto_width(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "auto_width", value)
     }
     pub fn column_span(self, ui: &Ui) -> i64 {
         handles::read(ui, self.id, "column_span").and_then(|v| v.to_i64().ok()).unwrap_or_default()
@@ -691,6 +730,18 @@ impl Memo {
     pub fn set_popup_menu(self, ui: &mut Ui, value: impl Into<handles::Ref>) {
         handles::write(ui, self.id, "popup_menu", Into::<handles::Ref>::into(value))
     }
+    pub fn hover_card(self, ui: &Ui) -> Option<ComponentId> {
+        handles::read_ref(ui, self.id, "hover_card")
+    }
+    pub fn set_hover_card(self, ui: &mut Ui, value: impl Into<handles::Ref>) {
+        handles::write(ui, self.id, "hover_card", Into::<handles::Ref>::into(value))
+    }
+    pub fn hover_delay(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "hover_delay").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_hover_delay(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "hover_delay", value)
+    }
     pub fn on_click(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_click"))
     }
@@ -805,7 +856,60 @@ impl Memo {
     pub fn set_on_drag_end(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_drag_end", Into::<String>::into(value))
     }
+    pub fn on_files_enter(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_files_enter"))
+    }
+    pub fn set_on_files_enter(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_files_enter", Into::<String>::into(value))
+    }
+    pub fn on_files_over(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_files_over"))
+    }
+    pub fn set_on_files_over(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_files_over", Into::<String>::into(value))
+    }
+    pub fn on_files_leave(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_files_leave"))
+    }
+    pub fn set_on_files_leave(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_files_leave", Into::<String>::into(value))
+    }
+    pub fn on_files_drop(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_files_drop"))
+    }
+    pub fn set_on_files_drop(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_files_drop", Into::<String>::into(value))
+    }
+    pub fn cut(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "cut", &[]).map(|_| ())
+    }
+    pub fn copy(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "copy", &[]).map(|_| ())
+    }
+    pub fn paste(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "paste", &[]).map(|_| ())
+    }
+    pub fn show_suggestions(self, ui: &mut Ui, items: Vec<Suggestion>, start: i64) -> Result<(), String> {
+        handles::try_call(ui, self.id, "show_suggestions", &[PropValue::String(Suggestion::list_text(&items)), start.into()]).map(|_| ())
+    }
+    pub fn hide_suggestions(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "hide_suggestions", &[]).map(|_| ())
+    }
+    pub fn set_highlights(self, ui: &mut Ui, ranges: Vec<TextRange>) -> Result<(), String> {
+        handles::try_call(ui, self.id, "set_highlights", &[PropValue::String(TextRange::list_text(&ranges))]).map(|_| ())
+    }
+    pub fn highlights(self, ui: &mut Ui) -> Result<Vec<TextRange>, String> {
+        let v = handles::try_call(ui, self.id, "highlights", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).and_then(|j| j.as_array().map(|a| a.iter().map(TextRange::from_json).collect())).unwrap_or_default())
+    }
     pub fn set_focus(self, ui: &mut Ui) -> bool {
         ui.set_focus(self.id)
+    }
+    pub fn content_height(self, ui: &mut Ui, width: f64) -> Result<f64, String> {
+        let v = handles::try_call(ui, self.id, "content_height", &[width.into()])?;
+        Ok(v.to_f64().unwrap_or_default())
+    }
+    pub fn begin_drag_files(self, ui: &mut Ui, paths: &[&str]) -> Result<(), String> {
+        handles::try_call(ui, self.id, "begin_drag_files", &[handles::list_value(paths)]).map(|_| ())
     }
 }

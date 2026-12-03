@@ -76,17 +76,6 @@
             ]
           },
           {
-            "class": "Button",
-            "name": "btnExcluir",
-            "text": "Excluir projeto",
-            "icon": "fluent:delete",
-            "align": "bottom",
-            "margins": [0, 8, 0, 0],
-            "enabled": false,
-            "style": "outline",
-            "on_click": "btnExcluir_click"
-          },
-          {
             "class": "ListView",
             "name": "lvProjetos",
             "items": [
@@ -95,7 +84,6 @@
                 "detail": "Clique em Novo projeto para começar."
               }
             ],
-            "on_change": "lvProjetos_change",
             "on_item_click": "lvProjetos_item_click",
             "align": "client",
             "style": "flat"

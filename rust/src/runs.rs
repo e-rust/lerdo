@@ -25,6 +25,8 @@ pub struct Run {
     /// `done`, `failed`, `stopped`, `running` ou vazio (treino de antes do `run.json`).
     pub status: String,
     pub seconds: Option<u64>,
+    /// O tempo médio por imagem do ONNX (ms, na CPU), medido no fim do treino.
+    pub ms: Option<f64>,
 }
 
 /// Uma métrica que dá para comparar.
@@ -54,9 +56,10 @@ fn run_dir(project: &Project, started: u64) -> PathBuf {
     project.dir().join("runs").join(started.to_string())
 }
 
-/// Grava como o treino terminou (a situação e o fim), para a comparação.
-pub fn write_end(project: &Project, started: u64, status: &str) {
-    let end = json!({ "status": status, "finished": store::now() });
+/// Grava como o treino terminou (a situação, o fim e a velocidade do ONNX medida no fim,
+/// `avg_ms`...), para a comparação.
+pub fn write_end(project: &Project, started: u64, status: &str, speed: Option<Value>) {
+    let end = json!({ "status": status, "finished": store::now(), "speed": speed });
     let _ = std::fs::write(run_dir(project, started).join(END_FILE), end.to_string());
 }
 
@@ -101,6 +104,7 @@ pub fn list(project: &Project) -> Vec<Run> {
                 metrics,
                 status,
                 seconds,
+                ms: end.as_ref().and_then(|e| e.get("speed")?.get("avg_ms")?.as_f64()),
             })
         })
         .enumerate()

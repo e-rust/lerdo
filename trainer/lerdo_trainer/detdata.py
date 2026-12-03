@@ -21,6 +21,7 @@ from pathlib import Path
 from PIL import Image
 
 from .letterbox import square_canvas
+from .augment import apply, recipes, transform_boxes
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
@@ -151,20 +152,46 @@ def _write_image(sample: dict, dest: Path, cache: dict) -> tuple[int, int, int]:
     return square.width, left, top
 
 
+def _write_copy(sample: dict, dest: Path, cache: dict) -> tuple[int, int, int, int, int, list]:
+    """Uma cópia com filtros (`sample["augment"]` = a receita), já no quadrado, em PNG.
+
+    Devolve o lado, o deslocamento (x, y), o tamanho da imagem girada e as caixas giradas.
+    `cache`: a mesma cópia repetida (poucas imagens) é gravada uma vez.
+    """
+    recipe = sample["augment"]
+    key = (sample["path"], json.dumps(recipe, sort_keys=True))
+    if key in cache:
+        first, *rest = cache[key]
+        _place(first, dest)
+        return tuple(rest)
+    with Image.open(sample["path"]) as im:
+        turned = apply(im, recipe)
+    boxes = transform_boxes(sample["boxes"], (sample["width"], sample["height"]), turned.size, recipe)
+    square, left, top = square_canvas(turned)
+    square.save(dest)
+    result = (square.width, left, top, turned.width, turned.height, boxes)
+    cache[key] = (dest, *result)
+    return result
+
+
 def _write_split(folder: Path, names: list[str], samples: list[dict]) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     images, annotations, ann_id, cache = [], [], 1, {}
     for image_id, sample in enumerate(samples, 1):
         suffix = sample["path"].suffix.lower()
-        if suffix not in (".jpg", ".jpeg", ".png", ".bmp", ".webp"):
-            suffix = ".png"  # o TIFF quadrado vai como PNG
+        if suffix not in (".jpg", ".jpeg", ".png", ".bmp", ".webp") or sample.get("augment"):
+            suffix = ".png"  # o TIFF quadrado e as cópias giradas vão como PNG
         file_name = f"{image_id:06d}{suffix}"
-        side, left, top = _write_image(sample, folder / file_name, cache)
+        if sample.get("augment"):
+            side, left, top, width, height, boxes = _write_copy(sample, folder / file_name, cache)
+        else:
+            side, left, top = _write_image(sample, folder / file_name, cache)
+            width, height, boxes = sample["width"], sample["height"], sample["boxes"]
         images.append({"id": image_id, "file_name": file_name, "width": side, "height": side})
-        for cls, x, y, w, h in sample["boxes"]:
+        for cls, x, y, w, h in boxes:
             # Corta a caixa na imagem: anotação que passa da borda quebra a perda do DETR.
             x0, y0 = max(0.0, x), max(0.0, y)
-            x1, y1 = min(float(sample["width"]), x + w), min(float(sample["height"]), y + h)
+            x1, y1 = min(float(width), x + w), min(float(height), y + h)
             if x1 - x0 < 1 or y1 - y0 < 1:
                 continue
             # A caixa anda junto com a imagem no quadrado.
@@ -180,11 +207,13 @@ def _write_split(folder: Path, names: list[str], samples: list[dict]) -> None:
     (folder / "_annotations.coco.json").write_text(json.dumps(coco), encoding="utf-8")
 
 
-def prepare(data: dict, out: Path, min_train: int = 0) -> dict:
+def prepare(data: dict, out: Path, min_train: int = 0, copies: list | None = None) -> dict:
     """Converte e divide os dados; devolve o resumo (classes, imagens e caixas por divisão).
 
     `min_train`: com menos imagens de treino que isso, elas se repetem (cada cópia é um link
     para o mesmo arquivo) até chegar lá: o RF-DETR não tem amostragem com reposição.
+    `copies`: as receitas de filtros, uma cópia a mais de cada imagem de treino por receita,
+    com as caixas levadas junto (veja `augment.py`); a validação fica com as imagens como são.
     """
     if data.get("format") == "coco":
         names, samples = load_coco(data)
@@ -199,6 +228,8 @@ def prepare(data: dict, out: Path, min_train: int = 0) -> dict:
     rng.shuffle(samples)
     n_val = max(1, round(len(samples) * float(data.get("val_fraction", 0.2))))
     val, train = samples[:n_val], samples[n_val:]
+    extra = [{**s, "augment": recipe} for recipe in recipes(copies) for s in train]
+    train = train + extra
 
     unique_train = len(train)
     if 0 < unique_train < min_train:
@@ -213,6 +244,7 @@ def prepare(data: dict, out: Path, min_train: int = 0) -> dict:
         "classes": names,
         "train": len(train),
         "train_images": unique_train,
+        "copies": len(extra),
         "val": len(val),
         "boxes": sum(len(s["boxes"]) for s in samples),
     }

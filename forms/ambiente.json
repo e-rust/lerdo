@@ -84,6 +84,72 @@
         "margins": [0, 4, 0, 12]
       },
       {
+        "class": "GroupBox",
+        "name": "gbMcp",
+        "caption": "Servidor MCP (Claude e outros agentes)",
+        "height": 150,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "padding": [12, 24, 12, 12],
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyMcpLinha",
+            "height": 36,
+            "align": "top",
+            "children": [
+              {
+                "class": "CheckBox",
+                "name": "chkMcp",
+                "text": "Ligar o servidor",
+                "on_change": "chkMcp_change",
+                "width": 150,
+                "align": "left",
+                "margins": [0, 2, 16, 2],
+                "hint": "Com ele ligado, um agente (o Claude Desktop, o Claude Code...) lista os projetos, treina, acompanha e testa o ONNX. Só esta máquina conecta."
+              },
+              {
+                "class": "Label",
+                "name": "lblPortaMcp",
+                "text": "Porta",
+                "width": 44,
+                "align": "left"
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbPortaMcp",
+                "value": 47811,
+                "min": 1024,
+                "max": 65535,
+                "on_change": "nbPortaMcp_change",
+                "text": "47811",
+                "align": "left",
+                "margins": [0, 0, 16, 0]
+              },
+              {
+                "class": "Button",
+                "name": "btnClaudeDesktop",
+                "text": "Adicionar ao Claude Desktop",
+                "icon": "fluent:plug-connected",
+                "width": 250,
+                "align": "left",
+                "style": "outline",
+                "hint": "Grava o Lerdo no claude_desktop_config.json (e liga o servidor). Depois, feche e abra o Claude Desktop.",
+                "on_click": "btnClaudeDesktop_click"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblMcp",
+            "wrap": true,
+            "align": "client",
+            "margins": [0, 8, 0, 0],
+            "style": "muted"
+          }
+        ]
+      },
+      {
         "class": "Memo",
         "name": "memLog",
         "read_only": true,

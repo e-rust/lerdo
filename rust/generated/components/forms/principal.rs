@@ -11,7 +11,6 @@ pub struct FrmPrincipal {
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
-    pub btnExcluir: Button,
     pub lvProjetos: ListView,
     pub lyConteudo: Layout,
     pub esVazio: EmptyState,
@@ -33,7 +32,6 @@ pub struct FrmPrincipalComponents {
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
-    pub btnExcluir: Button,
     pub lvProjetos: ListView,
     pub lyConteudo: Layout,
     pub esVazio: EmptyState,
@@ -64,7 +62,6 @@ impl FrmPrincipal {
             pnlAmbiente: Panel { id: handles::resolve(ui, root, "pnlAmbiente", "Panel", &mut problems) },
             btnAmbiente: Button { id: handles::resolve(ui, root, "btnAmbiente", "Button", &mut problems) },
             lblAmbiente: Label { id: handles::resolve(ui, root, "lblAmbiente", "Label", &mut problems) },
-            btnExcluir: Button { id: handles::resolve(ui, root, "btnExcluir", "Button", &mut problems) },
             lvProjetos: ListView { id: handles::resolve(ui, root, "lvProjetos", "ListView", &mut problems) },
             lyConteudo: Layout { id: handles::resolve(ui, root, "lyConteudo", "Layout", &mut problems) },
             esVazio: EmptyState { id: handles::resolve(ui, root, "esVazio", "EmptyState", &mut problems) },
@@ -85,7 +82,6 @@ impl FrmPrincipal {
             pnlAmbiente: instance.pnlAmbiente,
             btnAmbiente: instance.btnAmbiente,
             lblAmbiente: instance.lblAmbiente,
-            btnExcluir: instance.btnExcluir,
             lvProjetos: instance.lvProjetos,
             lyConteudo: instance.lyConteudo,
             esVazio: instance.esVazio,
@@ -151,7 +147,6 @@ impl FrmPrincipal {
         match name {
             "btnNovo" => Some(self.btnNovo),
             "btnAmbiente" => Some(self.btnAmbiente),
-            "btnExcluir" => Some(self.btnExcluir),
             _ => None,
         }
     }

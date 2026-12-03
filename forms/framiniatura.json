@@ -4,8 +4,8 @@
     "class": "Form",
     "name": "fraMiniatura",
     "transparent": true,
-    "width": 180,
-    "height": 196,
+    "width": 164,
+    "height": 180,
     "children": [
       {
         "class": "Panel",

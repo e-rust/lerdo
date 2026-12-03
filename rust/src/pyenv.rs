@@ -101,8 +101,35 @@ pub enum Msg {
     Line(String),
 }
 
+/// A pasta do ambiente de treino: `python` ao lado do executável, com o Python (`runtime`), o
+/// worker (`trainer`), os pesos baixados (`cache`), os downloads e o `env.json`. Apagar o
+/// app com a pasta leva o ambiente junto.
+///
+/// Se a pasta do executável não aceita gravar (o app em `Arquivos de Programas`), fica em
+/// `<app>\python-env`; `LERDO_PYTHON` escolhe outra.
+pub fn env_dir() -> PathBuf {
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        if let Some(dir) = std::env::var_os("LERDO_PYTHON") {
+            return PathBuf::from(dir);
+        }
+        let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("python")));
+        beside.filter(|dir| writable(dir)).unwrap_or_else(|| store::app_dir().join("python-env"))
+    })
+    .clone()
+}
+
+/// Dá para criar a pasta e gravar nela.
+fn writable(dir: &Path) -> bool {
+    let probe = dir.join(".lerdo-write-test");
+    let ok = std::fs::create_dir_all(dir).is_ok() && std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
+/// O Python portátil.
 pub fn python_dir() -> PathBuf {
-    store::app_dir().join("python")
+    env_dir().join("runtime")
 }
 
 pub fn python_exe() -> PathBuf {
@@ -110,7 +137,30 @@ pub fn python_exe() -> PathBuf {
 }
 
 fn status_path() -> PathBuf {
-    store::app_dir().join("env.json")
+    env_dir().join("env.json")
+}
+
+/// O ambiente ficava em `%USERPROFILE%\.lerdo` (o Python em `python`, o resto ao lado): na
+/// primeira abertura ele muda para a pasta nova, sem baixar de novo. Só muda de nome (no
+/// mesmo disco); em outro disco fica onde está, e o Ambiente pede para preparar de novo.
+pub fn migrate_old_env() -> Result<(), String> {
+    let old = store::app_dir();
+    let old_python = old.join("python");
+    if python_exe().is_file() || !old_python.join("python.exe").is_file() || env_dir() == old_python {
+        return Ok(());
+    }
+    std::fs::create_dir_all(env_dir()).map_err(|e| e.to_string())?;
+    std::fs::rename(&old_python, python_dir()).map_err(|e| {
+        format!(
+            "O ambiente de treino de {} não pôde mudar para {} ({e}). Prepare o ambiente de novo, ou mova a pasta python para lá como runtime.",
+            old.display(),
+            env_dir().display()
+        )
+    })?;
+    for name in ["env.json", "constraints.txt", "cache", "downloads", "trainer"] {
+        let _ = std::fs::rename(old.join(name), env_dir().join(name));
+    }
+    Ok(())
 }
 
 pub fn status() -> Option<EnvStatus> {
@@ -129,7 +179,7 @@ pub fn python() -> Command {
     cmd.args(["-I", "-u", "-X", "utf8"]);
     // Os pesos pré-treinados (Hugging Face, PyTorch) também na pasta do app, não em ~\.cache;
     // sem symlink no Windows, o Hugging Face copia e avisaria a cada download.
-    let cache = store::app_dir().join("cache");
+    let cache = env_dir().join("cache");
     cmd.env("HF_HOME", cache.join("huggingface"))
         .env("TORCH_HOME", cache.join("torch"))
         .env("HF_HUB_DISABLE_SYMLINKS_WARNING", "1");
@@ -248,7 +298,7 @@ fn download(url: &str, dest: &Path, sha256: &str, report: &dyn Fn(Msg), stop: &A
     std::fs::rename(&tmp, dest).map_err(|e| format!("Não foi possível gravar {}: {e}", dest.display()))
 }
 
-/// O Python portátil em `<app>\python` (pula se já é desta versão).
+/// O Python portátil em `python\runtime` (pula se já é desta versão).
 fn ensure_python(report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<(), String> {
     let marker = python_dir().join(".lerdo-python");
     // A marca do nome antigo do app (PaddLearn) vale: o Python instalado continua o mesmo.
@@ -260,14 +310,14 @@ fn ensure_python(report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<(), String> 
         report(Msg::Line(format!("Python já instalado ({PYTHON_ASSET}).")));
         return Ok(());
     }
-    let downloads = store::app_dir().join("downloads");
+    let downloads = env_dir().join("downloads");
     std::fs::create_dir_all(&downloads).map_err(|e| e.to_string())?;
     let archive = downloads.join(PYTHON_ASSET);
     report(Msg::Line(format!("Baixando {PYTHON_ASSET}...")));
     download(PYTHON_URL, &archive, PYTHON_SHA256, report, stop)?;
 
     report(Msg::Line("Abrindo o Python...".into()));
-    let staging = store::app_dir().join("python.new");
+    let staging = env_dir().join("runtime.new");
     let _ = std::fs::remove_dir_all(&staging);
     let file = std::fs::File::open(&archive).map_err(|e| e.to_string())?;
     tar::Archive::new(flate2::read::GzDecoder::new(file))
@@ -304,7 +354,7 @@ fn install_torch(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Resul
 
 /// Prepara tudo e confere: Python, PyTorch, bibliotecas, o worker e a GPU.
 pub fn prepare(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<EnvStatus, String> {
-    std::fs::create_dir_all(store::app_dir()).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(env_dir()).map_err(|e| e.to_string())?;
 
     report(Msg::Step("Instalando o Python portátil".into()));
     ensure_python(report, stop)?;
@@ -328,7 +378,7 @@ pub fn prepare(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<
     versions.args(["-c", "import torch, torchvision; print(torch.__version__); print(torchvision.__version__)"]);
     let lines = run(versions, report, stop)?;
     let [torch, vision] = [lines.first(), lines.get(1)].map(|l| l.cloned().unwrap_or_default());
-    let constraints = store::app_dir().join("constraints.txt");
+    let constraints = env_dir().join("constraints.txt");
     std::fs::write(&constraints, format!("torch=={torch}\ntorchvision=={vision}\n")).map_err(|e| e.to_string())?;
     let constraints = constraints.display().to_string();
     let mut args = vec!["-c", constraints.as_str()];

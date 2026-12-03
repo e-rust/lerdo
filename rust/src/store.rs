@@ -227,6 +227,180 @@ pub struct LastRun {
     pub summary: String,
 }
 
+/// Uma receita da aba Cópias: os filtros que geram uma cópia de cada imagem de treino, com os
+/// efeitos somados (quem aplica é o `trainer/lerdo_trainer/augment.py`, no treino, no teste e
+/// na prévia). O valor neutro desliga o filtro.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Recipe {
+    /// Em graus, no sentido anti-horário: o quadro cresce para a imagem caber inteira.
+    pub rotate: f64,
+    /// A cor dos cantos que sobram do giro, em `#RRGGBB`.
+    pub fill: String,
+    /// O espelho: `none`, `h`, `v` ou `hv` (veja [`FLIPS`]).
+    pub flip: String,
+    /// Em %, de -100 a +100.
+    pub brightness: f64,
+    pub contrast: f64,
+    pub saturation: f64,
+    /// Em graus, de -180 a 180.
+    pub hue: f64,
+    /// 1 é neutro; acima de 1 clareia os tons médios.
+    pub gamma: f64,
+    pub gray: bool,
+    /// O raio do desfoque, em pixels.
+    pub blur: f64,
+    /// A nitidez, em %.
+    pub sharpen: f64,
+    /// O ruído, em % de 255.
+    pub noise: f64,
+    /// A qualidade de uma compressão JPEG (0 desliga).
+    pub jpeg: u32,
+}
+
+impl Default for Recipe {
+    fn default() -> Self {
+        Self {
+            rotate: 0.0,
+            fill: "#000000".into(),
+            flip: "none".into(),
+            brightness: 0.0,
+            contrast: 0.0,
+            saturation: 0.0,
+            hue: 0.0,
+            gamma: 1.0,
+            gray: false,
+            blur: 0.0,
+            sharpen: 0.0,
+            noise: 0.0,
+            jpeg: 0,
+        }
+    }
+}
+
+/// O espelho: o valor gravado e o texto da tela.
+pub const FLIPS: &[(&str, &str)] = &[("none", "Não"), ("h", "Horizontal"), ("v", "Vertical"), ("hv", "Os dois")];
+
+fn num_text(value: f64) -> String {
+    format!("{}", (value * 1000.0).round() / 1000.0).replace('.', ",")
+}
+
+fn signed_text(value: f64, unit: &str) -> String {
+    format!("{}{}{unit}", if value > 0.0 { "+" } else { "" }, num_text(value))
+}
+
+impl Recipe {
+    /// O giro entre 0 e 360.
+    fn angle(&self) -> f64 {
+        self.rotate.rem_euclid(360.0)
+    }
+
+    /// A receita muda alguma coisa (uma toda neutra só repetiria a imagem e fica fora do treino).
+    pub fn is_active(&self) -> bool {
+        // A cor dos cantos sozinha não muda nada (sem giro não há canto).
+        let neutral = Recipe::default();
+        Recipe { rotate: self.angle(), fill: neutral.fill.clone(), ..self.clone() } != neutral
+    }
+
+    /// O texto da receita ("45° · preto · preto e branco"), o mesmo do `label` do Python.
+    pub fn label(&self) -> String {
+        let mut parts = Vec::new();
+        let angle = self.angle();
+        if angle != 0.0 {
+            if [90.0, 180.0, 270.0].contains(&angle) {
+                parts.push(format!("{}°", num_text(angle)));
+            } else {
+                parts.push(format!("{}° · {}", num_text(angle), color_text(&self.fill)));
+            }
+        }
+        match self.flip.as_str() {
+            "h" => parts.push("espelho horizontal".into()),
+            "v" => parts.push("espelho vertical".into()),
+            "hv" => parts.push("espelho nos dois sentidos".into()),
+            _ => {}
+        }
+        for (value, name) in [(self.brightness, "brilho"), (self.contrast, "contraste"), (self.saturation, "saturação")] {
+            if value != 0.0 {
+                parts.push(format!("{name} {}", signed_text(value, "%")));
+            }
+        }
+        if self.hue != 0.0 {
+            parts.push(format!("matiz {}", signed_text(self.hue, "°")));
+        }
+        if self.gamma != 1.0 {
+            parts.push(format!("gama {}", num_text(self.gamma)));
+        }
+        if self.gray {
+            parts.push("preto e branco".into());
+        }
+        if self.blur != 0.0 {
+            parts.push(format!("desfoque {} px", num_text(self.blur)));
+        }
+        if self.sharpen != 0.0 {
+            parts.push(format!("nitidez {}%", num_text(self.sharpen)));
+        }
+        if self.noise != 0.0 {
+            parts.push(format!("ruído {}%", num_text(self.noise)));
+        }
+        if self.jpeg != 0 {
+            parts.push(format!("JPEG {}", self.jpeg));
+        }
+        if parts.is_empty() { "sem filtro".into() } else { parts.join(" · ") }
+    }
+}
+
+/// As cópias das imagens com filtros: cada receita gera uma cópia a mais de cada imagem de
+/// treino (a validação fica com as imagens como são) e, se pedido, entra no teste.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct Copies {
+    /// Gerar as cópias no treino.
+    pub enabled: bool,
+    pub recipes: Vec<Recipe>,
+}
+
+impl Copies {
+    /// As receitas que mudam alguma coisa (as que o treino usa).
+    pub fn active(&self) -> Vec<&Recipe> {
+        self.recipes.iter().filter(|r| r.is_active()).collect()
+    }
+}
+
+/// Os nomes de cor que a tela aceita (além do `#RRGGBB`).
+pub const COLOR_NAMES: &[(&str, &str)] = &[
+    ("preto", "#000000"),
+    ("branco", "#FFFFFF"),
+    ("cinza", "#808080"),
+    ("vermelho", "#FF0000"),
+    ("verde", "#00FF00"),
+    ("azul", "#0000FF"),
+    ("amarelo", "#FFFF00"),
+];
+
+/// "preto" ou "#FF8800" → a cor em `#RRGGBB`.
+pub fn parse_color(text: &str) -> Result<String, String> {
+    let lower = text.trim().to_lowercase();
+    if let Some((_, hex)) = COLOR_NAMES.iter().find(|(name, _)| *name == lower) {
+        return Ok((*hex).to_string());
+    }
+    let digits = lower.trim_start_matches('#');
+    let full: String = match digits.len() {
+        3 => digits.chars().flat_map(|c| [c, c]).collect(),
+        6 => digits.to_string(),
+        _ => String::new(),
+    };
+    if full.is_empty() || !full.chars().all(|c| c.is_ascii_hexdigit()) {
+        let names: Vec<&str> = COLOR_NAMES.iter().map(|(n, _)| *n).collect();
+        return Err(format!("Cor inválida: \"{}\" (use {} ou #RRGGBB).", text.trim(), names.join(", ")));
+    }
+    Ok(format!("#{}", full.to_uppercase()))
+}
+
+/// A cor como a tela mostra: pelo nome quando tem um.
+pub fn color_text(hex: &str) -> String {
+    COLOR_NAMES.iter().find(|(_, h)| h.eq_ignore_ascii_case(hex)).map_or_else(|| hex.to_uppercase(), |(n, _)| (*n).to_string())
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Project {
@@ -236,7 +410,11 @@ pub struct Project {
     pub created: u64,
     pub data: DataSource,
     pub train: TrainSettings,
+    /// As cópias com filtros (treino e teste).
+    pub copies: Copies,
     pub last_run: Option<LastRun>,
+    /// A pasta onde o ONNX é salvo (vazio: a pasta `onnx` do projeto).
+    pub onnx_dir: String,
 }
 
 impl Project {
@@ -249,8 +427,15 @@ impl Project {
             created: now(),
             data,
             train: TrainSettings::defaults(task),
+            copies: Copies::default(),
             last_run: None,
+            onnx_dir: String::new(),
         }
+    }
+
+    /// A pasta do ONNX: a escolhida ou a `onnx` do projeto.
+    pub fn onnx_dir(&self) -> PathBuf {
+        if self.onnx_dir.trim().is_empty() { self.dir().join("onnx") } else { PathBuf::from(self.onnx_dir.trim()) }
     }
 
     pub fn dir(&self) -> PathBuf {
@@ -259,7 +444,7 @@ impl Project {
 
     /// Onde o ONNX final fica (o `.json` com as classes e o pré-processamento vai ao lado).
     pub fn onnx_path(&self) -> PathBuf {
-        self.dir().join("onnx").join(format!("{}.onnx", file_stem(&self.name)))
+        self.onnx_dir().join(format!("{}.onnx", file_stem(&self.name)))
     }
 
     /// Grava por um arquivo temporário e troca: um desligamento no meio não estraga o projeto.

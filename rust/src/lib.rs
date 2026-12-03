@@ -9,6 +9,8 @@ pub mod generated;
 
 /// As imagens do projeto (galeria e testes) e o desenho das miniaturas e das caixas.
 pub mod gallery;
+/// O servidor MCP (para o Claude e outros agentes) e a ponte stdio.
+pub mod mcp;
 /// O ambiente Python de treino (o Python portátil, o PyTorch, as bibliotecas).
 pub mod pyenv;
 /// Os treinos de um projeto, para a comparação.

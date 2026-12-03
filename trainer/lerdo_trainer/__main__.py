@@ -1,4 +1,4 @@
-"""Entrada: `python -I -m lerdo_trainer env` ou `... train --job job.json`."""
+"""Entrada: `python -I -m lerdo_trainer env`, `... train --job job.json`, `... predict` ou `... preview`."""
 
 import argparse
 import json
@@ -16,6 +16,8 @@ def main() -> int:
     train.add_argument("--job", required=True, help="o job.json gravado pelo app")
     predict = sub.add_parser("predict", help="roda o ONNX em imagens")
     predict.add_argument("--job", required=True, help="o JSON com o onnx, as imagens e o limiar")
+    preview = sub.add_parser("preview", help="a prévia das cópias com filtros de uma imagem")
+    preview.add_argument("--job", required=True, help="o JSON com a imagem, as caixas e as receitas")
     args = parser.parse_args()
 
     try:
@@ -27,6 +29,11 @@ def main() -> int:
 
         with open(args.job, encoding="utf-8-sig") as f:  # aceita o BOM de editores do Windows
             job = json.load(f)
+        if args.command == "preview":
+            from .augment import preview as preview_run
+
+            preview_run(job)
+            return 0
         if args.command == "predict":
             from .predict import run as predict_run
 

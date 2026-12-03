@@ -17,7 +17,7 @@
             "class": "Label",
             "name": "lblTitulo",
             "text": "Projeto",
-            "height": 30,
+            "height": 32,
             "align": "top",
             "style": "title"
           },
@@ -37,258 +37,386 @@
         "children": [
           {
             "class": "TabItem",
-            "name": "tabTreino",
-            "caption": "Treino",
+            "name": "tabProjeto",
+            "caption": "Projeto",
             "padding": 12,
             "children": [
               {
                 "class": "ScrollBox",
-                "name": "sbConfig",
-                "width": 320,
-                "align": "left",
-                "margins": [0, 0, 16, 0],
-                "children": [
-                  {
-                    "class": "GroupBox",
-                    "name": "gbDados",
-                    "caption": "Dados",
-                    "height": 280,
-                    "align": "top",
-                    "padding": [12, 24, 12, 12],
-                    "children": [
-                      {
-                        "class": "Button",
-                        "name": "btnVerificar",
-                        "text": "Verificar de novo",
-                        "icon": "fluent:arrow-clockwise",
-                        "height": 34,
-                        "align": "bottom",
-                        "margins": [0, 8, 0, 0],
-                        "style": "outline",
-                        "on_click": "btnVerificar_click"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblDados",
-                        "v_align": "leading",
-                        "wrap": true,
-                        "align": "client"
-                      }
-                    ]
-                  },
-                  {
-                    "class": "GroupBox",
-                    "name": "gbTreino",
-                    "caption": "Treino",
-                    "height": 372,
-                    "align": "top",
-                    "margins": [0, 12, 0, 0],
-                    "padding": [12, 24, 12, 12],
-                    "children": [
-                      {
-                        "class": "Label",
-                        "name": "lblModelo",
-                        "text": "Modelo",
-                        "height": 22,
-                        "align": "top"
-                      },
-                      {
-                        "class": "ComboBox",
-                        "name": "cbModelo",
-                        "height": 34,
-                        "align": "top"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblEpocas",
-                        "text": "Épocas",
-                        "height": 22,
-                        "align": "top",
-                        "margins": [0, 8, 0, 0]
-                      },
-                      {
-                        "class": "NumberBox",
-                        "name": "nbEpocas",
-                        "value": 30,
-                        "min": 1,
-                        "max": 1000,
-                        "text": "30",
-                        "height": 34,
-                        "align": "top"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblLote",
-                        "text": "Imagens por lote",
-                        "height": 22,
-                        "align": "top",
-                        "margins": [0, 8, 0, 0]
-                      },
-                      {
-                        "class": "NumberBox",
-                        "name": "nbLote",
-                        "value": 32,
-                        "min": 1,
-                        "max": 512,
-                        "text": "32",
-                        "height": 34,
-                        "align": "top"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblTaxa",
-                        "text": "Taxa de aprendizado",
-                        "height": 22,
-                        "align": "top",
-                        "margins": [0, 8, 0, 0]
-                      },
-                      {
-                        "class": "NumberBox",
-                        "name": "nbTaxa",
-                        "value": 1e-6,
-                        "min": 1e-6,
-                        "max": 1,
-                        "increment": 0.0001,
-                        "decimals": 6,
-                        "text": "0,000001",
-                        "height": 34,
-                        "align": "top"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblDispositivo",
-                        "text": "Dispositivo",
-                        "height": 22,
-                        "align": "top",
-                        "margins": [0, 8, 0, 0]
-                      },
-                      {
-                        "class": "ComboBox",
-                        "name": "cbDispositivo",
-                        "items": "Automático;GPU;CPU",
-                        "item_index": 0,
-                        "height": 34,
-                        "align": "top"
-                      }
-                    ]
-                  },
-                  {
-                    "class": "Layout",
-                    "name": "lyAcoes",
-                    "height": 40,
-                    "align": "top",
-                    "margins": [0, 12, 0, 0],
-                    "children": [
-                      {
-                        "class": "Button",
-                        "name": "btnParar",
-                        "text": "Parar",
-                        "icon": "fluent:record-stop",
-                        "width": 110,
-                        "align": "right",
-                        "margins": [8, 0, 0, 0],
-                        "enabled": false,
-                        "style": "outline",
-                        "on_click": "btnParar_click"
-                      },
-                      {
-                        "class": "Button",
-                        "name": "btnTreinar",
-                        "text": "Treinar",
-                        "icon": "fluent:play",
-                        "align": "client",
-                        "style": "accent",
-                        "on_click": "btnTreinar_click"
-                      }
-                    ]
-                  },
-                  {
-                    "class": "GroupBox",
-                    "name": "gbResultado",
-                    "caption": "ONNX",
-                    "height": 220,
-                    "align": "top",
-                    "margins": [0, 12, 0, 0],
-                    "padding": [12, 24, 12, 12],
-                    "children": [
-                      {
-                        "class": "Button",
-                        "name": "btnAbrirPasta",
-                        "text": "Abrir a pasta",
-                        "icon": "fluent:folder-open",
-                        "height": 34,
-                        "align": "bottom",
-                        "margins": [0, 8, 0, 0],
-                        "enabled": false,
-                        "style": "outline",
-                        "on_click": "btnAbrirPasta_click"
-                      },
-                      {
-                        "class": "Label",
-                        "name": "lblOnnx",
-                        "text": "Ainda não treinado.",
-                        "v_align": "leading",
-                        "wrap": true,
-                        "align": "client"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "class": "Layout",
-                "name": "lyDireita",
+                "name": "sbProjeto",
                 "align": "client",
                 "children": [
                   {
-                    "class": "Layout",
-                    "name": "lyProgresso",
-                    "height": 52,
+                    "class": "Panel",
+                    "name": "pnlProjeto",
+                    "height": 720,
                     "align": "top",
+                    "padding": 20,
+                    "max_width": 900,
+                    "style": "card",
                     "children": [
                       {
+                        "class": "Layout",
+                        "name": "lyProjetoBotoes",
+                        "height": 40,
+                        "align": "bottom",
+                        "margins": [0, 16, 0, 0],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarProjeto",
+                            "text": "Salvar",
+                            "icon": "fluent:checkmark",
+                            "width": 120,
+                            "align": "left",
+                            "style": "accent",
+                            "on_click": "btnSalvarProjeto_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnDesfazerProjeto",
+                            "text": "Desfazer",
+                            "icon": "fluent:arrow-undo",
+                            "width": 120,
+                            "align": "left",
+                            "margins": [8, 0, 0, 0],
+                            "style": "outline",
+                            "hint": "Volta os campos ao que está gravado",
+                            "on_click": "btnDesfazerProjeto_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluir",
+                            "text": "Excluir projeto",
+                            "icon": "fluent:delete",
+                            "width": 160,
+                            "align": "right",
+                            "margins": [8, 0, 0, 0],
+                            "style": "outline",
+                            "hint": "Exclui o projeto (os treinos e o ONNX); as pastas de imagens ficam",
+                            "on_click": "btnExcluir_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnVerificar",
+                            "text": "Verificar os dados",
+                            "icon": "fluent:arrow-clockwise",
+                            "width": 170,
+                            "align": "right",
+                            "margins": [8, 0, 0, 0],
+                            "style": "outline",
+                            "hint": "Confere de novo as imagens e as anotações",
+                            "on_click": "btnVerificar_click"
+                          }
+                        ]
+                      },
+                      {
                         "class": "Label",
-                        "name": "lblEtapa",
-                        "text": "Pronto para treinar.",
-                        "height": 24,
+                        "name": "lblNomeProj",
+                        "text": "Nome do projeto",
+                        "height": 22,
                         "align": "top"
                       },
                       {
-                        "class": "ProgressBar",
-                        "name": "pbTreino",
-                        "max": 1,
+                        "class": "Edit",
+                        "name": "edtNome",
+                        "placeholder": "O nome do projeto",
+                        "max_length": 80,
+                        "height": 36,
+                        "align": "top"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTipoProj",
+                        "text": "Tipo",
+                        "height": 22,
                         "align": "top",
-                        "margins": [0, 6, 0, 0]
+                        "margins": [0, 6, 0, 0],
+                        "style": "muted"
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyBaseProj",
+                        "height": 58,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblPastaBase",
+                            "text": "Pasta base: uma subpasta por categoria, com as imagens dentro",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyPastaBaseLinha",
+                            "height": 36,
+                            "align": "top",
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnAbrirBase",
+                                "icon": "fluent:folder-open",
+                                "width": 40,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "hint": "Abrir a pasta",
+                                "on_click": "btnAbrirCaminho_click"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnPastaBase",
+                                "text": "Escolher...",
+                                "width": 120,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "on_click": "btnPastaBase_click"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtPastaBase",
+                                "placeholder": "C:\\dados\\categorias",
+                                "align": "client"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "RadioGroup",
+                        "name": "rgFormato",
+                        "caption": "Formato dos retângulos",
+                        "items": "YOLO (um .txt por imagem);COCO (um .json)",
+                        "item_index": 0,
+                        "columns": 2,
+                        "on_change": "rgFormato_change",
+                        "height": 64,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyImagensProj",
+                        "height": 58,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblImagens",
+                            "text": "Pasta das imagens",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyImagensLinha",
+                            "height": 36,
+                            "align": "top",
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnAbrirImagens",
+                                "icon": "fluent:folder-open",
+                                "width": 40,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "hint": "Abrir a pasta",
+                                "on_click": "btnAbrirCaminho_click"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnImagens",
+                                "text": "Escolher...",
+                                "width": 120,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "on_click": "btnImagens_click"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtImagens",
+                                "placeholder": "C:\\dados\\imagens",
+                                "align": "client"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyAnotacoesProj",
+                        "height": 58,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblAnotacoes",
+                            "text": "Pasta dos .txt (labels)",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyAnotacoesLinha",
+                            "height": 36,
+                            "align": "top",
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnAbrirAnotacoes",
+                                "icon": "fluent:folder-open",
+                                "width": 40,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "hint": "Abrir a pasta",
+                                "on_click": "btnAbrirCaminho_click"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnAnotacoes",
+                                "text": "Escolher...",
+                                "width": 120,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "on_click": "btnAnotacoes_click"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtAnotacoes",
+                                "placeholder": "Vazio: junto das imagens ou na pasta labels ao lado",
+                                "align": "client"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyClassesProj",
+                        "height": 58,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblClasses",
+                            "text": "Nomes das classes (classes.txt, obj.names ou data.yaml)",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyClassesLinha",
+                            "height": 36,
+                            "align": "top",
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnAbrirClasses",
+                                "icon": "fluent:folder-open",
+                                "width": 40,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "hint": "Abrir a pasta",
+                                "on_click": "btnAbrirCaminho_click"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnClasses",
+                                "text": "Escolher...",
+                                "width": 120,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "on_click": "btnClasses_click"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtClasses",
+                                "placeholder": "Vazio: procurado sozinho",
+                                "align": "client"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyOnnxProj",
+                        "height": 80,
+                        "align": "top",
+                        "margins": [0, 10, 0, 0],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblOnnxDestino",
+                            "text": "Pasta onde o .onnx é salvo",
+                            "height": 22,
+                            "align": "top"
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyOnnxLinha",
+                            "height": 36,
+                            "align": "top",
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnAbrirOnnxDir",
+                                "icon": "fluent:folder-open",
+                                "width": 40,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "hint": "Abrir a pasta",
+                                "on_click": "btnAbrirCaminho_click"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnOnnxDir",
+                                "text": "Escolher...",
+                                "width": 120,
+                                "align": "right",
+                                "margins": [8, 0, 0, 0],
+                                "style": "outline",
+                                "on_click": "btnOnnxDir_click"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtOnnxDir",
+                                "placeholder": "Vazio: a pasta onnx do projeto",
+                                "align": "client"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblOnnxArquivo",
+                            "height": 22,
+                            "align": "top",
+                            "style": "muted"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblDadosProj",
+                        "wrap": true,
+                        "align": "client",
+                        "margins": [0, 12, 0, 0],
+                        "style": "muted"
                       }
                     ]
-                  },
-                  {
-                    "class": "Chart",
-                    "name": "chtMetricas",
-                    "title": "Métricas por época",
-                    "animate": false,
-                    "height": 300,
-                    "align": "top",
-                    "margins": [0, 8, 0, 12]
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblComoLer",
-                    "text": "Embaixo: a época. Esquerda: a perda (menor é melhor). Direita: de 0 a 1, onde 1 é 100% (maior é melhor).",
-                    "wrap": true,
-                    "left": 8,
-                    "top": 8,
-                    "height": 84,
-                    "align": "top",
-                    "margins": [4, -4, 4, 10],
-                    "style": "muted"
-                  },
-                  {
-                    "class": "Memo",
-                    "name": "memLog",
-                    "read_only": true,
-                    "align": "client",
-                    "style": "flat"
                   }
                 ]
               }
@@ -399,6 +527,765 @@
           },
           {
             "class": "TabItem",
+            "name": "tabCopias",
+            "caption": "Cópias",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyCopiasTopo",
+                "height": 40,
+                "align": "top",
+                "margins": [0, 0, 0, 12],
+                "children": [
+                  {
+                    "class": "CheckBox",
+                    "name": "chkCopias",
+                    "text": "Gerar estas cópias no treino",
+                    "on_change": "chkCopias_change",
+                    "width": 230,
+                    "align": "left",
+                    "margins": [0, 2, 16, 2],
+                    "hint": "Cada linha da lista gera uma cópia a mais de cada imagem de treino; a validação fica com as imagens como são."
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnNovaCopia",
+                    "text": "Nova cópia",
+                    "icon": "fluent:add",
+                    "width": 130,
+                    "align": "left",
+                    "margins": [0, 2, 8, 2],
+                    "style": "accent",
+                    "on_click": "btnNovaCopia_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnDuplicarCopia",
+                    "text": "Duplicar",
+                    "icon": "fluent:copy",
+                    "width": 120,
+                    "align": "left",
+                    "margins": [0, 2, 8, 2],
+                    "style": "outline",
+                    "on_click": "btnDuplicarCopia_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnRemoverCopia",
+                    "text": "Remover",
+                    "icon": "fluent:delete",
+                    "width": 120,
+                    "align": "left",
+                    "margins": [0, 2, 16, 2],
+                    "style": "outline",
+                    "on_click": "btnRemoverCopia_click"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblCopias",
+                    "wrap": true,
+                    "align": "client",
+                    "style": "muted"
+                  }
+                ]
+              },
+              {
+                "class": "ListView",
+                "name": "lvCopias",
+                "items": [],
+                "on_change": "lvCopias_change",
+                "width": 250,
+                "align": "left",
+                "margins": [0, 0, 12, 0]
+              },
+              {
+                "class": "Panel",
+                "name": "pnlFiltros",
+                "width": 330,
+                "align": "left",
+                "margins": [0, 0, 12, 0],
+                "padding": 12,
+                "style": "card",
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblCopiaSel",
+                    "text": "Cópia 1",
+                    "bold": true,
+                    "height": 24,
+                    "align": "top"
+                  },
+                  {
+                    "class": "ScrollBox",
+                    "name": "sbFiltros",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Layout",
+                        "name": "lyGirar",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblGirar",
+                            "text": "Girar (graus)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbGirar",
+                            "min": -360,
+                            "max": 360,
+                            "increment": 15,
+                            "decimals": 1,
+                            "on_change": "nbFiltro_change",
+                            "text": "0,0",
+                            "align": "client",
+                            "hint": "Sentido anti-horário. O quadro cresce para a imagem girada caber inteira."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyCantos",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblCantos",
+                            "text": "Cor dos cantos",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtCantos",
+                            "text": "preto",
+                            "placeholder": "preto, branco ou #RRGGBB",
+                            "on_change": "edtCantos_change",
+                            "align": "client",
+                            "hint": "Os cantos que sobram do giro: preto, branco, cinza, vermelho, verde, azul, amarelo ou #RRGGBB (em 90, 180 e 270 não sobra canto)."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyEspelhar",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblEspelhar",
+                            "text": "Espelhar",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cbEspelhar",
+                            "items": "Não;Horizontal;Vertical;Os dois",
+                            "item_index": 0,
+                            "on_change": "cbEspelhar_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyBrilho",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblBrilho",
+                            "text": "Brilho (%)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbBrilho",
+                            "min": -100,
+                            "increment": 5,
+                            "on_change": "nbFiltro_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyContraste",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblContraste",
+                            "text": "Contraste (%)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbContraste",
+                            "min": -100,
+                            "increment": 5,
+                            "on_change": "nbFiltro_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lySaturacao",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblSaturacao",
+                            "text": "Saturação (%)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbSaturacao",
+                            "min": -100,
+                            "increment": 5,
+                            "on_change": "nbFiltro_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyMatiz",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblMatiz",
+                            "text": "Matiz (graus)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbMatiz",
+                            "min": -180,
+                            "max": 180,
+                            "increment": 10,
+                            "on_change": "nbFiltro_change",
+                            "align": "client",
+                            "hint": "Gira as cores no círculo de cores (o vermelho vira laranja, amarelo...)."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyGama",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblGama",
+                            "text": "Gama",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbGama",
+                            "value": 1,
+                            "min": 0.2,
+                            "max": 5,
+                            "increment": 0.1,
+                            "decimals": 2,
+                            "on_change": "nbFiltro_change",
+                            "text": "1,00",
+                            "align": "client",
+                            "hint": "1 não muda nada; acima de 1 clareia os tons médios, abaixo escurece."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkPretoBranco",
+                        "text": "Preto e branco",
+                        "on_change": "chkPretoBranco_change",
+                        "height": 30,
+                        "align": "top",
+                        "margins": [0, 4]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyDesfoque",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblDesfoque",
+                            "text": "Desfoque (px)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbDesfoque",
+                            "max": 20,
+                            "increment": 0.5,
+                            "decimals": 1,
+                            "on_change": "nbFiltro_change",
+                            "text": "0,0",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyNitidez",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblNitidez",
+                            "text": "Nitidez (%)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbNitidez",
+                            "max": 300,
+                            "increment": 25,
+                            "on_change": "nbFiltro_change",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyRuido",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblRuido",
+                            "text": "Ruído (%)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbRuido",
+                            "max": 50,
+                            "decimals": 1,
+                            "on_change": "nbFiltro_change",
+                            "text": "0,0",
+                            "align": "client",
+                            "hint": "Ruído aleatório, como o de uma câmera em pouca luz (muda a cada época)."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyJpeg",
+                        "height": 34,
+                        "align": "top",
+                        "margins": [0, 4],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblJpeg",
+                            "text": "JPEG (qualidade)",
+                            "width": 130,
+                            "align": "left"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbJpeg",
+                            "increment": 10,
+                            "on_change": "nbFiltro_change",
+                            "align": "client",
+                            "hint": "Comprime a imagem em JPEG nessa qualidade (0 desliga): os blocos de uma câmera ou de uma foto mandada por mensagem."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblFiltrosAjuda",
+                        "text": "Os filtros desta linha se somam numa cópia só. O valor neutro (0; gama 1) desliga o filtro. A ordem é: giro, espelho, cores, preto e branco, desfoque, nitidez, ruído e JPEG.",
+                        "wrap": true,
+                        "height": 92,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "style": "muted"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Panel",
+                "name": "pnlPreviaCopias",
+                "align": "client",
+                "padding": 12,
+                "style": "card",
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyPreviaCopiasTopo",
+                    "height": 34,
+                    "align": "top",
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnOutraImagem",
+                        "text": "Outra imagem",
+                        "icon": "fluent:arrow-shuffle",
+                        "width": 150,
+                        "align": "right",
+                        "style": "outline",
+                        "on_click": "btnOutraImagem_click"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblPreviaCopias",
+                        "text": "Prévia",
+                        "bold": true,
+                        "align": "client"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblPreviaCopiasInfo",
+                    "wrap": true,
+                    "height": 40,
+                    "align": "top",
+                    "margins": [0, 2, 0, 8],
+                    "style": "muted"
+                  },
+                  {
+                    "class": "ScrollBox",
+                    "name": "sbPreviaCopias",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "flowPreviaCopias",
+                        "gap": 12,
+                        "line_gap": 12,
+                        "height": 100,
+                        "align": "top"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabTreino",
+            "caption": "Treino",
+            "padding": 12,
+            "children": [
+              {
+                "class": "ScrollBox",
+                "name": "sbConfig",
+                "width": 420,
+                "align": "left",
+                "margins": [0, 0, 16, 0],
+                "children": [
+                  {
+                    "class": "GroupBox",
+                    "name": "gbTreino",
+                    "caption": "Treino",
+                    "height": 226,
+                    "align": "top",
+                    "padding": [12, 24, 12, 12],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblModelo",
+                        "text": "Modelo",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbModelo",
+                        "height": 34,
+                        "align": "top"
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyEpocasLote",
+                        "height": 64,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Layout",
+                            "name": "lyEpocas",
+                            "width": 186,
+                            "align": "left",
+                            "margins": [0, 0, 12, 0],
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblEpocas",
+                                "text": "Épocas",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "NumberBox",
+                                "name": "nbEpocas",
+                                "value": 30,
+                                "min": 1,
+                                "max": 1000,
+                                "text": "30",
+                                "height": 34,
+                                "align": "top"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyLote",
+                            "align": "client",
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblLote",
+                                "text": "Imagens por lote",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "NumberBox",
+                                "name": "nbLote",
+                                "value": 32,
+                                "min": 1,
+                                "max": 512,
+                                "text": "32",
+                                "height": 34,
+                                "align": "top"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyTaxaDisp",
+                        "height": 64,
+                        "align": "top",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Layout",
+                            "name": "lyTaxa",
+                            "width": 186,
+                            "align": "left",
+                            "margins": [0, 0, 12, 0],
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblTaxa",
+                                "text": "Taxa de aprendizado",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "NumberBox",
+                                "name": "nbTaxa",
+                                "value": 1e-6,
+                                "min": 1e-6,
+                                "max": 1,
+                                "increment": 0.0001,
+                                "decimals": 6,
+                                "text": "0,000001",
+                                "height": 34,
+                                "align": "top"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Layout",
+                            "name": "lyDispositivo",
+                            "align": "client",
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblDispositivo",
+                                "text": "Dispositivo",
+                                "height": 22,
+                                "align": "top"
+                              },
+                              {
+                                "class": "ComboBox",
+                                "name": "cbDispositivo",
+                                "items": "Automático;GPU;CPU",
+                                "item_index": 0,
+                                "height": 34,
+                                "align": "top"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyAcoes",
+                    "height": 40,
+                    "align": "top",
+                    "margins": [0, 12, 0, 0],
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnParar",
+                        "text": "Parar",
+                        "icon": "fluent:record-stop",
+                        "width": 110,
+                        "align": "right",
+                        "margins": [8, 0, 0, 0],
+                        "enabled": false,
+                        "style": "outline",
+                        "on_click": "btnParar_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnTreinar",
+                        "text": "Treinar",
+                        "icon": "fluent:play",
+                        "align": "client",
+                        "style": "accent",
+                        "on_click": "btnTreinar_click"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "GroupBox",
+                    "name": "gbResultado",
+                    "caption": "ONNX",
+                    "height": 168,
+                    "align": "top",
+                    "margins": [0, 12, 0, 0],
+                    "padding": [12, 24, 12, 12],
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnAbrirPasta",
+                        "text": "Abrir a pasta",
+                        "icon": "fluent:folder-open",
+                        "height": 34,
+                        "align": "bottom",
+                        "margins": [0, 8, 0, 0],
+                        "enabled": false,
+                        "style": "outline",
+                        "on_click": "btnAbrirPasta_click"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblOnnx",
+                        "text": "Ainda não treinado.",
+                        "v_align": "leading",
+                        "wrap": true,
+                        "align": "client"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyDireita",
+                "align": "client",
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyProgresso",
+                    "height": 52,
+                    "align": "top",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblEtapa",
+                        "text": "Pronto para treinar.",
+                        "height": 24,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ProgressBar",
+                        "name": "pbTreino",
+                        "max": 1,
+                        "align": "top",
+                        "margins": [0, 6, 0, 0]
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Chart",
+                    "name": "chtMetricas",
+                    "title": "Métricas por época",
+                    "animate": false,
+                    "height": 300,
+                    "align": "top",
+                    "margins": [0, 8, 0, 12]
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblComoLer",
+                    "text": "Embaixo: a época. Esquerda: a perda (menor é melhor). Direita: de 0 a 1, onde 1 é 100% (maior é melhor).",
+                    "wrap": true,
+                    "left": 8,
+                    "top": 8,
+                    "height": 84,
+                    "align": "top",
+                    "margins": [4, -4, 4, 10],
+                    "style": "muted"
+                  },
+                  {
+                    "class": "Memo",
+                    "name": "memLog",
+                    "read_only": true,
+                    "align": "client",
+                    "style": "flat"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
             "name": "tabTestar",
             "caption": "Testar",
             "padding": 12,
@@ -431,6 +1318,17 @@
                     "margins": [0, 2, 16, 2],
                     "style": "outline",
                     "on_click": "btnTestarAmostra_click"
+                  },
+                  {
+                    "class": "CheckBox",
+                    "name": "chkTesteGiro",
+                    "text": "Testar também as cópias",
+                    "left": 8,
+                    "top": 8,
+                    "width": 215,
+                    "align": "left",
+                    "margins": [0, 2, 16, 2],
+                    "hint": "Cada imagem é testada também em cada cópia da aba Cópias (giradas, espelhadas, com filtros)."
                   },
                   {
                     "class": "Layout",
@@ -625,6 +1523,11 @@
                     "width": 100.0
                   },
                   {
+                    "field": "velocidade",
+                    "title": "ms/imagem ↓",
+                    "width": 100.0
+                  },
+                  {
                     "field": "tempo",
                     "title": "Tempo",
                     "width": 80.0
@@ -661,6 +1564,20 @@
         "filter": "Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.webp|Todos os arquivos|*.*",
         "multiple": true,
         "on_select": "dlgTeste_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgPastaProj",
+        "title": "Escolha a pasta",
+        "kind": "folder",
+        "on_select": "dlgProjeto_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgArquivoProj",
+        "title": "Escolha o arquivo",
+        "filter": "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*",
+        "on_select": "dlgProjeto_select"
       }
     ]
   }

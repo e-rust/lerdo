@@ -3,14 +3,13 @@
 
 use std::path::PathBuf;
 
-use crate::store;
-
 /// O pacote, como o Python o importa (`python -m lerdo_trainer`).
 pub const PACKAGE: &str = "lerdo_trainer";
 
 const FILES: &[(&str, &str)] = &[
     ("__init__.py", include_str!("../../trainer/lerdo_trainer/__init__.py")),
     ("__main__.py", include_str!("../../trainer/lerdo_trainer/__main__.py")),
+    ("augment.py", include_str!("../../trainer/lerdo_trainer/augment.py")),
     ("classify.py", include_str!("../../trainer/lerdo_trainer/classify.py")),
     ("detdata.py", include_str!("../../trainer/lerdo_trainer/detdata.py")),
     ("detect.py", include_str!("../../trainer/lerdo_trainer/detect.py")),
@@ -25,9 +24,10 @@ const FILES: &[(&str, &str)] = &[
 const OLD_PACKAGE: &str = "paddlearn_trainer";
 const OLD_PTH: &str = "paddlearn.pth";
 
-/// A pasta que contém o pacote (vai no `sys.path` do Python pelo `lerdo.pth`).
+/// A pasta que contém o pacote (vai no `sys.path` do Python pelo `lerdo.pth`), na pasta do
+/// ambiente.
 pub fn root() -> PathBuf {
-    store::app_dir().join("trainer")
+    crate::pyenv::env_dir().join("trainer")
 }
 
 /// Grava o pacote (só o que mudou) e, com o Python já instalado, o `.pth` que o põe no caminho.

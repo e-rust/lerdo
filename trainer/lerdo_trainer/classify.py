@@ -4,6 +4,8 @@ O job (`job["data"]`):
 - `dir`: a pasta base. Com `train/` e `val/` (ou `valid/`, `validation/`) dentro, usa essa
   divisão; senão, cada subpasta é uma categoria e a validação sai por sorteio
   (`val_fraction`, semente fixa).
+- `job["copies"]` (opcional): as receitas de filtros, uma cópia a mais de cada imagem de
+  treino por receita (veja `augment.py`).
 
 O job (`job["train"]`): `model` (nome do timm), `epochs`, `batch_size`, `lr`, `img_size`
 (0: o do modelo), `workers`, `device` (`auto`, `gpu`, `cpu`).
@@ -21,7 +23,8 @@ from torchvision.datasets import ImageFolder
 from .events import Throttle, emit
 from .envinfo import device_label, pick_device
 from .letterbox import PAD_GRAY, Letterbox
-from .onnx_utils import check_onnx, export_onnx
+from .onnx_utils import check_onnx, export_onnx, measure_speed
+from .augment import Augment, recipes
 
 VAL_NAMES = ("val", "valid", "validation")
 #: O mínimo de lotes por época (veja o DataLoader do treino).
@@ -71,12 +74,28 @@ class FixedClasses(ImageFolder):
         return present, {c: self._fixed.index(c) for c in present}
 
 
-def _build_datasets(data: dict, train_tf, val_tf):
+def _with_copies(make, train_tf, copies):
+    """O treino com as cópias: o dataset original e um por receita de filtros.
+
+    `make(transform)` cria o dataset de treino com aquela transformação; a receita vem antes do
+    resto (cores, espelho e letterbox), então as faixas do letterbox continuam cinza.
+    """
+    from torch.utils.data import ConcatDataset
+    from torchvision import transforms as T
+
+    parts = [make(train_tf)]
+    for recipe in recipes(copies):
+        parts.append(make(T.Compose([Augment(recipe), train_tf])))
+    return parts[0] if len(parts) == 1 else ConcatDataset(parts)
+
+
+def _build_datasets(data: dict, train_tf, val_tf, copies=None):
     root = Path(data["dir"])
     train_dir, val_dir = _split_dirs(root)
     if train_dir is not None:
         classes = _classes(train_dir)
-        return classes, FixedClasses(train_dir, classes, train_tf), FixedClasses(val_dir, classes, val_tf)
+        train = _with_copies(lambda tf: FixedClasses(train_dir, classes, tf), train_tf, copies)
+        return classes, train, FixedClasses(val_dir, classes, val_tf)
 
     import torch.utils.data as tud
 
@@ -96,7 +115,19 @@ def _build_datasets(data: dict, train_tf, val_tf):
         n_val = max(1, round(len(indices) * fraction)) if len(indices) > 1 else 0
         val_idx += indices[:n_val]
         train_idx += indices[n_val:]
-    return classes, tud.Subset(full_train, train_idx), tud.Subset(full_val, val_idx)
+    # As cópias giradas só no treino: a validação mede as imagens como elas são.
+    train = _with_copies(lambda tf: tud.Subset(FixedClasses(root, classes, tf), train_idx), train_tf, copies)
+    return classes, train, tud.Subset(full_val, val_idx)
+
+
+def _sample_paths(dataset) -> list[str]:
+    """Os arquivos de um dataset (ImageFolder ou um Subset dele)."""
+    indices = getattr(dataset, "indices", None)
+    base = getattr(dataset, "dataset", dataset)
+    samples = getattr(base, "samples", [])
+    if indices is not None:
+        return [samples[i][0] for i in indices]
+    return [path for path, _ in samples]
 
 
 def run(job: dict) -> None:
@@ -127,7 +158,11 @@ def run(job: dict) -> None:
         data_cfg["input_size"] = (3, int(cfg["img_size"]), int(cfg["img_size"]))
     train_tf, val_tf = _transforms(data_cfg)
 
-    classes, train_ds, val_ds = _build_datasets(job["data"], train_tf, val_tf)
+    classes, train_ds, val_ds = _build_datasets(job["data"], train_tf, val_tf, job.get("copies"))
+    copies = len(recipes(job.get("copies")))
+    if copies:
+        emit("stage", stage="prepare",
+             message=f"Cópias com filtros: {copies} de cada imagem de treino ({len(train_ds) // (copies + 1)} → {len(train_ds)})")
     emit("dataset", classes=classes, train=len(train_ds), val=len(val_ds))
     if len(train_ds) == 0 or len(val_ds) == 0:
         raise ValueError("Imagens de menos para treinar e validar.")
@@ -241,4 +276,5 @@ def run(job: dict) -> None:
         warning = (f"A acurácia ficou em {best_acc:.0%}, perto do chute ({1 / len(classes):.0%}): o modelo "
                    "não aprendeu a separar as categorias. Treine mais épocas, use mais imagens ou "
                    "confira se as pastas estão certas.")
-    emit("done", onnx=str(onnx_path), metadata=str(meta_path), val_acc=best_acc, warning=warning)
+    speed = measure_speed(onnx_path, _sample_paths(val_ds))
+    emit("done", onnx=str(onnx_path), metadata=str(meta_path), val_acc=best_acc, warning=warning, speed=speed)

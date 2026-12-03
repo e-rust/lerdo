@@ -17,7 +17,7 @@ from pathlib import Path
 from .detdata import prepare
 from .events import emit
 from .letterbox import PAD_GRAY
-from .onnx_utils import check_onnx
+from .onnx_utils import check_onnx, measure_speed
 
 SIZES = ("nano", "small", "medium", "large")
 #: O mínimo de ajustes (passos do otimizador) por época.
@@ -155,7 +155,11 @@ def run(job: dict) -> None:
     # Poucas imagens dariam 1 ou 2 ajustes por época, e o modelo sai do treino sem aprender
     # (as caixas com ~10% de confiança). Então: sem somar lotes (1 ajuste por lote) e, ainda
     # faltando, as imagens de treino repetidas até cada época ter MIN_STEPS ajustes.
-    summary = prepare(job["data"], out_dir / "dataset", min_train=batch * MIN_STEPS)
+    summary = prepare(job["data"], out_dir / "dataset", min_train=batch * MIN_STEPS,
+                      copies=job.get("copies"))
+    if summary["copies"]:
+        emit("stage", stage="prepare",
+             message=f"Cópias com filtros: {summary['copies']} imagens a mais no treino")
     if summary["train_images"] < batch * accum * MIN_STEPS:
         accum = 1
     emit("dataset", **summary)
@@ -234,8 +238,10 @@ def run(job: dict) -> None:
     emit("stage", stage="verify", message="Conferindo o ONNX")
     shape = [1 if not isinstance(d, int) or d == 0 else d for d in dims]
     check_onnx(onnx_path, shape)
-    emit("done", onnx=str(onnx_path), metadata=str(meta_path),
-         warning=_weak_model_warning(onnx_path, metadata, out_dir / "dataset" / "valid", watcher.best_map50))
+    valid_dir = out_dir / "dataset" / "valid"
+    warning = _weak_model_warning(onnx_path, metadata, valid_dir, watcher.best_map50)
+    speed = measure_speed(onnx_path, sorted(valid_dir.glob("*")))
+    emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=warning, speed=speed)
 
 
 def _weak_model_warning(onnx_path: Path, metadata: dict, valid_dir: Path, best_map50) -> str:

@@ -1,6 +1,6 @@
 [package]
 name = "lerdo"
-version = "1.0.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -27,6 +27,8 @@ flate2 = "1"
 tar = "0.4"
 # O tamanho das imagens pelo cabeçalho (as caixas sobre as miniaturas).
 imagesize = "0.13"
+# As miniaturas da galeria, reduzidas numa thread (a mesma versão que o Aylis já usa).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

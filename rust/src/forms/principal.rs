@@ -32,15 +32,50 @@ fn embedded(ui: &Ui, frame: ComponentId) -> Option<ComponentId> {
     ui.children(frame).first().copied()
 }
 
+// ---- O que o servidor MCP (`crate::mcp`) pede à tela: roda na thread da tela ----
+
+/// Roda `job` na janela principal e devolve o que ele deu.
+fn with_main<R: 'static>(ui: &mut Ui, job: impl FnOnce(&mut FrmPrincipal, &mut Ui) -> R + 'static) -> Option<R> {
+    let main = ui.find_path("frmPrincipal")?;
+    let out = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let slot = out.clone();
+    ui.with_form(main, move |f: &mut FrmPrincipal, ui| *slot.borrow_mut() = Some(job(f, ui)));
+    out.take()
+}
+
+/// MCP: abre o projeto `id` na tela, grava as opções de treino `train` e começa o treino.
+pub fn agent_train(ui: &mut Ui, id: &str, train: store::TrainSettings) -> Result<serde_json::Value, String> {
+    let id = id.to_string();
+    with_main(ui, move |f, ui| f.agent_train(ui, &id, train)).unwrap_or_else(|| Err("A janela principal do Lerdo não está pronta.".into()))
+}
+
+/// MCP: para o treino em andamento.
+pub fn agent_stop(ui: &mut Ui) -> Result<serde_json::Value, String> {
+    with_main(ui, |f, ui| f.with_project_page(ui, |p, ui| p.agent_stop(ui)))
+        .flatten()
+        .unwrap_or_else(|| Err("Nenhum treino em andamento.".into()))
+}
+
+/// MCP: a etapa, a barra e o fim do log do projeto `id`, se ele está aberto na tela.
+pub fn agent_progress(ui: &mut Ui, id: &str) -> serde_json::Value {
+    let id = id.to_string();
+    with_main(ui, move |f, ui| f.with_project_page(ui, move |p, ui| p.agent_progress(ui, &id))).flatten().unwrap_or(serde_json::Value::Null)
+}
+
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmPrincipal {
     pub fn form_show(&mut self, ui: &mut Ui, sender: crate::generated::Form) {
         let _ = sender;
-        if let Err(e) = store::migrate_old_home().and_then(|()| crate::trainer::install()) {
+        if let Err(e) = store::migrate_old_home().and_then(|()| pyenv::migrate_old_env()).and_then(|()| crate::trainer::install()) {
             self.lblAmbiente.set_text(ui, e);
         }
         store::close_interrupted_runs();
+        // O servidor MCP, se estiver ligado (página Ambiente).
+        crate::mcp::mark_app_open();
+        if let Err(e) = crate::mcp::apply(ui.poster()) {
+            self.lblAmbiente.set_text(ui, format!("Servidor MCP: {e}"));
+        }
         self.refresh(ui);
         self.update_env(ui);
         if !pyenv::status().is_some_and(|s| s.ready) {
@@ -57,8 +92,9 @@ impl FrmPrincipal {
             self.data.projects.iter().map(|p| ListViewItem { title: p.name.clone(), detail: p.detail() }).collect()
         };
         self.lvProjetos.set_items(ui, &items);
-        self.lvProjetos.set_item_index(ui, -1);
-        self.update_buttons(ui);
+        // O projeto aberto continua marcado na lista.
+        let open = self.data.current.as_deref().and_then(|id| self.data.projects.iter().position(|p| p.id == id));
+        self.lvProjetos.set_item_index(ui, open.map_or(-1, |i| i as i64));
     }
 
     /// A linha do ambiente, embaixo.
@@ -68,16 +104,6 @@ impl FrmPrincipal {
             |s| s.describe(),
         );
         self.lblAmbiente.set_text(ui, text);
-    }
-
-    fn selected(&self, ui: &Ui) -> Option<store::Project> {
-        let index = self.lvProjetos.item_index(ui);
-        usize::try_from(index).ok().and_then(|i| self.data.projects.get(i)).cloned()
-    }
-
-    fn update_buttons(&mut self, ui: &mut Ui) {
-        let has = self.selected(ui).is_some();
-        self.btnExcluir.set_enabled(ui, has);
     }
 
     /// Mostra uma página na área da direita (as outras ficam escondidas, com o estado delas).
@@ -124,6 +150,32 @@ impl FrmPrincipal {
         }
     }
 
+    /// Roda `job` na página do projeto (o form embutido).
+    fn with_project_page<R: 'static>(&mut self, ui: &mut Ui, job: impl FnOnce(&mut FrmProjeto, &mut Ui) -> R + 'static) -> Option<R> {
+        let page = embedded(ui, self.frProjeto.id)?;
+        let out = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let slot = out.clone();
+        ui.with_form(page, move |p: &mut FrmProjeto, ui| *slot.borrow_mut() = Some(job(p, ui)));
+        out.take()
+    }
+
+    /// O treino pedido pelo MCP: o projeto vai para a tela (como um clique na lista) e treina.
+    fn agent_train(&mut self, ui: &mut Ui, id: &str, train: store::TrainSettings) -> Result<serde_json::Value, String> {
+        if let Some(busy) = crate::generated::projeto::running_project() {
+            let name = store::list().into_iter().find(|p| p.id == busy).map_or(busy, |p| p.name);
+            return Err(format!("Já há um treino em andamento ({name}): espere terminar ou chame stop_training."));
+        }
+        if crate::generated::ambiente::preparing() {
+            return Err("A preparação do ambiente está em andamento.".into());
+        }
+        let mut project = store::list().into_iter().find(|p| p.id == id).ok_or("O projeto não existe mais.")?;
+        project.train = train;
+        project.save()?;
+        self.refresh(ui);
+        self.open_project(ui, project);
+        self.with_project_page(ui, |p, ui| p.agent_start(ui)).unwrap_or_else(|| Err("A página do projeto não abriu.".into()))
+    }
+
     /// O "Cancelar" do novo projeto: volta ao projeto que estava aberto (ou à página vazia).
     pub fn cancel_new(&mut self, ui: &mut Ui) {
         let page = if self.data.current.is_some() { Page::Project } else { Page::Empty };
@@ -149,9 +201,8 @@ impl FrmPrincipal {
         self.new_project(ui);
     }
 
-    pub fn btnExcluir_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
-        let _ = sender;
-        let Some(project) = self.selected(ui) else { return };
+    /// Pergunta e exclui o projeto (o botão Excluir da página do projeto chama).
+    pub fn delete_project(&mut self, ui: &mut Ui, project: store::Project) {
         if crate::generated::projeto::running_project().as_deref() == Some(project.id.as_str()) {
             let _ = message_dlg(ui, "Pare o treino antes de excluir o projeto.", DlgKind::Warning, &[ModalResult::Ok], |_, _| {});
             return;
@@ -184,11 +235,6 @@ impl FrmPrincipal {
     pub fn btnAmbiente_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
         self.open_env(ui);
-    }
-
-    pub fn lvProjetos_change(&mut self, ui: &mut Ui, sender: crate::generated::ListView, value: i64) {
-        let _ = (sender, value);
-        self.update_buttons(ui);
     }
 
     pub fn lvProjetos_item_click(&mut self, ui: &mut Ui, sender: crate::generated::ListView, value: i64) {

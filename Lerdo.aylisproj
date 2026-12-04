@@ -40,7 +40,7 @@
   "locale": "pt-BR",
   "publish": {
     "app_name": "Lerdo",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "icon": "assets/images/lerdo_icone.png"
   },
   "render": {

@@ -36,6 +36,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.lvProjetos_item_click", aylis::prelude::instances::form_handler(FrmPrincipal::lvProjetos_item_click));
     ui.register_handler("frmPrincipal.esVazio_action", aylis::prelude::instances::form_handler(FrmPrincipal::esVazio_action));
     ui.register_form_class("frmNovoProjeto", FrmNovoProjeto::bind);
+    ui.register_handler("frmNovoProjeto.dlgPasta_select", aylis::prelude::instances::form_handler(FrmNovoProjeto::dlgPasta_select));
+    ui.register_handler("frmNovoProjeto.dlgArquivo_select", aylis::prelude::instances::form_handler(FrmNovoProjeto::dlgArquivo_select));
     ui.register_handler("frmNovoProjeto.btnCriar_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnCriar_click));
     ui.register_handler("frmNovoProjeto.btnCancelar_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnCancelar_click));
     ui.register_handler("frmNovoProjeto.rgTipo_change", aylis::prelude::instances::form_handler(FrmNovoProjeto::rgTipo_change));
@@ -44,8 +46,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmNovoProjeto.btnImagens_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnImagens_click));
     ui.register_handler("frmNovoProjeto.btnAnotacoes_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnAnotacoes_click));
     ui.register_handler("frmNovoProjeto.btnClasses_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnClasses_click));
-    ui.register_handler("frmNovoProjeto.dlgPasta_select", aylis::prelude::instances::form_handler(FrmNovoProjeto::dlgPasta_select));
-    ui.register_handler("frmNovoProjeto.dlgArquivo_select", aylis::prelude::instances::form_handler(FrmNovoProjeto::dlgArquivo_select));
     ui.register_form_class("frmProjeto", FrmProjeto::bind);
     ui.register_handler("frmProjeto.tcProjeto_change", aylis::prelude::instances::form_handler(FrmProjeto::tcProjeto_change));
     ui.register_handler("frmProjeto.btnSalvarProjeto_click", aylis::prelude::instances::form_handler(FrmProjeto::btnSalvarProjeto_click));

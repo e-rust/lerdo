@@ -4,8 +4,13 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmNovoProjeto {
     pub form: Form,
-    pub pnlCartao: Panel,
+    pub dlgPasta: OpenDialog,
+    pub dlgArquivo: OpenDialog,
+    pub lyCabecalho: Layout,
     pub lblTituloNovo: Label,
+    pub lblExplica: Label,
+    pub sbNovo: ScrollBox,
+    pub pnlCartao: Panel,
     pub lyBotoes: Layout,
     pub btnCriar: Button,
     pub btnCancelar: Button,
@@ -32,8 +37,6 @@ pub struct FrmNovoProjeto {
     pub lyClasses: Layout,
     pub btnClasses: Button,
     pub edtClasses: Edit,
-    pub dlgPasta: OpenDialog,
-    pub dlgArquivo: OpenDialog,
     pub data: super::novo_projeto::Data,
 }
 
@@ -42,8 +45,13 @@ pub struct FrmNovoProjeto {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmNovoProjetoComponents {
     pub form: Form,
-    pub pnlCartao: Panel,
+    pub dlgPasta: OpenDialog,
+    pub dlgArquivo: OpenDialog,
+    pub lyCabecalho: Layout,
     pub lblTituloNovo: Label,
+    pub lblExplica: Label,
+    pub sbNovo: ScrollBox,
+    pub pnlCartao: Panel,
     pub lyBotoes: Layout,
     pub btnCriar: Button,
     pub btnCancelar: Button,
@@ -70,8 +78,6 @@ pub struct FrmNovoProjetoComponents {
     pub lyClasses: Layout,
     pub btnClasses: Button,
     pub edtClasses: Edit,
-    pub dlgPasta: OpenDialog,
-    pub dlgArquivo: OpenDialog,
 }
 
 impl std::ops::Deref for FrmNovoProjeto {
@@ -89,8 +95,13 @@ impl FrmNovoProjeto {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            pnlCartao: Panel { id: handles::resolve(ui, root, "pnlCartao", "Panel", &mut problems) },
+            dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
+            dlgArquivo: OpenDialog { id: handles::resolve(ui, root, "dlgArquivo", "OpenDialog", &mut problems) },
+            lyCabecalho: Layout { id: handles::resolve(ui, root, "lyCabecalho", "Layout", &mut problems) },
             lblTituloNovo: Label { id: handles::resolve(ui, root, "lblTituloNovo", "Label", &mut problems) },
+            lblExplica: Label { id: handles::resolve(ui, root, "lblExplica", "Label", &mut problems) },
+            sbNovo: ScrollBox { id: handles::resolve(ui, root, "sbNovo", "ScrollBox", &mut problems) },
+            pnlCartao: Panel { id: handles::resolve(ui, root, "pnlCartao", "Panel", &mut problems) },
             lyBotoes: Layout { id: handles::resolve(ui, root, "lyBotoes", "Layout", &mut problems) },
             btnCriar: Button { id: handles::resolve(ui, root, "btnCriar", "Button", &mut problems) },
             btnCancelar: Button { id: handles::resolve(ui, root, "btnCancelar", "Button", &mut problems) },
@@ -117,8 +128,6 @@ impl FrmNovoProjeto {
             lyClasses: Layout { id: handles::resolve(ui, root, "lyClasses", "Layout", &mut problems) },
             btnClasses: Button { id: handles::resolve(ui, root, "btnClasses", "Button", &mut problems) },
             edtClasses: Edit { id: handles::resolve(ui, root, "edtClasses", "Edit", &mut problems) },
-            dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
-            dlgArquivo: OpenDialog { id: handles::resolve(ui, root, "dlgArquivo", "OpenDialog", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -126,8 +135,13 @@ impl FrmNovoProjeto {
         }
         ui.set_form_components(root, Box::new(FrmNovoProjetoComponents {
             form: instance.form,
-            pnlCartao: instance.pnlCartao,
+            dlgPasta: instance.dlgPasta,
+            dlgArquivo: instance.dlgArquivo,
+            lyCabecalho: instance.lyCabecalho,
             lblTituloNovo: instance.lblTituloNovo,
+            lblExplica: instance.lblExplica,
+            sbNovo: instance.sbNovo,
+            pnlCartao: instance.pnlCartao,
             lyBotoes: instance.lyBotoes,
             btnCriar: instance.btnCriar,
             btnCancelar: instance.btnCancelar,
@@ -154,8 +168,6 @@ impl FrmNovoProjeto {
             lyClasses: instance.lyClasses,
             btnClasses: instance.btnClasses,
             edtClasses: instance.edtClasses,
-            dlgPasta: instance.dlgPasta,
-            dlgArquivo: instance.dlgArquivo,
         }));
         Ok(Box::new(instance))
     }
@@ -249,6 +261,7 @@ impl FrmNovoProjeto {
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
             "lblTituloNovo" => Some(self.lblTituloNovo),
+            "lblExplica" => Some(self.lblExplica),
             "lblNome" => Some(self.lblNome),
             "lblPastaBase" => Some(self.lblPastaBase),
             "lblDicaClassificacao" => Some(self.lblDicaClassificacao),
@@ -267,6 +280,7 @@ impl FrmNovoProjeto {
     /// O Layout deste form com o nome (`None` se não há um Layout com ele).
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
+            "lyCabecalho" => Some(self.lyCabecalho),
             "lyBotoes" => Some(self.lyBotoes),
             "lyClassificacao" => Some(self.lyClassificacao),
             "lyPastaBase" => Some(self.lyPastaBase),
@@ -322,5 +336,18 @@ impl FrmNovoProjeto {
     /// O RadioGroup que disparou o evento (`None` se o `sender` não é um RadioGroup deste form).
     pub fn sender_as_radio_group(&self, ui: &Ui, sender: ComponentId) -> Option<RadioGroup> {
         self.find_radio_group(ui.name(sender)?)
+    }
+
+    /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).
+    pub fn find_scroll_box(&self, name: &str) -> Option<ScrollBox> {
+        match name {
+            "sbNovo" => Some(self.sbNovo),
+            _ => None,
+        }
+    }
+
+    /// O ScrollBox que disparou o evento (`None` se o `sender` não é um ScrollBox deste form).
+    pub fn sender_as_scroll_box(&self, ui: &Ui, sender: ComponentId) -> Option<ScrollBox> {
+        self.find_scroll_box(ui.name(sender)?)
     }
 }

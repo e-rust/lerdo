@@ -53,6 +53,7 @@ impl FrmNovoProjeto {
         let detection = self.task(ui) == Task::Detection;
         self.lyClassificacao.set_visible(ui, !detection);
         self.lyDeteccao.set_visible(ui, detection);
+        self.pnlCartao.set_height(ui, if detection { 520.0 } else { 360.0 });
     }
 
     /// YOLO pede a pasta dos .txt e o arquivo de nomes; COCO, só o .json.

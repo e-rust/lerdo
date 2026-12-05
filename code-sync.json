@@ -35,7 +35,10 @@
     "fraTreino.cbDesempenho_change": 1,
     "fraTreino.tmTempo_timer": 1,
     "frmAmbiente.btnClaudeDesktop_click": 1,
+    "frmAmbiente.btnCopiarMcp_click": 1,
+    "frmAmbiente.btnNovaChaveMcp_click": 1,
     "frmAmbiente.btnPreparar_click": 2,
+    "frmAmbiente.chkMcpFora_change": 1,
     "frmAmbiente.chkMcp_change": 1,
     "frmAmbiente.form_close_query": 2,
     "frmAmbiente.form_show": 3,
@@ -117,8 +120,11 @@
         "fraTreino/cbDesempenho.on_change": "cbDesempenho_change",
         "fraTreino/tmTempo.on_timer": "tmTempo_timer",
         "frmAmbiente/btnClaudeDesktop.on_click": "btnClaudeDesktop_click",
+        "frmAmbiente/btnCopiarMcp.on_click": "btnCopiarMcp_click",
+        "frmAmbiente/btnNovaChaveMcp.on_click": "btnNovaChaveMcp_click",
         "frmAmbiente/btnPreparar.on_click": "btnPreparar_click",
         "frmAmbiente/chkMcp.on_change": "chkMcp_change",
+        "frmAmbiente/chkMcpFora.on_change": "chkMcpFora_change",
         "frmAmbiente/frmAmbiente.on_close_query": "form_close_query",
         "frmAmbiente/frmAmbiente.on_show": "form_show",
         "frmAmbiente/nbPortaMcp.on_change": "nbPortaMcp_change",
@@ -282,9 +288,21 @@
           "hash": "v2:e2b40fede0741fca",
           "seen": 1
         },
+        "frmAmbiente.btnCopiarMcp_click": {
+          "hash": "v2:c919715ef760544d",
+          "seen": 1
+        },
+        "frmAmbiente.btnNovaChaveMcp_click": {
+          "hash": "v2:03bf011170f80f1a",
+          "seen": 1
+        },
         "frmAmbiente.btnPreparar_click": {
           "hash": "v2:ff0c5da29156d55f",
           "seen": 2
+        },
+        "frmAmbiente.chkMcpFora_change": {
+          "hash": "v2:9512991ca2d043dd",
+          "seen": 1
         },
         "frmAmbiente.chkMcp_change": {
           "hash": "v2:9512991ca2d043dd",
@@ -391,12 +409,14 @@
     "btnCancelarNome",
     "btnClasses",
     "btnClaudeDesktop",
+    "btnCopiarMcp",
     "btnCriar",
     "btnDesfazerProjeto",
     "btnDuplicarCopia",
     "btnEscolherTeste",
     "btnExcluir",
     "btnImagens",
+    "btnNovaChaveMcp",
     "btnNovaCopia",
     "btnNovo",
     "btnOnnxDir",
@@ -428,6 +448,7 @@
     "chkCopias",
     "chkGirar",
     "chkMcp",
+    "chkMcpFora",
     "chkPretoBranco",
     "chkTesteGiro",
     "chkVariacaoPadrao",
@@ -619,6 +640,7 @@
     "lyLote",
     "lyLoteProcessos",
     "lyMatiz",
+    "lyMcpFora",
     "lyMcpLinha",
     "lyMemoria",
     "lyModoDesempenho",

@@ -187,6 +187,7 @@ impl FrmAmbiente {
         let settings = mcp::settings();
         self.data.mcp_loading = true;
         self.chkMcp.set_checked(ui, settings.enabled);
+        self.chkMcpFora.set_checked(ui, settings.external);
         self.nbPortaMcp.set_value(ui, f64::from(settings.port));
         self.data.mcp_loading = false;
         self.update_mcp_status(ui, None);
@@ -200,10 +201,18 @@ impl FrmAmbiente {
                 .is_some_and(|c| c.pointer(&format!("/mcpServers/{}", mcp::SERVER_NAME)).is_some())
         });
         let desktop = if in_desktop { " Já está no Claude Desktop." } else { "" };
+        let settings = mcp::settings();
+        let command = mcp::claude_code_command(&settings);
         let text = match (error, mcp::running_port()) {
             (Some(e), _) => format!("⚠ {e}"),
+            (None, Some(port)) if mcp::running_external() => {
+                let ip = mcp::local_ip().map_or_else(|| "<IP desta máquina>".to_string(), |ip| ip.to_string());
+                format!(
+                    "Ligado em http://127.0.0.1:{port}/mcp e, de outras máquinas da rede, em http://{ip}:{port}/mcp com a chave de acesso (cabeçalho Authorization: Bearer <chave>).{desktop}\nNo Claude Code da outra máquina: {command}\nSe o Windows perguntar, permita o Lerdo no firewall."
+                )
+            }
             (None, Some(port)) => format!(
-                "Ligado em http://127.0.0.1:{port}/mcp (só esta máquina conecta).{desktop}\nNo Claude Code: claude mcp add --transport http lerdo http://127.0.0.1:{port}/mcp"
+                "Ligado em http://127.0.0.1:{port}/mcp (só esta máquina conecta).{desktop}\nNo Claude Code: {command}"
             ),
             (None, None) => format!("Desligado. \"Adicionar ao Claude Desktop\" liga o servidor e grava o Lerdo na configuração dele.{desktop}"),
         };
@@ -212,7 +221,12 @@ impl FrmAmbiente {
 
     /// Grava a escolha da tela e liga, religa ou desliga o servidor.
     fn apply_mcp(&mut self, ui: &mut Ui) -> Result<(), String> {
-        let settings = mcp::Settings { enabled: self.chkMcp.checked(ui), port: self.nbPortaMcp.value(ui).round().clamp(1024.0, 65535.0) as u16 };
+        let settings = mcp::Settings {
+            enabled: self.chkMcp.checked(ui),
+            port: self.nbPortaMcp.value(ui).round().clamp(1024.0, 65535.0) as u16,
+            external: self.chkMcpFora.checked(ui),
+            ..mcp::settings()
+        };
         mcp::save_settings(&settings)?;
         let result = mcp::apply(ui.poster());
         self.update_mcp_status(ui, result.as_ref().err().map(String::as_str));
@@ -249,6 +263,34 @@ impl FrmAmbiente {
             list.join("; ")
         );
         let _ = message_dlg(ui, &text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+        Ok(())
+    }
+
+    pub fn chkMcpFora_change(&mut self, ui: &mut Ui, sender: crate::generated::CheckBox, value: bool) {
+        let _ = (sender, value);
+        if !self.data.mcp_loading {
+            let _ = self.apply_mcp(ui);
+        }
+    }
+
+    /// Copia o comando do Claude Code (com o IP e a chave, se aceita outras máquinas).
+    pub fn btnCopiarMcp_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        let command = mcp::claude_code_command(&mcp::settings());
+        aylis::core::clipboard::set_text(ui, &command);
+        let _ = message_dlg(ui, &format!("Copiado:\n\n{command}"), DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+    }
+
+    /// Troca a chave: quem usava a antiga deixa de conectar.
+    pub fn btnNovaChaveMcp_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let settings = mcp::Settings { token: mcp::new_token(), ..mcp::settings() };
+        mcp::save_settings(&settings)?;
+        let result = mcp::apply(ui.poster());
+        self.update_mcp_status(ui, result.as_ref().err().map(String::as_str));
+        result?;
+        let text = "A chave de acesso foi trocada. As outras máquinas precisam do comando novo (Copiar comando).";
+        let _ = message_dlg(ui, text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
         Ok(())
     }
 }

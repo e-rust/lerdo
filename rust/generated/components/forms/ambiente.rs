@@ -19,6 +19,10 @@ pub struct FrmAmbiente {
     pub lblPortaMcp: Label,
     pub nbPortaMcp: NumberBox,
     pub btnClaudeDesktop: Button,
+    pub lyMcpFora: Layout,
+    pub chkMcpFora: CheckBox,
+    pub btnCopiarMcp: Button,
+    pub btnNovaChaveMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
     pub data: super::ambiente::Data,
@@ -44,6 +48,10 @@ pub struct FrmAmbienteComponents {
     pub lblPortaMcp: Label,
     pub nbPortaMcp: NumberBox,
     pub btnClaudeDesktop: Button,
+    pub lyMcpFora: Layout,
+    pub chkMcpFora: CheckBox,
+    pub btnCopiarMcp: Button,
+    pub btnNovaChaveMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
 }
@@ -78,6 +86,10 @@ impl FrmAmbiente {
             lblPortaMcp: Label { id: handles::resolve(ui, root, "lblPortaMcp", "Label", &mut problems) },
             nbPortaMcp: NumberBox { id: handles::resolve(ui, root, "nbPortaMcp", "NumberBox", &mut problems) },
             btnClaudeDesktop: Button { id: handles::resolve(ui, root, "btnClaudeDesktop", "Button", &mut problems) },
+            lyMcpFora: Layout { id: handles::resolve(ui, root, "lyMcpFora", "Layout", &mut problems) },
+            chkMcpFora: CheckBox { id: handles::resolve(ui, root, "chkMcpFora", "CheckBox", &mut problems) },
+            btnCopiarMcp: Button { id: handles::resolve(ui, root, "btnCopiarMcp", "Button", &mut problems) },
+            btnNovaChaveMcp: Button { id: handles::resolve(ui, root, "btnNovaChaveMcp", "Button", &mut problems) },
             lblMcp: Label { id: handles::resolve(ui, root, "lblMcp", "Label", &mut problems) },
             memLog: Memo { id: handles::resolve(ui, root, "memLog", "Memo", &mut problems) },
             data: Default::default(),
@@ -102,6 +114,10 @@ impl FrmAmbiente {
             lblPortaMcp: instance.lblPortaMcp,
             nbPortaMcp: instance.nbPortaMcp,
             btnClaudeDesktop: instance.btnClaudeDesktop,
+            lyMcpFora: instance.lyMcpFora,
+            chkMcpFora: instance.chkMcpFora,
+            btnCopiarMcp: instance.btnCopiarMcp,
+            btnNovaChaveMcp: instance.btnNovaChaveMcp,
             lblMcp: instance.lblMcp,
             memLog: instance.memLog,
         }));
@@ -163,6 +179,8 @@ impl FrmAmbiente {
         match name {
             "btnPreparar" => Some(self.btnPreparar),
             "btnClaudeDesktop" => Some(self.btnClaudeDesktop),
+            "btnCopiarMcp" => Some(self.btnCopiarMcp),
+            "btnNovaChaveMcp" => Some(self.btnNovaChaveMcp),
             _ => None,
         }
     }
@@ -176,6 +194,7 @@ impl FrmAmbiente {
     pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
         match name {
             "chkMcp" => Some(self.chkMcp),
+            "chkMcpFora" => Some(self.chkMcpFora),
             _ => None,
         }
     }
@@ -235,6 +254,7 @@ impl FrmAmbiente {
         match name {
             "lyAcelerador" => Some(self.lyAcelerador),
             "lyMcpLinha" => Some(self.lyMcpLinha),
+            "lyMcpFora" => Some(self.lyMcpFora),
             _ => None,
         }
     }

@@ -104,7 +104,7 @@ direita mostra a página escolhida (o projeto, o novo projeto ou o ambiente).
 
 ## Servidor MCP (Claude e outros agentes)
 
-Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP) só na máquina, em
+Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), por padrão só na máquina, em
 `http://127.0.0.1:<porta>/mcp` (a porta padrão é 47811 e muda no campo ao lado). Um agente pode:
 
 | Ferramenta | O que faz |
@@ -120,6 +120,12 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP) só
   Ele chama `Lerdo.exe --mcp-stdio --port <porta>`, uma ponte entre o stdio e o servidor que
   abre o Lerdo se ele estiver fechado.
 - **Claude Code**: `claude mcp add --transport http lerdo http://127.0.0.1:47811/mcp`.
+- **De outra máquina**: marque **Aceitar conexões de outras máquinas**. O servidor passa a
+  escutar na rede, em `http://<IP desta máquina>:<porta>/mcp`, e quem vem de fora manda a chave
+  de acesso no cabeçalho `Authorization: Bearer <chave>` (da própria máquina, a chave não é
+  pedida). **Copiar comando** copia o `claude mcp add` com o IP e a chave; **Nova chave** troca a
+  chave, e quem usava a antiga deixa de conectar. Na primeira vez, o Windows pode pedir para
+  liberar o Lerdo no firewall. A conexão é HTTP sem criptografia: use numa rede de confiança.
 
 ## Os modelos
 

@@ -87,7 +87,7 @@
         "class": "GroupBox",
         "name": "gbMcp",
         "caption": "Servidor MCP (Claude e outros agentes)",
-        "height": 150,
+        "height": 210,
         "align": "top",
         "margins": [0, 0, 0, 12],
         "padding": [12, 24, 12, 12],
@@ -106,7 +106,7 @@
                 "width": 150,
                 "align": "left",
                 "margins": [0, 2, 16, 2],
-                "hint": "Com ele ligado, um agente (o Claude Desktop, o Claude Code...) lista os projetos, treina, acompanha e testa o ONNX. Só esta máquina conecta."
+                "hint": "Com ele ligado, um agente (o Claude Desktop, o Claude Code...) lista os projetos, treina, acompanha e testa o ONNX."
               },
               {
                 "class": "Label",
@@ -136,6 +136,48 @@
                 "style": "outline",
                 "hint": "Grava o Lerdo no claude_desktop_config.json (e liga o servidor). Depois, feche e abra o Claude Desktop.",
                 "on_click": "btnClaudeDesktop_click"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyMcpFora",
+            "height": 36,
+            "align": "top",
+            "margins": [0, 6, 0, 0],
+            "children": [
+              {
+                "class": "CheckBox",
+                "name": "chkMcpFora",
+                "text": "Aceitar conexões de outras máquinas",
+                "on_change": "chkMcpFora_change",
+                "width": 300,
+                "align": "left",
+                "margins": [0, 2, 16, 2],
+                "hint": "Outras máquinas da rede conectam pelo IP desta, com a chave de acesso. Sem a opção, só esta máquina conecta."
+              },
+              {
+                "class": "Button",
+                "name": "btnCopiarMcp",
+                "text": "Copiar comando",
+                "icon": "fluent:copy",
+                "width": 170,
+                "align": "left",
+                "margins": [0, 0, 8, 0],
+                "style": "outline",
+                "hint": "Copia o comando que adiciona o Lerdo ao Claude Code (o de outra máquina, com a chave, se a opção ao lado estiver marcada).",
+                "on_click": "btnCopiarMcp_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnNovaChaveMcp",
+                "text": "Nova chave",
+                "icon": "fluent:key-reset",
+                "width": 140,
+                "align": "left",
+                "style": "outline",
+                "hint": "Troca a chave de acesso: quem usava a antiga deixa de conectar.",
+                "on_click": "btnNovaChaveMcp_click"
               }
             ]
           },

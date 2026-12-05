@@ -154,7 +154,7 @@
                 "width": 300,
                 "align": "left",
                 "margins": [0, 2, 16, 2],
-                "hint": "Outras máquinas da rede conectam pelo IP desta, com a chave de acesso. Sem a opção, só esta máquina conecta."
+                "hint": "Outras máquinas da rede conectam pelo IP desta, sem chave: use numa rede de confiança. Sem a opção, só esta máquina conecta."
               },
               {
                 "class": "Button",
@@ -165,19 +165,8 @@
                 "align": "left",
                 "margins": [0, 0, 8, 0],
                 "style": "outline",
-                "hint": "Copia o comando que adiciona o Lerdo ao Claude Code (o de outra máquina, com a chave, se a opção ao lado estiver marcada).",
+                "hint": "Copia o comando que adiciona o Lerdo ao Claude Code (o de outra máquina, com o IP desta, se a opção ao lado estiver marcada).",
                 "on_click": "btnCopiarMcp_click"
-              },
-              {
-                "class": "Button",
-                "name": "btnNovaChaveMcp",
-                "text": "Nova chave",
-                "icon": "fluent:key-reset",
-                "width": 140,
-                "align": "left",
-                "style": "outline",
-                "hint": "Troca a chave de acesso: quem usava a antiga deixa de conectar.",
-                "on_click": "btnNovaChaveMcp_click"
               }
             ]
           },

@@ -79,7 +79,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmAmbiente.btnClaudeDesktop_click", aylis::prelude::instances::form_handler(FrmAmbiente::btnClaudeDesktop_click));
     ui.register_handler("frmAmbiente.chkMcpFora_change", aylis::prelude::instances::form_handler(FrmAmbiente::chkMcpFora_change));
     ui.register_handler("frmAmbiente.btnCopiarMcp_click", aylis::prelude::instances::form_handler(FrmAmbiente::btnCopiarMcp_click));
-    ui.register_handler("frmAmbiente.btnNovaChaveMcp_click", aylis::prelude::instances::form_handler(FrmAmbiente::btnNovaChaveMcp_click));
     ui.register_form_class("fraMiniatura", FraMiniatura::bind);
     ui.register_form_class("fraCaixa", FraCaixa::bind);
     ui.register_form_class("fraDados", FraDados::bind);

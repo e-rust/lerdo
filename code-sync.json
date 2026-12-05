@@ -36,7 +36,6 @@
     "fraTreino.tmTempo_timer": 1,
     "frmAmbiente.btnClaudeDesktop_click": 1,
     "frmAmbiente.btnCopiarMcp_click": 1,
-    "frmAmbiente.btnNovaChaveMcp_click": 1,
     "frmAmbiente.btnPreparar_click": 2,
     "frmAmbiente.chkMcpFora_change": 1,
     "frmAmbiente.chkMcp_change": 1,
@@ -121,7 +120,6 @@
         "fraTreino/tmTempo.on_timer": "tmTempo_timer",
         "frmAmbiente/btnClaudeDesktop.on_click": "btnClaudeDesktop_click",
         "frmAmbiente/btnCopiarMcp.on_click": "btnCopiarMcp_click",
-        "frmAmbiente/btnNovaChaveMcp.on_click": "btnNovaChaveMcp_click",
         "frmAmbiente/btnPreparar.on_click": "btnPreparar_click",
         "frmAmbiente/chkMcp.on_change": "chkMcp_change",
         "frmAmbiente/chkMcpFora.on_change": "chkMcpFora_change",
@@ -290,10 +288,6 @@
         },
         "frmAmbiente.btnCopiarMcp_click": {
           "hash": "v2:c919715ef760544d",
-          "seen": 1
-        },
-        "frmAmbiente.btnNovaChaveMcp_click": {
-          "hash": "v2:03bf011170f80f1a",
           "seen": 1
         },
         "frmAmbiente.btnPreparar_click": {

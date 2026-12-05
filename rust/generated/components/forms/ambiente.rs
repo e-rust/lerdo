@@ -22,7 +22,6 @@ pub struct FrmAmbiente {
     pub lyMcpFora: Layout,
     pub chkMcpFora: CheckBox,
     pub btnCopiarMcp: Button,
-    pub btnNovaChaveMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
     pub data: super::ambiente::Data,
@@ -51,7 +50,6 @@ pub struct FrmAmbienteComponents {
     pub lyMcpFora: Layout,
     pub chkMcpFora: CheckBox,
     pub btnCopiarMcp: Button,
-    pub btnNovaChaveMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
 }
@@ -89,7 +87,6 @@ impl FrmAmbiente {
             lyMcpFora: Layout { id: handles::resolve(ui, root, "lyMcpFora", "Layout", &mut problems) },
             chkMcpFora: CheckBox { id: handles::resolve(ui, root, "chkMcpFora", "CheckBox", &mut problems) },
             btnCopiarMcp: Button { id: handles::resolve(ui, root, "btnCopiarMcp", "Button", &mut problems) },
-            btnNovaChaveMcp: Button { id: handles::resolve(ui, root, "btnNovaChaveMcp", "Button", &mut problems) },
             lblMcp: Label { id: handles::resolve(ui, root, "lblMcp", "Label", &mut problems) },
             memLog: Memo { id: handles::resolve(ui, root, "memLog", "Memo", &mut problems) },
             data: Default::default(),
@@ -117,7 +114,6 @@ impl FrmAmbiente {
             lyMcpFora: instance.lyMcpFora,
             chkMcpFora: instance.chkMcpFora,
             btnCopiarMcp: instance.btnCopiarMcp,
-            btnNovaChaveMcp: instance.btnNovaChaveMcp,
             lblMcp: instance.lblMcp,
             memLog: instance.memLog,
         }));
@@ -180,7 +176,6 @@ impl FrmAmbiente {
             "btnPreparar" => Some(self.btnPreparar),
             "btnClaudeDesktop" => Some(self.btnClaudeDesktop),
             "btnCopiarMcp" => Some(self.btnCopiarMcp),
-            "btnNovaChaveMcp" => Some(self.btnNovaChaveMcp),
             _ => None,
         }
     }

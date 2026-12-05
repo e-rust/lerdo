@@ -4,14 +4,14 @@
 //! Duas pontas:
 //! - o app aberto escuta em `http://127.0.0.1:<porta>/mcp` (o transporte HTTP do MCP, com a
 //!   resposta em JSON): só a própria máquina conecta, e um `Origin` de fora é recusado. Com
-//!   "aceitar conexões de outras máquinas", escuta em todas as interfaces, e quem vem de outra
-//!   máquina manda a chave de acesso (`Authorization: Bearer <chave>`);
+//!   "aceitar conexões de outras máquinas", escuta em todas as interfaces e qualquer máquina da
+//!   rede conecta;
 //! - `Lerdo.exe --mcp-stdio [--port N]` é a ponte para os clientes que só falam stdio (o
 //!   Claude Desktop): cada linha da entrada vai ao app pelo HTTP, e a resposta volta na saída.
 //!   Com o app fechado (e o servidor ligado), a ponte abre o Lerdo e espera ele responder.
 //!
-//! A porta, se o servidor liga, se aceita outras máquinas e a chave ficam em `mcp.json`, na
-//! pasta de dados do app.
+//! A porta, se o servidor liga e se aceita outras máquinas ficam em `mcp.json`, na pasta de
+//! dados do app.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream, UdpSocket};
@@ -47,30 +47,14 @@ const MAX_PREDICT: usize = 200;
 pub struct Settings {
     pub enabled: bool,
     pub port: u16,
-    /// Aceita conexões de outras máquinas (com a chave); sem isso, só desta.
+    /// Aceita conexões de outras máquinas da rede; sem isso, só desta.
     pub external: bool,
-    /// A chave que outra máquina manda (`Authorization: Bearer <chave>`); criada na primeira vez.
-    pub token: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { enabled: false, port: DEFAULT_PORT, external: false, token: String::new() }
+        Self { enabled: false, port: DEFAULT_PORT, external: false }
     }
-}
-
-/// Uma chave nova: 256 bits das chaves aleatórias do `RandomState` (vêm do sistema).
-pub fn new_token() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or_default();
-    (0..4u64)
-        .map(|part| {
-            let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-            hasher.write_u64(part);
-            hasher.write_u128(nanos);
-            format!("{:016x}", hasher.finish())
-        })
-        .collect()
 }
 
 /// O IP desta máquina na rede (o da interface que sai para fora; nenhum pacote é enviado).
@@ -80,17 +64,14 @@ pub fn local_ip() -> Option<IpAddr> {
     socket.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_unspecified())
 }
 
-/// O comando que adiciona o Lerdo ao Claude Code: o desta máquina, ou o de outra (com o IP e a
-/// chave) quando o servidor aceita conexões de fora.
+/// O comando que adiciona o Lerdo ao Claude Code: o desta máquina, ou o de outra (com o IP
+/// desta) quando o servidor aceita conexões de fora.
 pub fn claude_code_command(settings: &Settings) -> String {
-    let port = settings.port;
-    match (settings.external, local_ip()) {
-        (true, Some(ip)) => format!(
-            "claude mcp add --transport http lerdo http://{ip}:{port}/mcp --header \"Authorization: Bearer {}\"",
-            settings.token
-        ),
-        _ => format!("claude mcp add --transport http lerdo http://127.0.0.1:{port}/mcp"),
-    }
+    let host = match (settings.external, local_ip()) {
+        (true, Some(ip)) => ip.to_string(),
+        _ => "127.0.0.1".to_string(),
+    };
+    format!("claude mcp add --transport http lerdo http://{host}:{}/mcp", settings.port)
 }
 
 fn settings_path() -> PathBuf {
@@ -112,7 +93,6 @@ pub fn save_settings(settings: &Settings) -> Result<(), String> {
 struct Running {
     port: u16,
     external: bool,
-    token: String,
     stop: Arc<AtomicBool>,
     listener: std::thread::JoinHandle<()>,
 }
@@ -130,12 +110,10 @@ pub fn running_external() -> bool {
 }
 
 /// Liga (ou religa noutra porta) o servidor; `poster` leva à tela o que precisa dela (treinar,
-/// parar). Com `external`, escuta em todas as interfaces e outra máquina manda `token`. Com a
-/// porta ocupada, devolve o erro e fica desligado.
-pub fn start(poster: Poster, port: u16, external: bool, token: &str) -> Result<(), String> {
-    let same = SERVER.lock().ok().is_some_and(|s| {
-        s.as_ref().is_some_and(|r| r.port == port && r.external == external && r.token == token)
-    });
+/// parar). Com `external`, escuta em todas as interfaces (outras máquinas da rede conectam).
+/// Com a porta ocupada, devolve o erro e fica desligado.
+pub fn start(poster: Poster, port: u16, external: bool) -> Result<(), String> {
+    let same = SERVER.lock().ok().is_some_and(|s| s.as_ref().is_some_and(|r| r.port == port && r.external == external));
     if same {
         return Ok(());
     }
@@ -143,7 +121,6 @@ pub fn start(poster: Poster, port: u16, external: bool, token: &str) -> Result<(
     let address = if external { "0.0.0.0" } else { "127.0.0.1" };
     let listener = TcpListener::bind((address, port))
         .map_err(|e| format!("A porta {port} não está livre ({e}): escolha outra."))?;
-    let key = token.to_string();
     let flag = Arc::new(AtomicBool::new(false));
     let stop_flag = flag.clone();
     let thread = std::thread::Builder::new()
@@ -154,14 +131,14 @@ pub fn start(poster: Poster, port: u16, external: bool, token: &str) -> Result<(
                     break;
                 }
                 let Ok(stream) = stream else { continue };
-                let (poster, key) = (poster.clone(), key.clone());
+                let poster = poster.clone();
                 // Um pedido demorado (um teste do ONNX) não segura os outros.
-                let _ = std::thread::Builder::new().name("lerdo-mcp-req".into()).spawn(move || serve(stream, &poster, &key));
+                let _ = std::thread::Builder::new().name("lerdo-mcp-req".into()).spawn(move || serve(stream, &poster));
             }
         })
         .map_err(|e| e.to_string())?;
     if let Ok(mut server) = SERVER.lock() {
-        *server = Some(Running { port, external, token: token.to_string(), stop: flag, listener: thread });
+        *server = Some(Running { port, external, stop: flag, listener: thread });
     }
     Ok(())
 }
@@ -178,15 +155,10 @@ pub fn stop() {
     }
 }
 
-/// Liga ou desliga conforme a configuração gravada (ao abrir o app). Aceitando outras máquinas
-/// sem chave, cria e grava uma.
+/// Liga ou desliga conforme a configuração gravada (ao abrir o app).
 pub fn apply(poster: Poster) -> Result<(), String> {
-    let mut s = settings();
-    if s.external && s.token.is_empty() {
-        s.token = new_token();
-        save_settings(&s)?;
-    }
-    if s.enabled { start(poster, s.port, s.external, &s.token) } else {
+    let s = settings();
+    if s.enabled { start(poster, s.port, s.external) } else {
         stop();
         Ok(())
     }
@@ -196,7 +168,6 @@ struct Request {
     method: String,
     path: String,
     origin: Option<String>,
-    authorization: Option<String>,
     body: Vec<u8>,
 }
 
@@ -208,7 +179,7 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
     let mut parts = line.split_whitespace();
     let method = parts.next().unwrap_or_default().to_string();
     let path = parts.next().unwrap_or_default().to_string();
-    let (mut length, mut origin, mut authorization) = (0usize, None, None);
+    let (mut length, mut origin) = (0usize, None);
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header).map_err(|e| e.to_string())? == 0 {
@@ -222,7 +193,6 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
             match name.trim().to_ascii_lowercase().as_str() {
                 "content-length" => length = value.trim().parse().map_err(|_| "Content-Length inválido")?,
                 "origin" => origin = Some(value.trim().to_string()),
-                "authorization" => authorization = Some(value.trim().to_string()),
                 _ => {}
             }
         }
@@ -232,7 +202,7 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body).map_err(|e| e.to_string())?;
-    Ok(Request { method, path, origin, authorization, body })
+    Ok(Request { method, path, origin, body })
 }
 
 fn respond(stream: &mut TcpStream, status: &str, body: &str) {
@@ -253,22 +223,11 @@ fn local_origin(origin: &str) -> bool {
     matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
 }
 
-/// A chave que veio no pedido confere (comparando tudo, para o tempo não dizer onde errou).
-fn token_matches(authorization: Option<&str>, token: &str) -> bool {
-    let sent = authorization.and_then(|a| a.strip_prefix("Bearer ")).unwrap_or_default().trim().as_bytes();
-    let token = token.as_bytes();
-    !token.is_empty() && sent.len() == token.len() && sent.iter().zip(token).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
-}
-
-fn serve(mut stream: TcpStream, poster: &Poster, token: &str) {
-    let from_here = stream.peer_addr().is_ok_and(|a| a.ip().is_loopback());
+fn serve(mut stream: TcpStream, poster: &Poster) {
     let request = match read_request(&mut stream) {
         Ok(r) => r,
         Err(e) => return respond(&mut stream, "400 Bad Request", &json!({ "error": e }).to_string()),
     };
-    if !from_here && !token_matches(request.authorization.as_deref(), token) {
-        return respond(&mut stream, "401 Unauthorized", &json!({ "error": "Chave de acesso ausente ou errada (Authorization: Bearer <chave>)" }).to_string());
-    }
     if request.origin.as_deref().is_some_and(|o| !local_origin(o)) {
         return respond(&mut stream, "403 Forbidden", &json!({ "error": "Origin de fora" }).to_string());
     }

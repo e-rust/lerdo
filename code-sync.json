@@ -1,5 +1,39 @@
 {
   "revisions": {
+    "fraComparar.cbMetricaComp_change": 1,
+    "fraComparar.cdsTreinos_after_scroll": 1,
+    "fraCopias.btnDuplicarCopia_click": 1,
+    "fraCopias.btnNovaCopia_click": 1,
+    "fraCopias.btnOutraImagem_click": 1,
+    "fraCopias.btnRemoverCopia_click": 1,
+    "fraCopias.cbEspelhar_change": 1,
+    "fraCopias.chkCopias_change": 1,
+    "fraCopias.chkPretoBranco_change": 1,
+    "fraCopias.edtCantos_change": 1,
+    "fraCopias.lvCopias_change": 1,
+    "fraCopias.nbFiltro_change": 1,
+    "fraDados.btnAbrirCaminho_click": 1,
+    "fraDados.btnAnotacoes_click": 1,
+    "fraDados.btnClasses_click": 1,
+    "fraDados.btnDesfazerProjeto_click": 1,
+    "fraDados.btnExcluir_click": 1,
+    "fraDados.btnImagens_click": 1,
+    "fraDados.btnOnnxDir_click": 1,
+    "fraDados.btnPastaBase_click": 1,
+    "fraDados.btnSalvarProjeto_click": 1,
+    "fraDados.btnVerificar_click": 1,
+    "fraDados.dlgProjeto_select": 1,
+    "fraDados.rgFormato_change": 1,
+    "fraGaleria.cbFiltro_change": 1,
+    "fraGaleria.pgGaleria_change": 1,
+    "fraTestar.btnEscolherTeste_click": 1,
+    "fraTestar.btnTestarAmostra_click": 1,
+    "fraTestar.dlgTeste_select": 1,
+    "fraTreino.btnAbrirPasta_click": 1,
+    "fraTreino.btnParar_click": 2,
+    "fraTreino.btnTreinar_click": 2,
+    "fraTreino.cbDesempenho_change": 1,
+    "fraTreino.tmTempo_timer": 1,
     "frmAmbiente.btnClaudeDesktop_click": 1,
     "frmAmbiente.btnPreparar_click": 2,
     "frmAmbiente.chkMcp_change": 1,
@@ -19,48 +53,69 @@
     "frmPrincipal.btnAmbiente_click": 1,
     "frmPrincipal.btnNovo_click": 2,
     "frmPrincipal.esVazio_action": 1,
-    "frmPrincipal.form_close_query": 3,
-    "frmPrincipal.form_show": 6,
+    "frmPrincipal.form_close_query": 4,
+    "frmPrincipal.form_show": 7,
     "frmPrincipal.lvProjetos_item_click": 1,
-    "frmProjeto.btnAbrirCaminho_click": 1,
-    "frmProjeto.btnAbrirPasta_click": 2,
-    "frmProjeto.btnAnotacoes_click": 1,
-    "frmProjeto.btnClasses_click": 1,
-    "frmProjeto.btnDesfazerProjeto_click": 1,
-    "frmProjeto.btnDuplicarCopia_click": 1,
-    "frmProjeto.btnEscolherTeste_click": 1,
-    "frmProjeto.btnExcluir_click": 1,
-    "frmProjeto.btnImagens_click": 1,
-    "frmProjeto.btnNovaCopia_click": 1,
-    "frmProjeto.btnOnnxDir_click": 1,
-    "frmProjeto.btnOutraImagem_click": 1,
-    "frmProjeto.btnParar_click": 1,
-    "frmProjeto.btnPastaBase_click": 1,
-    "frmProjeto.btnRemoverCopia_click": 1,
-    "frmProjeto.btnSalvarProjeto_click": 1,
-    "frmProjeto.btnTestarAmostra_click": 1,
-    "frmProjeto.btnTreinar_click": 1,
-    "frmProjeto.btnVerificar_click": 1,
-    "frmProjeto.cbDesempenho_change": 1,
-    "frmProjeto.cbEspelhar_change": 1,
-    "frmProjeto.cbFiltro_change": 1,
-    "frmProjeto.cbMetricaComp_change": 1,
-    "frmProjeto.cdsTreinos_after_scroll": 1,
-    "frmProjeto.chkCopias_change": 1,
-    "frmProjeto.chkPretoBranco_change": 1,
-    "frmProjeto.dlgProjeto_select": 1,
-    "frmProjeto.dlgTeste_select": 1,
-    "frmProjeto.edtCantos_change": 1,
-    "frmProjeto.form_close_query": 2,
-    "frmProjeto.lvCopias_change": 1,
-    "frmProjeto.nbFiltro_change": 1,
-    "frmProjeto.pgGaleria_change": 2,
-    "frmProjeto.rgFormato_change": 1,
-    "frmProjeto.tcProjeto_change": 3
+    "frmPrincipal.tcPaginas_key_down": 1,
+    "frmProjeto.tcProjeto_change": 4
   },
   "languages": {
     "rust": {
       "bindings": {
+        "fraComparar/cbMetricaComp.on_change": "cbMetricaComp_change",
+        "fraComparar/cdsTreinos.after_scroll": "cdsTreinos_after_scroll",
+        "fraCopias/btnDuplicarCopia.on_click": "btnDuplicarCopia_click",
+        "fraCopias/btnNovaCopia.on_click": "btnNovaCopia_click",
+        "fraCopias/btnOutraImagem.on_click": "btnOutraImagem_click",
+        "fraCopias/btnRemoverCopia.on_click": "btnRemoverCopia_click",
+        "fraCopias/cbEspelhar.on_change": "cbEspelhar_change",
+        "fraCopias/cbRecorteDe.on_change": "cbEspelhar_change",
+        "fraCopias/cbRecorteProp.on_change": "cbEspelhar_change",
+        "fraCopias/chkCopias.on_change": "chkCopias_change",
+        "fraCopias/chkPretoBranco.on_change": "chkPretoBranco_change",
+        "fraCopias/edtCantos.on_change": "edtCantos_change",
+        "fraCopias/lvCopias.on_change": "lvCopias_change",
+        "fraCopias/nbBrilho.on_change": "nbFiltro_change",
+        "fraCopias/nbContraste.on_change": "nbFiltro_change",
+        "fraCopias/nbDesfoque.on_change": "nbFiltro_change",
+        "fraCopias/nbGama.on_change": "nbFiltro_change",
+        "fraCopias/nbGirar.on_change": "nbFiltro_change",
+        "fraCopias/nbJpeg.on_change": "nbFiltro_change",
+        "fraCopias/nbMatiz.on_change": "nbFiltro_change",
+        "fraCopias/nbNitidez.on_change": "nbFiltro_change",
+        "fraCopias/nbRecorteMax.on_change": "nbFiltro_change",
+        "fraCopias/nbRecorteMin.on_change": "nbFiltro_change",
+        "fraCopias/nbRuido.on_change": "nbFiltro_change",
+        "fraCopias/nbSaturacao.on_change": "nbFiltro_change",
+        "fraCopias/nbTamanhoMax.on_change": "nbFiltro_change",
+        "fraCopias/nbTamanhoMin.on_change": "nbFiltro_change",
+        "fraDados/btnAbrirAnotacoes.on_click": "btnAbrirCaminho_click",
+        "fraDados/btnAbrirBase.on_click": "btnAbrirCaminho_click",
+        "fraDados/btnAbrirClasses.on_click": "btnAbrirCaminho_click",
+        "fraDados/btnAbrirImagens.on_click": "btnAbrirCaminho_click",
+        "fraDados/btnAbrirOnnxDir.on_click": "btnAbrirCaminho_click",
+        "fraDados/btnAnotacoes.on_click": "btnAnotacoes_click",
+        "fraDados/btnClasses.on_click": "btnClasses_click",
+        "fraDados/btnDesfazerProjeto.on_click": "btnDesfazerProjeto_click",
+        "fraDados/btnExcluir.on_click": "btnExcluir_click",
+        "fraDados/btnImagens.on_click": "btnImagens_click",
+        "fraDados/btnOnnxDir.on_click": "btnOnnxDir_click",
+        "fraDados/btnPastaBase.on_click": "btnPastaBase_click",
+        "fraDados/btnSalvarProjeto.on_click": "btnSalvarProjeto_click",
+        "fraDados/btnVerificar.on_click": "btnVerificar_click",
+        "fraDados/dlgArquivoProj.on_select": "dlgProjeto_select",
+        "fraDados/dlgPastaProj.on_select": "dlgProjeto_select",
+        "fraDados/rgFormato.on_change": "rgFormato_change",
+        "fraGaleria/cbFiltro.on_change": "cbFiltro_change",
+        "fraGaleria/pgGaleria.on_change": "pgGaleria_change",
+        "fraTestar/btnEscolherTeste.on_click": "btnEscolherTeste_click",
+        "fraTestar/btnTestarAmostra.on_click": "btnTestarAmostra_click",
+        "fraTestar/dlgTeste.on_select": "dlgTeste_select",
+        "fraTreino/btnAbrirPasta.on_click": "btnAbrirPasta_click",
+        "fraTreino/btnParar.on_click": "btnParar_click",
+        "fraTreino/btnTreinar.on_click": "btnTreinar_click",
+        "fraTreino/cbDesempenho.on_change": "cbDesempenho_change",
+        "fraTreino/tmTempo.on_timer": "tmTempo_timer",
         "frmAmbiente/btnClaudeDesktop.on_click": "btnClaudeDesktop_click",
         "frmAmbiente/btnPreparar.on_click": "btnPreparar_click",
         "frmAmbiente/chkMcp.on_change": "chkMcp_change",
@@ -83,60 +138,146 @@
         "frmPrincipal/frmPrincipal.on_close_query": "form_close_query",
         "frmPrincipal/frmPrincipal.on_show": "form_show",
         "frmPrincipal/lvProjetos.on_item_click": "lvProjetos_item_click",
-        "frmProjeto/btnAbrirAnotacoes.on_click": "btnAbrirCaminho_click",
-        "frmProjeto/btnAbrirBase.on_click": "btnAbrirCaminho_click",
-        "frmProjeto/btnAbrirClasses.on_click": "btnAbrirCaminho_click",
-        "frmProjeto/btnAbrirImagens.on_click": "btnAbrirCaminho_click",
-        "frmProjeto/btnAbrirOnnxDir.on_click": "btnAbrirCaminho_click",
-        "frmProjeto/btnAbrirPasta.on_click": "btnAbrirPasta_click",
-        "frmProjeto/btnAnotacoes.on_click": "btnAnotacoes_click",
-        "frmProjeto/btnClasses.on_click": "btnClasses_click",
-        "frmProjeto/btnDesfazerProjeto.on_click": "btnDesfazerProjeto_click",
-        "frmProjeto/btnDuplicarCopia.on_click": "btnDuplicarCopia_click",
-        "frmProjeto/btnEscolherTeste.on_click": "btnEscolherTeste_click",
-        "frmProjeto/btnExcluir.on_click": "btnExcluir_click",
-        "frmProjeto/btnImagens.on_click": "btnImagens_click",
-        "frmProjeto/btnNovaCopia.on_click": "btnNovaCopia_click",
-        "frmProjeto/btnOnnxDir.on_click": "btnOnnxDir_click",
-        "frmProjeto/btnOutraImagem.on_click": "btnOutraImagem_click",
-        "frmProjeto/btnParar.on_click": "btnParar_click",
-        "frmProjeto/btnPastaBase.on_click": "btnPastaBase_click",
-        "frmProjeto/btnRemoverCopia.on_click": "btnRemoverCopia_click",
-        "frmProjeto/btnSalvarProjeto.on_click": "btnSalvarProjeto_click",
-        "frmProjeto/btnTestarAmostra.on_click": "btnTestarAmostra_click",
-        "frmProjeto/btnTreinar.on_click": "btnTreinar_click",
-        "frmProjeto/btnVerificar.on_click": "btnVerificar_click",
-        "frmProjeto/cbDesempenho.on_change": "cbDesempenho_change",
-        "frmProjeto/cbEspelhar.on_change": "cbEspelhar_change",
-        "frmProjeto/cbFiltro.on_change": "cbFiltro_change",
-        "frmProjeto/cbMetricaComp.on_change": "cbMetricaComp_change",
-        "frmProjeto/cbRecorteDe.on_change": "cbEspelhar_change",
-        "frmProjeto/cbRecorteProp.on_change": "cbEspelhar_change",
-        "frmProjeto/cdsTreinos.after_scroll": "cdsTreinos_after_scroll",
-        "frmProjeto/chkCopias.on_change": "chkCopias_change",
-        "frmProjeto/chkPretoBranco.on_change": "chkPretoBranco_change",
-        "frmProjeto/dlgArquivoProj.on_select": "dlgProjeto_select",
-        "frmProjeto/dlgPastaProj.on_select": "dlgProjeto_select",
-        "frmProjeto/dlgTeste.on_select": "dlgTeste_select",
-        "frmProjeto/edtCantos.on_change": "edtCantos_change",
-        "frmProjeto/lvCopias.on_change": "lvCopias_change",
-        "frmProjeto/nbBrilho.on_change": "nbFiltro_change",
-        "frmProjeto/nbContraste.on_change": "nbFiltro_change",
-        "frmProjeto/nbDesfoque.on_change": "nbFiltro_change",
-        "frmProjeto/nbGama.on_change": "nbFiltro_change",
-        "frmProjeto/nbGirar.on_change": "nbFiltro_change",
-        "frmProjeto/nbJpeg.on_change": "nbFiltro_change",
-        "frmProjeto/nbMatiz.on_change": "nbFiltro_change",
-        "frmProjeto/nbNitidez.on_change": "nbFiltro_change",
-        "frmProjeto/nbRecorteMax.on_change": "nbFiltro_change",
-        "frmProjeto/nbRecorteMin.on_change": "nbFiltro_change",
-        "frmProjeto/nbRuido.on_change": "nbFiltro_change",
-        "frmProjeto/nbSaturacao.on_change": "nbFiltro_change",
-        "frmProjeto/pgGaleria.on_change": "pgGaleria_change",
-        "frmProjeto/rgFormato.on_change": "rgFormato_change",
+        "frmPrincipal/tcPaginas.on_key_down": "tcPaginas_key_down",
         "frmProjeto/tcProjeto.on_change": "tcProjeto_change"
       },
       "handlers": {
+        "fraComparar.cbMetricaComp_change": {
+          "hash": "v2:325d9fb56669e478",
+          "seen": 1
+        },
+        "fraComparar.cdsTreinos_after_scroll": {
+          "hash": "v2:b31fddab59b6d7fc",
+          "seen": 1
+        },
+        "fraCopias.btnDuplicarCopia_click": {
+          "hash": "v2:85a66dd68e297c61",
+          "seen": 1
+        },
+        "fraCopias.btnNovaCopia_click": {
+          "hash": "v2:e0960db74d3b7650",
+          "seen": 1
+        },
+        "fraCopias.btnOutraImagem_click": {
+          "hash": "v2:1eca8f39e080da56",
+          "seen": 1
+        },
+        "fraCopias.btnRemoverCopia_click": {
+          "hash": "v2:3e70ea2bead71959",
+          "seen": 1
+        },
+        "fraCopias.cbEspelhar_change": {
+          "hash": "v2:c3c5334478c7081b",
+          "seen": 1
+        },
+        "fraCopias.chkCopias_change": {
+          "hash": "v2:5e3725d498295940",
+          "seen": 1
+        },
+        "fraCopias.chkPretoBranco_change": {
+          "hash": "v2:c3c5334478c7081b",
+          "seen": 1
+        },
+        "fraCopias.edtCantos_change": {
+          "hash": "v2:c3c5334478c7081b",
+          "seen": 1
+        },
+        "fraCopias.lvCopias_change": {
+          "hash": "v2:3d9a1e5deaed85d4",
+          "seen": 1
+        },
+        "fraCopias.nbFiltro_change": {
+          "hash": "v2:c3c5334478c7081b",
+          "seen": 1
+        },
+        "fraDados.btnAbrirCaminho_click": {
+          "hash": "v2:0061b87cd7b42cf0",
+          "seen": 1
+        },
+        "fraDados.btnAnotacoes_click": {
+          "hash": "v2:d778a7e0f96a7659",
+          "seen": 1
+        },
+        "fraDados.btnClasses_click": {
+          "hash": "v2:f219cbe00fddc663",
+          "seen": 1
+        },
+        "fraDados.btnDesfazerProjeto_click": {
+          "hash": "v2:89ebc57ae2f01906",
+          "seen": 1
+        },
+        "fraDados.btnExcluir_click": {
+          "hash": "v2:c78f911615306e8d",
+          "seen": 1
+        },
+        "fraDados.btnImagens_click": {
+          "hash": "v2:5750e29f4abb2f42",
+          "seen": 1
+        },
+        "fraDados.btnOnnxDir_click": {
+          "hash": "v2:ef3da793ce5a2e9a",
+          "seen": 1
+        },
+        "fraDados.btnPastaBase_click": {
+          "hash": "v2:4c7772df54e9aa86",
+          "seen": 1
+        },
+        "fraDados.btnSalvarProjeto_click": {
+          "hash": "v2:d3ec4b9b8edc8f28",
+          "seen": 1
+        },
+        "fraDados.btnVerificar_click": {
+          "hash": "v2:867286e064ab31fd",
+          "seen": 1
+        },
+        "fraDados.dlgProjeto_select": {
+          "hash": "v2:a2bb07fd47e13659",
+          "seen": 1
+        },
+        "fraDados.rgFormato_change": {
+          "hash": "v2:67241b7edf967899",
+          "seen": 1
+        },
+        "fraGaleria.cbFiltro_change": {
+          "hash": "v2:fea1286c59777235",
+          "seen": 1
+        },
+        "fraGaleria.pgGaleria_change": {
+          "hash": "v2:ca3379a2b957391b",
+          "seen": 1
+        },
+        "fraTestar.btnEscolherTeste_click": {
+          "hash": "v2:2a8957bdfc531fc7",
+          "seen": 1
+        },
+        "fraTestar.btnTestarAmostra_click": {
+          "hash": "v2:c95fc73e99ceabac",
+          "seen": 1
+        },
+        "fraTestar.dlgTeste_select": {
+          "hash": "v2:0e1cc4799b98f5f1",
+          "seen": 1
+        },
+        "fraTreino.btnAbrirPasta_click": {
+          "hash": "v2:74ad09f685e1ac4b",
+          "seen": 1
+        },
+        "fraTreino.btnParar_click": {
+          "hash": "v2:c22dac0fa5d4f318",
+          "seen": 2
+        },
+        "fraTreino.btnTreinar_click": {
+          "hash": "v2:727a5d32b21bbe6f",
+          "seen": 2
+        },
+        "fraTreino.cbDesempenho_change": {
+          "hash": "v2:0bcd8ed64fd68788",
+          "seen": 1
+        },
+        "fraTreino.tmTempo_timer": {
+          "hash": "v2:fe714391570a911f",
+          "seen": 1
+        },
         "frmAmbiente.btnClaudeDesktop_click": {
           "hash": "v2:e2b40fede0741fca",
           "seen": 1
@@ -214,156 +355,24 @@
           "seen": 1
         },
         "frmPrincipal.form_close_query": {
-          "hash": "v2:bb91ac9c6fbfe7f7",
-          "seen": 3
+          "hash": "v2:16cf854647eaee1e",
+          "seen": 4
         },
         "frmPrincipal.form_show": {
-          "hash": "v2:b1105cb5e8150176",
-          "seen": 6
+          "hash": "v2:55fba94438de09a5",
+          "seen": 7
         },
         "frmPrincipal.lvProjetos_item_click": {
           "hash": "v2:c22b2d47d96f1af4",
           "seen": 1
         },
-        "frmProjeto.btnAbrirCaminho_click": {
-          "hash": "v2:26dfa53249958b17",
-          "seen": 1
-        },
-        "frmProjeto.btnAbrirPasta_click": {
-          "hash": "v2:ee6f452b13778b92",
-          "seen": 2
-        },
-        "frmProjeto.btnAnotacoes_click": {
-          "hash": "v2:47fc46d1ca81e8f9",
-          "seen": 1
-        },
-        "frmProjeto.btnClasses_click": {
-          "hash": "v2:f050a830d84f00a9",
-          "seen": 1
-        },
-        "frmProjeto.btnDesfazerProjeto_click": {
-          "hash": "v2:4ffec36c3150ca27",
-          "seen": 1
-        },
-        "frmProjeto.btnDuplicarCopia_click": {
-          "hash": "v2:8517f7ab17bdc86c",
-          "seen": 1
-        },
-        "frmProjeto.btnEscolherTeste_click": {
-          "hash": "v2:22e75d31a77dda3f",
-          "seen": 1
-        },
-        "frmProjeto.btnExcluir_click": {
-          "hash": "v2:97ba46e27a612498",
-          "seen": 1
-        },
-        "frmProjeto.btnImagens_click": {
-          "hash": "v2:8d0ee1eb06cdb75c",
-          "seen": 1
-        },
-        "frmProjeto.btnNovaCopia_click": {
-          "hash": "v2:3b0dd544bc7b9551",
-          "seen": 1
-        },
-        "frmProjeto.btnOnnxDir_click": {
-          "hash": "v2:ec8b854317053c90",
-          "seen": 1
-        },
-        "frmProjeto.btnOutraImagem_click": {
-          "hash": "v2:c429d450f6a89782",
-          "seen": 1
-        },
-        "frmProjeto.btnParar_click": {
-          "hash": "v2:b5382a3fd4080859",
-          "seen": 1
-        },
-        "frmProjeto.btnPastaBase_click": {
-          "hash": "v2:c6668c4574928320",
-          "seen": 1
-        },
-        "frmProjeto.btnRemoverCopia_click": {
-          "hash": "v2:ba6abeff3b13006f",
-          "seen": 1
-        },
-        "frmProjeto.btnSalvarProjeto_click": {
-          "hash": "v2:cd41a57666ec3fe7",
-          "seen": 1
-        },
-        "frmProjeto.btnTestarAmostra_click": {
-          "hash": "v2:08845ee2e527c9b5",
-          "seen": 1
-        },
-        "frmProjeto.btnTreinar_click": {
-          "hash": "v2:785aefd59c7092e9",
-          "seen": 1
-        },
-        "frmProjeto.btnVerificar_click": {
-          "hash": "v2:5dc6fc2f3cde5936",
-          "seen": 1
-        },
-        "frmProjeto.cbDesempenho_change": {
-          "hash": "v2:0bcd8ed64fd68788",
-          "seen": 1
-        },
-        "frmProjeto.cbEspelhar_change": {
-          "hash": "v2:fad0c542c665a1f1",
-          "seen": 1
-        },
-        "frmProjeto.cbFiltro_change": {
-          "hash": "v2:fea1286c59777235",
-          "seen": 1
-        },
-        "frmProjeto.cbMetricaComp_change": {
-          "hash": "v2:d696d281e4e32bec",
-          "seen": 1
-        },
-        "frmProjeto.cdsTreinos_after_scroll": {
-          "hash": "v2:ce72c1d5f5d60dd2",
-          "seen": 1
-        },
-        "frmProjeto.chkCopias_change": {
-          "hash": "v2:8e2884bc4a1826e7",
-          "seen": 1
-        },
-        "frmProjeto.chkPretoBranco_change": {
-          "hash": "v2:fad0c542c665a1f1",
-          "seen": 1
-        },
-        "frmProjeto.dlgProjeto_select": {
-          "hash": "v2:3aad9aebda7b41b3",
-          "seen": 1
-        },
-        "frmProjeto.dlgTeste_select": {
-          "hash": "v2:0e1cc4799b98f5f1",
-          "seen": 1
-        },
-        "frmProjeto.edtCantos_change": {
-          "hash": "v2:fad0c542c665a1f1",
-          "seen": 1
-        },
-        "frmProjeto.form_close_query": {
-          "hash": "v2:8ad9c8d2ea1aff06",
-          "seen": 2
-        },
-        "frmProjeto.lvCopias_change": {
-          "hash": "v2:9422e413be69d194",
-          "seen": 1
-        },
-        "frmProjeto.nbFiltro_change": {
-          "hash": "v2:fad0c542c665a1f1",
-          "seen": 1
-        },
-        "frmProjeto.pgGaleria_change": {
-          "hash": "v2:94600867630d06b5",
-          "seen": 2
-        },
-        "frmProjeto.rgFormato_change": {
-          "hash": "v2:3fe2e0c939b74cff",
+        "frmPrincipal.tcPaginas_key_down": {
+          "hash": "v2:b21811e4eadf3af6",
           "seen": 1
         },
         "frmProjeto.tcProjeto_change": {
-          "hash": "v2:2cbf5e29c64cb6df",
-          "seen": 3
+          "hash": "v2:0137f9825f7ac88c",
+          "seen": 4
         }
       }
     }
@@ -405,13 +414,16 @@
     "cbAcelerador",
     "cbDesempenho",
     "cbDispositivo",
+    "cbEconomia",
     "cbEspelhar",
     "cbFiltro",
     "cbMemoria",
     "cbMetricaComp",
     "cbModelo",
+    "cbPrecisao",
     "cbRecorteDe",
     "cbRecorteProp",
+    "cbTamanhoImagem",
     "cdsTreinos",
     "chkCopias",
     "chkGirar",
@@ -443,10 +455,26 @@
     "flowPreviaCopias",
     "flowTeste",
     "frAmbiente",
+    "frAmpliada",
+    "frComparar",
+    "frCopias",
+    "frDados",
+    "frGaleria",
     "frNovo",
+    "frPrevia",
+    "frPreviaTeste",
     "frProjeto",
+    "frTestar",
+    "frTreino",
     "fraCaixa",
+    "fraComparar",
+    "fraCopias",
+    "fraDados",
+    "fraGaleria",
     "fraMiniatura",
+    "fraTestar",
+    "fraTreino",
+    "fraZoom",
     "frmAmbiente",
     "frmNovoProjeto",
     "frmPrincipal",
@@ -456,11 +484,14 @@
     "gbMcp",
     "gbResultado",
     "gbTreino",
+    "imgAmpliada",
     "imgFoto",
     "imgPrevia",
     "imgPreviaTeste",
     "lblAcelerador",
     "lblAmbiente",
+    "lblAmpliada",
+    "lblAmpliadaInfo",
     "lblAngulos",
     "lblAnotacoes",
     "lblApp",
@@ -481,6 +512,7 @@
     "lblDetalhe",
     "lblDicaClassificacao",
     "lblDispositivo",
+    "lblEconomia",
     "lblEpocas",
     "lblEspelhar",
     "lblEstado",
@@ -508,9 +540,11 @@
     "lblOnnx",
     "lblOnnxArquivo",
     "lblOnnxDestino",
+    "lblParar",
     "lblPastaBase",
     "lblPlaca",
     "lblPortaMcp",
+    "lblPrecisao",
     "lblPrevia",
     "lblPreviaCopias",
     "lblPreviaCopiasInfo",
@@ -523,21 +557,29 @@
     "lblRecorteProp",
     "lblRuido",
     "lblSaturacao",
+    "lblSomarLotes",
     "lblSubtitulo",
+    "lblTamanho",
+    "lblTamanhoImagem",
     "lblTaxa",
+    "lblTempo",
     "lblTeste",
     "lblTipo",
     "lblTipoProj",
     "lblTitulo",
     "lblTituloNovo",
+    "lblValidar",
+    "lblZoom",
     "lvCopias",
     "lvProjetos",
     "lyAcelerador",
     "lyAcoes",
+    "lyAmpliada",
     "lyAngulos",
     "lyAnotacoes",
     "lyAnotacoesLinha",
     "lyAnotacoesProj",
+    "lyArea",
     "lyBaseProj",
     "lyBotoes",
     "lyBrilho",
@@ -557,20 +599,25 @@
     "lyDeteccao",
     "lyDireita",
     "lyDispositivo",
+    "lyEconomia",
     "lyEpocas",
     "lyEpocasLote",
+    "lyEpocasTaxa",
     "lyEspelhar",
+    "lyFolha",
     "lyFoto",
     "lyGaleriaTopo",
     "lyGama",
     "lyGirar",
     "lyGiroCampos",
+    "lyGrafico",
     "lyImagens",
     "lyImagensLinha",
     "lyImagensProj",
     "lyJpeg",
     "lyLimiar",
     "lyLote",
+    "lyLoteProcessos",
     "lyMatiz",
     "lyMcpLinha",
     "lyMemoria",
@@ -578,26 +625,36 @@
     "lyNitidez",
     "lyOnnxLinha",
     "lyOnnxProj",
+    "lyParar",
+    "lyPararValidar",
     "lyPastaBase",
     "lyPastaBaseLinha",
+    "lyPrecisao",
     "lyPrevia",
     "lyPreviaCopiasTopo",
     "lyPreviaTeste",
     "lyProcessos",
     "lyProgresso",
     "lyProjetoBotoes",
+    "lyProjetos",
     "lyRecorte",
     "lyRecorteDe",
     "lyRecorteProp",
     "lyRotulos",
     "lyRuido",
     "lySaturacao",
+    "lySomarEconomia",
+    "lySomarLotes",
+    "lyTamanho",
+    "lyTamanhoDisp",
+    "lyTamanhoImagem",
     "lyTaxa",
     "lyTaxaDisp",
     "lyTesteTopo",
     "lyTituloLinha",
     "lyTitulos",
     "lyTopo",
+    "lyValidar",
     "memLog",
     "nbBrilho",
     "nbContraste",
@@ -610,13 +667,18 @@
     "nbLote",
     "nbMatiz",
     "nbNitidez",
+    "nbParar",
     "nbPortaMcp",
     "nbProcessos",
     "nbRecorteMax",
     "nbRecorteMin",
     "nbRuido",
     "nbSaturacao",
+    "nbSomarLotes",
+    "nbTamanhoMax",
+    "nbTamanhoMin",
     "nbTaxa",
+    "nbValidar",
     "pbAmbiente",
     "pbTreino",
     "pgGaleria",
@@ -639,12 +701,21 @@
     "sbPreviaCopias",
     "sbProjeto",
     "sbTeste",
+    "tabAmbiente",
+    "tabAmpliada",
     "tabComparar",
     "tabCopias",
     "tabGaleria",
+    "tabNovo",
+    "tabPaginaProjeto",
     "tabProjeto",
     "tabTestar",
+    "tabTodas",
     "tabTreino",
-    "tcProjeto"
+    "tabVazio",
+    "tcPaginas",
+    "tcPreviaCopias",
+    "tcProjeto",
+    "tmTempo"
   ]
 }

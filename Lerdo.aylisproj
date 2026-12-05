@@ -33,6 +33,41 @@
       "name": "fraCaixa",
       "file": "forms/fracaixa.json",
       "auto_create": false
+    },
+    {
+      "name": "fraDados",
+      "file": "forms/fradados.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraGaleria",
+      "file": "forms/fragaleria.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraCopias",
+      "file": "forms/fracopias.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraTreino",
+      "file": "forms/fratreino.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraTestar",
+      "file": "forms/fratestar.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraComparar",
+      "file": "forms/fracomparar.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraZoom",
+      "file": "forms/frazoom.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/lerdo.json",
@@ -40,7 +75,7 @@
   "locale": "pt-BR",
   "publish": {
     "app_name": "Lerdo",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "icon": "assets/images/lerdo_icone.png"
   },
   "render": {

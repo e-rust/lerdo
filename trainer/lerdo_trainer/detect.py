@@ -4,7 +4,9 @@ Só os tamanhos com licença Apache 2.0 (Nano, Small, Medium, Large); os outros 
 têm a licença da Roboflow, que pede plano pago para uso comercial.
 
 O job (`job["train"]`): `size` (`nano`, `small`, `medium`, `large`), `epochs`, `batch_size`,
-`grad_accum_steps`, `lr`, `workers` (os processos que preparam e carregam as imagens; 0: o
+`grad_accum_steps` (os lotes somados antes de cada ajuste), `img_size` (0: o do modelo),
+`patience` (para depois de tantas épocas sem melhora; 0: não para), `validate_every` (valida a cada
+tantas épocas), `precision` (16 ou 32), `save_memory` (menos memória da GPU, mais lento), `lr`, `workers` (os processos que preparam e carregam as imagens; 0: o
 automático, veja `perf.py`). Os dados: veja `detdata.py`.
 """
 
@@ -16,14 +18,14 @@ import time
 from pathlib import Path
 
 from .detdata import prepare
-from .events import emit
+from .events import Throttle, emit
 from .letterbox import PAD_GRAY
 from .onnx_utils import check_onnx, measure_speed
 from .perf import loaders
+from . import weights
 
-#: A entrada de cada tamanho; o treino varia o quadrado até `SCALE_MARGIN` acima dela.
+#: A entrada de cada tamanho do modelo.
 SIZES = {"nano": 384, "small": 512, "medium": 576, "large": 704}
-SCALE_MARGIN = 320
 #: O mínimo de ajustes (passos do otimizador) por época.
 MIN_STEPS = 10
 #: Abaixo deste mAP50 o fim do treino avisa que o modelo detecta mal.
@@ -92,6 +94,7 @@ class MetricsWatcher(threading.Thread):
                 "map50": _float(row, "val/ema_mAP_50", "val/mAP_50"),
             }
             metric.update({k: v for k, v in values.items() if v is not None})
+            metric.update(_loss_parts(row))
             if values["map50"] is not None:
                 self.best_map50 = max(self.best_map50 or 0.0, values["map50"])
             self.sent.add(epoch)
@@ -101,6 +104,62 @@ class MetricsWatcher(threading.Thread):
         while not self.stop.wait(2.0):
             self.poll()
         self.poll(final=True)
+
+
+def _loss_parts(row: dict) -> dict:
+    """De que é feita a perda do treino: o nome dos objetos, a posição das caixas e o encaixe delas
+    (com os pesos do RF-DETR). Nada se a soma não bater com a perda (outra versão, outros pesos)."""
+    parts = {}
+    for name, key, weight in (("loss_class", "ce", 1), ("loss_position", "bbox", 5), ("loss_overlap", "giou", 2)):
+        last, others = _float(row, f"train/loss_{key}"), _float(row, f"train/loss_{key}_aux")
+        if last is None:
+            return {}
+        parts[name] = weight * (last + (others or 0.0))
+    total = _float(row, "train/loss")
+    return parts if total and abs(sum(parts.values()) - total) < 0.02 * total else {}
+
+
+def _report_steps() -> None:
+    """Faz o RF-DETR avisar cada passo (`progress`): a barra anda e o app estima o tempo restante.
+
+    O `RFDETR.train` não recebe callbacks, mas o `build_trainer` que ele chama recebe. Só o
+    andamento depende disto: se uma versão do RF-DETR mudar, o treino segue sem ele.
+    """
+    try:
+        import rfdetr.training as training
+        from pytorch_lightning import Callback
+
+        build = training.build_trainer
+
+        class Steps(Callback):
+            def __init__(self):
+                self.throttle = Throttle()
+
+            def on_train_batch_end(self, trainer, module, outputs, batch, batch_idx):
+                if self.throttle.ready():
+                    emit("progress", epoch=trainer.current_epoch + 1, epochs=trainer.max_epochs,
+                         step=batch_idx + 1, steps=int(trainer.num_training_batches))
+
+        def with_steps(*args, extra_callbacks=(), **kwargs):
+            return build(*args, extra_callbacks=[*extra_callbacks, Steps()], **kwargs)
+
+        training.build_trainer = with_steps
+    except (ImportError, AttributeError) as exc:
+        emit("stage", stage="train", message=f"Sem o andamento por passo: {exc}")
+
+
+def _checkpoint_epoch(path: Path) -> int:
+    """Quantas épocas o ponto de retomada já fez."""
+    import torch
+
+    return int(torch.load(path, map_location="cpu", weights_only=False, mmap=True)["epoch"]) + 1
+
+
+def _known_epochs(path: Path) -> set[int]:
+    """As épocas que o app já tem no gráfico."""
+    if not path.is_file():
+        return set()
+    return {int(json.loads(line)["epoch"]) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
 def _best_checkpoint(folder: Path) -> Path:
@@ -155,13 +214,15 @@ def run(job: dict) -> None:
 
     emit("stage", stage="prepare", message="Convertendo as anotações")
     batch = int(cfg.get("batch_size") or 4)
-    accum = int(cfg.get("grad_accum_steps", 4))
+    accum = max(1, int(cfg.get("grad_accum_steps") or 4))
+    size = cfg.get("size", "medium")
+    resolution = int(cfg.get("img_size") or SIZES.get(size, 704))
     # Poucas imagens dariam 1 ou 2 ajustes por época, e o modelo sai do treino sem aprender
     # (as caixas com ~10% de confiança). Então: sem somar lotes (1 ajuste por lote) e, ainda
     # faltando, as imagens de treino repetidas até cada época ter MIN_STEPS ajustes.
     summary = prepare(job["data"], out_dir / "dataset", min_train=batch * MIN_STEPS,
                       copies=job.get("copies"), workers=cfg.get("workers"),
-                      limit=SIZES.get(cfg.get("size", "medium"), 704) + SCALE_MARGIN)
+                      limit=resolution)
     if summary["copies"]:
         emit("stage", stage="prepare",
              message=f"Cópias com filtros: {summary['copies']} imagens a mais no treino")
@@ -176,34 +237,50 @@ def run(job: dict) -> None:
     epochs = int(cfg.get("epochs", 50))
     train_dir = out_dir / "train"
     watcher = MetricsWatcher(train_dir / "metrics.csv", epochs)
+    # O ponto de retomada que o Lightning grava no fim de cada época.
+    last, done_epochs = train_dir / "last.ckpt", 0
+    if job.get("resume") and last.is_file():
+        done_epochs = _checkpoint_epoch(last)
+        watcher.sent = {e - 1 for e in _known_epochs(out_dir / "metrics.jsonl") if e <= done_epochs}
+        emit("resume", epoch=done_epochs)
     watcher.start()
 
     emit("stage", stage="train", message="Treinando o RF-DETR")
-    # O peso base da pasta `models/base` do Lerdo, se ele estiver lá; senão o RF-DETR baixa.
-    size = cfg.get("size", "medium")
-    local = Path(job["base_models"]) / f"rf-detr-{size}.pth" if job.get("base_models") else None
-    if local is not None and local.is_file():
-        emit("stage", stage="train", message=f"Peso base: {local.name} (local)")
-        model = model_cls(pretrain_weights=str(local))
-    else:
-        model = model_cls()
-    # scale_jitter False: sem o recorte aleatório do RF-DETR. Com a variação padrão, metade das
-    # imagens sai espelhada (aug_config None) e o quadrado inteiro entra em tamanhos variados
-    # (multi_scale); sem ela, só valem as cópias (aug_config vazio) e o tamanho é o do modelo. Como as imagens já chegam
-    # quadradas (letterbox em detdata.py), nada é recortado nem muda de proporção.
+    # O tamanho do modelo fica no padrão da classe, se for ele.
+    shape = {"resolution": resolution} if resolution != SIZES.get(size) else {}
+    options = {**shape, **({"gradient_checkpointing": True} if cfg.get("save_memory") else {})}
+    from rfdetr.assets.model_weights import ModelWeights, get_model_cache_dir
+
+    name = "rf-detr-large-2026.pth" if size == "large" else f"rf-detr-{size}.pth"
+    model = weights.load(job, name, ModelWeights.from_filename(name).url, Path(get_model_cache_dir()) / name,
+                         lambda path: model_cls(**({"pretrain_weights": str(path)} if path else {}), **options))
+    # scale_jitter False: sem o recorte aleatório do RF-DETR. aug_config vazio: sem o espelho
+    # sorteado dele e sem o multi_scale (o tamanho sorteado), só valem as cópias do projeto. Como
+    # as imagens já chegam quadradas (letterbox em detdata.py), nada é recortado nem muda de
+    # proporção.
     workers = loaders(cfg.get("workers"), summary["train"])
     emit("stage", stage="train", message=f"Desempenho: lote {batch}, {workers} processos carregando as imagens")
     (out_dir / "perf.json").write_text(json.dumps({"batch_size": batch, "workers": workers}), encoding="utf-8")
-    augment = bool(cfg.get("default_augment", True))
     args = dict(dataset_dir=str(out_dir / "dataset"), epochs=epochs, batch_size=batch,
                 grad_accum_steps=accum, lr=float(cfg.get("lr", 1e-4)), output_dir=str(train_dir),
-                scale_jitter=False, aug_config=None if augment else {}, multi_scale=augment,
+                scale_jitter=False, aug_config={}, multi_scale=False,
                 num_workers=workers)
+    every = max(1, int(cfg.get("validate_every") or 1))
+    args["eval_interval"] = every
+    if cfg.get("patience"):  # o RF-DETR conta as validações, e não as épocas
+        args.update(early_stopping=True, early_stopping_patience=-(-int(cfg["patience"]) // every),
+                    early_stopping_use_ema=True)
+    if cfg.get("precision") == 32:
+        args["amp_dtype"] = None
     if cfg.get("device") == "cpu":
         args["device"] = "cpu"
+    if done_epochs:
+        args["resume"] = str(last)
+    _report_steps()
     started = time.monotonic()
     try:
-        model.train(**args)
+        if done_epochs < epochs:  # parado depois da última época, só falta o ONNX
+            model.train(**args)
     finally:
         watcher.stop.set()
         watcher.join(timeout=5)
@@ -215,7 +292,7 @@ def run(job: dict) -> None:
     export_dir = out_dir / "export"
     if export_dir.exists():
         shutil.rmtree(export_dir)
-    trained = model_cls(pretrain_weights=str(checkpoint))
+    trained = model_cls(pretrain_weights=str(checkpoint), **shape)
     trained.export(output_dir=str(export_dir))
     produced = sorted(export_dir.rglob("*.onnx"))
     if not produced:
@@ -252,6 +329,7 @@ def run(job: dict) -> None:
     valid_dir = out_dir / "dataset" / "valid"
     warning = _weak_model_warning(onnx_path, metadata, valid_dir, watcher.best_map50)
     speed = measure_speed(onnx_path, sorted(valid_dir.glob("*")))
+    last.unlink(missing_ok=True)  # o treino terminou: não há o que retomar
     emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=warning, speed=speed)
 
 

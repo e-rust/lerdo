@@ -29,7 +29,7 @@ from PIL import Image
 
 from .events import emit
 from .letterbox import PAD_GRAY, letterbox
-from .augment import apply, crop_box, label, recipes
+from .augment import apply, crop_box, label, recipes, shrink
 
 
 def _session(onnx_path: Path):
@@ -212,7 +212,8 @@ def run(job: dict) -> None:
             target = out_dir / f"{i:04d}_{k:02d}.png"
             try:
                 # A semente fixa: o mesmo teste recorta sempre o mesmo pedaço.
-                turned = apply(image, recipe, crop_box(image.size, recipe, random.Random(f"{Path(path).name}:{k}")))
+                rng = random.Random(f"{Path(path).name}:{k}")
+                turned, _ = shrink(apply(image, recipe, crop_box(image.size, recipe, rng)), recipe, rng)
                 turned.save(target)
                 result = timed(turned)
                 emit("prediction", image=str(target), source=path, variant=label(recipe), width=turned.width,

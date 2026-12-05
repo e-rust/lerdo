@@ -9,6 +9,7 @@
     "primary_container": "#F3E8FF",
     "on_primary_container": "#581C87",
     "selection": "#9333EA40",
-    "focus_ring": "#A855F7"
+    "focus_ring": "#A855F7",
+    "hover_overlay": "#1E1B4B1F"
   }
 }

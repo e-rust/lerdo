@@ -21,8 +21,8 @@ pub fn app_dir() -> PathBuf {
 }
 
 /// A pasta dos pesos base (os pré-treinados de onde o treino parte), se existir: a `models/base`
-/// ao lado do executável (o app publicado) ou a do repositório (o app compilado pela IDE). O
-/// treino usa o arquivo dela no lugar de baixar; o modelo que não estiver lá é baixado como antes.
+/// ao lado do executável (quem quiser deixar os arquivos prontos; a release não traz) ou a do
+/// repositório (o app compilado pela IDE). O modelo que não estiver lá é baixado (`weights.py`).
 pub fn base_models_dir() -> Option<PathBuf> {
     let beside_exe = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("models").join("base")));
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(|root| root.join("models").join("base"));
@@ -39,6 +39,15 @@ pub fn close_interrupted_runs() {
     for mut project in list() {
         if let Some(run) = project.last_run.as_mut().filter(|r| r.status == "running") {
             run.status = "stopped".into();
+            let _ = project.save();
+        }
+    }
+}
+
+/// Os projetos de antes das cópias prontas passam a ter as cópias no lugar da variação padrão.
+pub fn convert_old_projects() {
+    for mut project in list() {
+        if project.convert_default_augment() {
             let _ = project.save();
         }
     }
@@ -86,6 +95,16 @@ pub fn ago(secs: u64) -> String {
         3600..86_400 => format!("há {} h", d / 3600),
         _ => format!("há {} dias", d / 86_400),
     }
+}
+
+/// "23,4 ms" (com uma casa abaixo de 100 ms).
+pub fn ms_text(ms: f64) -> String {
+    decimal(ms, if ms < 100.0 { 1 } else { 0 }) + " ms"
+}
+
+/// "1 cópia", "3 cópias".
+pub fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 /// Número com vírgula decimal, como se lê no Brasil.
@@ -192,13 +211,28 @@ pub struct TrainSettings {
     pub workers: u32,
     /// Onde as imagens ficam no treino de classificação: `auto`, `gpu`, `ram` ou `disk`.
     pub cache: String,
-    /// A variação padrão do treino: o espelho e as cores (classificação) ou o tamanho (detecção).
-    /// Desligada, só valem os filtros da aba Cópias.
+    /// O lado da imagem no modelo, em pixels (0: o do modelo; veja [`IMAGE_SIZES`]).
+    pub image_size: u32,
+    /// Para depois de tantas épocas sem melhora (0: não para).
+    pub patience: u32,
+    /// Valida a cada tantas épocas.
+    pub validate_every: u32,
+    /// Os cálculos em 32 bits, e não em 16.
+    pub full_precision: bool,
+    /// Detecção: os lotes somados antes de cada ajuste.
+    pub accumulate: u32,
+    /// Detecção: menos memória da GPU, mais lento.
+    pub save_memory: bool,
+    /// Só nos projetos de antes das cópias prontas: a antiga variação padrão do treino, que o
+    /// [`Project::convert_default_augment`] troca por cópias (faltando no arquivo, estava ligada).
     pub default_augment: bool,
 }
 
 /// Onde as imagens do treino ficam, na ordem do ComboBox.
 pub const CACHES: &[&str] = &["auto", "gpu", "ram", "disk"];
+
+/// Os tamanhos da imagem no modelo, na ordem do ComboBox (0: o do modelo). O RF-DETR pede múltiplos de 32.
+pub const IMAGE_SIZES: &[u32] = &[0, 160, 192, 224, 256, 288, 320, 384, 448, 512, 576, 640, 704, 768];
 
 impl TrainSettings {
     /// Valores de partida que funcionam na maioria dos dados.
@@ -213,7 +247,13 @@ impl TrainSettings {
                 auto: true,
                 workers: 0,
                 cache: "auto".into(),
-                default_augment: true,
+                image_size: 0,
+                patience: 0,
+                validate_every: 1,
+                full_precision: false,
+                accumulate: 4,
+                save_memory: false,
+                default_augment: false,
             },
             Task::Detection => Self {
                 model: "medium".into(),
@@ -224,7 +264,13 @@ impl TrainSettings {
                 auto: true,
                 workers: 0,
                 cache: "auto".into(),
-                default_augment: true,
+                image_size: 0,
+                patience: 0,
+                validate_every: 1,
+                full_precision: false,
+                accumulate: 4,
+                save_memory: false,
+                default_augment: false,
             },
         }
     }
@@ -232,7 +278,7 @@ impl TrainSettings {
 
 impl Default for TrainSettings {
     fn default() -> Self {
-        Self::defaults(Task::Classification)
+        Self { default_augment: true, ..Self::defaults(Task::Classification) }
     }
 }
 
@@ -284,6 +330,9 @@ pub struct Recipe {
     pub noise: f64,
     /// A qualidade de uma compressão JPEG (0 desliga).
     pub jpeg: u32,
+    /// O menor e o maior tamanho da imagem dentro do quadro, em % (100 nos dois desliga).
+    pub size_min: f64,
+    pub size_max: f64,
 }
 
 impl Default for Recipe {
@@ -306,6 +355,8 @@ impl Default for Recipe {
             sharpen: 0.0,
             noise: 0.0,
             jpeg: 0,
+            size_min: 100.0,
+            size_max: 100.0,
         }
     }
 }
@@ -325,6 +376,17 @@ pub const CROP_ANCHORS: &[(&str, &str)] = &[
 
 fn num_text(value: f64) -> String {
     format!("{}", (value * 1000.0).round() / 1000.0).replace('.', ",")
+}
+
+/// De 10 a 100%, com o menor antes do maior; `None` se os dois são 100.
+fn percent_range(a: f64, b: f64) -> Option<(f64, f64)> {
+    let (a, b) = (a.clamp(10.0, 100.0), b.clamp(10.0, 100.0));
+    (a.min(b) < 100.0).then(|| (a.min(b), a.max(b)))
+}
+
+/// "60%" ou "60–100%".
+fn range_text((low, high): (f64, f64)) -> String {
+    if low == high { format!("{}%", num_text(low)) } else { format!("{}–{}%", num_text(low), num_text(high)) }
 }
 
 fn signed_text(value: f64, unit: &str) -> String {
@@ -348,24 +410,29 @@ impl Recipe {
             crop_max: neutral.crop_max,
             crop_anchor: neutral.crop_anchor.clone(),
             crop_aspect: neutral.crop_aspect.clone(),
+            size_min: neutral.size_min,
+            size_max: neutral.size_max,
             ..self.clone()
         };
-        self.crop().is_some() || rest != neutral
+        self.crop().is_some() || self.size().is_some() || rest != neutral
     }
 
     /// O menor e o maior tamanho do recorte, em ordem; `None` sem recorte.
     fn crop(&self) -> Option<(f64, f64)> {
-        let (a, b) = (self.crop_min.clamp(10.0, 100.0), self.crop_max.clamp(10.0, 100.0));
-        (a.min(b) < 100.0).then(|| (a.min(b), a.max(b)))
+        percent_range(self.crop_min, self.crop_max)
+    }
+
+    /// O menor e o maior tamanho dentro do quadro, em ordem; `None` no tamanho inteiro.
+    fn size(&self) -> Option<(f64, f64)> {
+        percent_range(self.size_min, self.size_max)
     }
 
     /// O texto da receita ("45° · preto · preto e branco"), o mesmo do `label` do Python.
     pub fn label(&self) -> String {
         let mut parts = Vec::new();
-        if let Some((low, high)) = self.crop() {
-            let size = if low == high { num_text(low) } else { format!("{}–{}", num_text(low), num_text(high)) };
+        if let Some(range) = self.crop() {
             let anchor = CROP_ANCHORS.iter().find(|(key, _)| *key == self.crop_anchor).map_or("Aleatório", |(_, text)| *text);
-            parts.push(format!("recorte {size}% · {}", anchor.to_lowercase()));
+            parts.push(format!("recorte {} · {}", range_text(range), anchor.to_lowercase()));
         }
         let angle = self.angle();
         if angle != 0.0 {
@@ -407,6 +474,9 @@ impl Recipe {
         if self.jpeg != 0 {
             parts.push(format!("JPEG {}", self.jpeg));
         }
+        if let Some(range) = self.size() {
+            parts.push(format!("tamanho {}", range_text(range)));
+        }
         if parts.is_empty() { "sem filtro".into() } else { parts.join(" · ") }
     }
 }
@@ -422,6 +492,18 @@ pub struct Copies {
 }
 
 impl Copies {
+    /// As cópias de um projeto novo: o espelho e, na classificação, as cores para mais e para
+    /// menos ou, na detecção, a imagem menor.
+    pub fn defaults(task: Task) -> Self {
+        let colors = |v: f64| Recipe { brightness: v, contrast: v, saturation: v, ..Recipe::default() };
+        let mut recipes = vec![Recipe { flip: "h".into(), ..Recipe::default() }];
+        match task {
+            Task::Classification => recipes.extend([colors(20.0), colors(-20.0)]),
+            Task::Detection => recipes.push(Recipe { size_min: 60.0, ..Recipe::default() }),
+        }
+        Self { enabled: true, recipes }
+    }
+
     /// As receitas que mudam alguma coisa (as que o treino usa).
     pub fn active(&self) -> Vec<&Recipe> {
         self.recipes.iter().filter(|r| r.is_active()).collect()
@@ -489,10 +571,22 @@ impl Project {
             created: now(),
             data,
             train: TrainSettings::defaults(task),
-            copies: Copies::default(),
+            copies: Copies::defaults(task),
             last_run: None,
             onnx_dir: String::new(),
         }
+    }
+
+    /// Troca a antiga variação padrão pelas cópias prontas, se o projeto não tem cópias dele.
+    /// `false`: já estava trocada.
+    pub fn convert_default_augment(&mut self) -> bool {
+        if !std::mem::take(&mut self.train.default_augment) {
+            return false;
+        }
+        if self.copies.recipes.is_empty() {
+            self.copies = Copies::defaults(self.task);
+        }
+        true
     }
 
     /// A pasta do ONNX: a escolhida ou a `onnx` do projeto.
@@ -502,6 +596,18 @@ impl Project {
 
     pub fn dir(&self) -> PathBuf {
         projects_dir().join(&self.id)
+    }
+
+    /// A pasta de um treino (`runs\<início>`).
+    pub fn run_dir(&self, started: u64) -> PathBuf {
+        self.dir().join("runs").join(started.to_string())
+    }
+
+    /// O ONNX do último treino concluído.
+    pub fn trained_onnx(&self) -> Option<PathBuf> {
+        let run = self.last_run.as_ref()?;
+        let path = PathBuf::from(&run.onnx);
+        (run.status == "done" && path.is_file()).then_some(path)
     }
 
     /// Onde o ONNX final fica (o `.json` com as classes e o pré-processamento vai ao lado).

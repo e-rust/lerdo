@@ -1,0 +1,134 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraComparar",
+    "caption": "fraComparar",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyCompararTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblMetricaComp",
+            "text": "Métrica do gráfico",
+            "width": 140,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbMetricaComp",
+            "on_change": "cbMetricaComp_change",
+            "width": 260,
+            "align": "left",
+            "margins": [0, 3, 16, 3]
+          },
+          {
+            "class": "Label",
+            "name": "lblComparar",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Chart",
+        "name": "chtComparar",
+        "title": "Os treinos por época",
+        "animate": false,
+        "height": 320,
+        "align": "top",
+        "margins": [0, 0, 0, 12]
+      },
+      {
+        "class": "DataGrid",
+        "name": "dgTreinos",
+        "data_source": "dsTreinos",
+        "columns": [
+          {
+            "field": "numero",
+            "title": "#",
+            "width": 40.0
+          },
+          {
+            "field": "quando",
+            "title": "Quando",
+            "width": 80.0
+          },
+          {
+            "field": "modelo",
+            "title": "Modelo",
+            "width": 180.0
+          },
+          {
+            "field": "epocas",
+            "title": "Épocas",
+            "width": 65.0
+          },
+          {
+            "field": "lote",
+            "title": "Lote",
+            "width": 55.0
+          },
+          {
+            "field": "taxa",
+            "title": "Taxa",
+            "width": 70.0
+          },
+          {
+            "field": "resultado",
+            "title": "Resultado % ↑",
+            "width": 115.0
+          },
+          {
+            "field": "melhor_epoca",
+            "title": "Melhor época",
+            "width": 95.0
+          },
+          {
+            "field": "perda_final",
+            "title": "Perda final ↓",
+            "width": 100.0
+          },
+          {
+            "field": "velocidade",
+            "title": "ms/imagem ↓",
+            "width": 100.0
+          },
+          {
+            "field": "tempo",
+            "title": "Tempo",
+            "width": 80.0
+          },
+          {
+            "field": "situacao",
+            "title": "Situação",
+            "width": 120.0
+          }
+        ],
+        "read_only": true,
+        "empty_text": "Nenhum treino ainda.",
+        "align": "client"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsTreinos",
+        "read_only": true,
+        "after_scroll": "cdsTreinos_after_scroll"
+      },
+      {
+        "class": "DataSource",
+        "name": "dsTreinos",
+        "data_set": "cdsTreinos"
+      }
+    ]
+  }
+}

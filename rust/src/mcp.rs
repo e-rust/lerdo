@@ -314,7 +314,9 @@ fn tools() -> Value {
                     "batch_size": { "type": "integer", "minimum": 1, "maximum": 512, "description": "Um lote fixo (desliga o desempenho automático)." },
                     "auto": { "type": "boolean", "description": "O desempenho automático: o lote e os processos saem do que a máquina tem livre (o padrão)." },
                     "lr": { "type": "number", "exclusiveMinimum": 0, "description": "A taxa de aprendizado." },
-                    "default_augment": { "type": "boolean", "description": "A variação padrão do treino (ligada por padrão): espelha metade das imagens e varia as cores na classificação e o tamanho na detecção. Desligada, só valem os filtros da aba Cópias; melhor assim com textos e documentos." },
+                    "image_size": { "type": "integer", "enum": store::IMAGE_SIZES, "description": "O lado da imagem no modelo, em pixels (0: o do modelo). Menor é mais rápido; maior enxerga detalhes pequenos." },
+                    "patience": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Para depois de tantas épocas sem melhora (0: não para)." },
+                    "validate_every": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Valida a cada tantas épocas." },
                     "device": { "type": "string", "enum": ["auto", "gpu", "cpu"] }
                 },
                 "required": ["project"]
@@ -487,8 +489,18 @@ fn train(args: &Value, poster: &Poster) -> Result<Value, String> {
     if let Some(auto) = args.get("auto").and_then(Value::as_bool) {
         t.auto = auto;
     }
-    if let Some(augment) = args.get("default_augment").and_then(Value::as_bool) {
-        t.default_augment = augment;
+    if let Some(size) = args.get("image_size").and_then(Value::as_u64) {
+        t.image_size = store::IMAGE_SIZES
+            .iter()
+            .copied()
+            .find(|s| u64::from(*s) == size)
+            .ok_or_else(|| format!("Tamanho da imagem desconhecido: {size}. Os tamanhos: {:?}", store::IMAGE_SIZES))?;
+    }
+    if let Some(patience) = args.get("patience").and_then(Value::as_u64) {
+        t.patience = patience.min(1000) as u32;
+    }
+    if let Some(every) = args.get("validate_every").and_then(Value::as_u64) {
+        t.validate_every = every.clamp(1, 100) as u32;
     }
     if let Some(lr) = args.get("lr").and_then(Value::as_f64) {
         if lr <= 0.0 {

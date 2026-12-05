@@ -4,10 +4,11 @@
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
-use crate::generated::{FrmAmbiente, FrmNovoProjeto, FrmPrincipal, FrmProjeto, ListViewItem};
-use crate::{pyenv, store};
+use crate::generated::{FraTreino, FrmAmbiente, FrmNovoProjeto, FrmPrincipal, FrmProjeto, ListViewItem};
+use crate::{pyenv, session, store};
 
-/// A página mostrada à direita da barra lateral: tudo fica nesta janela.
+/// A página mostrada à direita da barra lateral (a ordem das abas do `tcPaginas`, que não
+/// mostra a barra): tudo fica nesta janela.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Page {
     #[default]
@@ -32,6 +33,19 @@ fn embedded(ui: &Ui, frame: ComponentId) -> Option<ComponentId> {
     ui.children(frame).first().copied()
 }
 
+/// Roda `job` no form embutido no `frame` e devolve o que ele deu (`None` também se um handler
+/// daquele form está rodando: aí o `job` roda logo depois dele).
+pub fn with_embedded<T: 'static, R: 'static>(ui: &mut Ui, frame: ComponentId, job: impl FnOnce(&mut T, &mut Ui) -> R + 'static) -> Option<R> {
+    let page = embedded(ui, frame)?;
+    let out = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let slot = out.clone();
+    ui.with_form(page, move |f: &mut T, ui| {
+        let result = job(f, ui);
+        *slot.borrow_mut() = Some(result);
+    });
+    out.take()
+}
+
 // ---- O que o servidor MCP (`crate::mcp`) pede à tela: roda na thread da tela ----
 
 /// Roda `job` na janela principal e devolve o que ele deu.
@@ -51,7 +65,7 @@ pub fn agent_train(ui: &mut Ui, id: &str, train: store::TrainSettings) -> Result
 
 /// MCP: para o treino em andamento.
 pub fn agent_stop(ui: &mut Ui) -> Result<serde_json::Value, String> {
-    with_main(ui, |f, ui| f.with_project_page(ui, |p, ui| p.agent_stop(ui)))
+    with_main(ui, |f, ui| f.with_training(ui, |p, ui| p.agent_stop(ui)))
         .flatten()
         .unwrap_or_else(|| Err("Nenhum treino em andamento.".into()))
 }
@@ -59,7 +73,7 @@ pub fn agent_stop(ui: &mut Ui) -> Result<serde_json::Value, String> {
 /// MCP: a etapa, a barra e o fim do log do projeto `id`, se ele está aberto na tela.
 pub fn agent_progress(ui: &mut Ui, id: &str) -> serde_json::Value {
     let id = id.to_string();
-    with_main(ui, move |f, ui| f.with_project_page(ui, move |p, ui| p.agent_progress(ui, &id))).flatten().unwrap_or(serde_json::Value::Null)
+    with_main(ui, move |f, ui| f.with_training(ui, move |p, ui| p.agent_progress(ui, &id))).flatten().unwrap_or(serde_json::Value::Null)
 }
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -71,6 +85,7 @@ impl FrmPrincipal {
             self.lblAmbiente.set_text(ui, e);
         }
         store::close_interrupted_runs();
+        store::convert_old_projects();
         // O servidor MCP, se estiver ligado (página Ambiente).
         crate::mcp::mark_app_open();
         if let Err(e) = crate::mcp::apply(ui.poster()) {
@@ -108,10 +123,7 @@ impl FrmPrincipal {
 
     /// Mostra uma página na área da direita (as outras ficam escondidas, com o estado delas).
     pub fn show_page(&mut self, ui: &mut Ui, page: Page) {
-        self.esVazio.set_visible(ui, page == Page::Empty);
-        self.frNovo.set_visible(ui, page == Page::New);
-        self.frProjeto.set_visible(ui, page == Page::Project);
-        self.frAmbiente.set_visible(ui, page == Page::Env);
+        self.tcPaginas.set_tab_index(ui, page as i64);
         self.data.page = page;
     }
 
@@ -125,7 +137,7 @@ impl FrmPrincipal {
 
     /// Mostra o projeto na página do projeto (com um treino rodando, outro projeto espera).
     pub fn open_project(&mut self, ui: &mut Ui, project: store::Project) {
-        let busy = crate::generated::projeto::running_project();
+        let busy = session::running_project();
         if busy.as_ref().is_some_and(|id| *id != project.id) {
             let _ = message_dlg(
                 ui,
@@ -136,7 +148,6 @@ impl FrmPrincipal {
             );
             return;
         }
-        let main = self.form.id;
         self.data.current = Some(project.id.clone());
         if let Some(i) = self.data.projects.iter().position(|p| p.id == project.id) {
             self.lvProjetos.set_item_index(ui, i as i64);
@@ -144,24 +155,18 @@ impl FrmPrincipal {
         self.show_page(ui, Page::Project);
         // O treino deste projeto em andamento: a página já está com ele (sem recarregar).
         if busy.is_none() {
-            if let Some(page) = embedded(ui, self.frProjeto.id) {
-                ui.with_form(page, move |f: &mut FrmProjeto, ui| f.load(ui, project, main));
-            }
+            with_embedded(ui, self.frProjeto.id, move |f: &mut FrmProjeto, ui| f.load(ui, project));
         }
     }
 
-    /// Roda `job` na página do projeto (o form embutido).
-    fn with_project_page<R: 'static>(&mut self, ui: &mut Ui, job: impl FnOnce(&mut FrmProjeto, &mut Ui) -> R + 'static) -> Option<R> {
-        let page = embedded(ui, self.frProjeto.id)?;
-        let out = std::rc::Rc::new(std::cell::RefCell::new(None));
-        let slot = out.clone();
-        ui.with_form(page, move |p: &mut FrmProjeto, ui| *slot.borrow_mut() = Some(job(p, ui)));
-        out.take()
+    /// Roda `job` na aba Treino da página do projeto.
+    fn with_training<R: 'static>(&mut self, ui: &mut Ui, job: impl FnOnce(&mut FraTreino, &mut Ui) -> R + 'static) -> Option<R> {
+        with_embedded(ui, self.frProjeto.id, move |p: &mut FrmProjeto, ui| p.with_training(ui, job)).flatten()
     }
 
     /// O treino pedido pelo MCP: o projeto vai para a tela (como um clique na lista) e treina.
     fn agent_train(&mut self, ui: &mut Ui, id: &str, train: store::TrainSettings) -> Result<serde_json::Value, String> {
-        if let Some(busy) = crate::generated::projeto::running_project() {
+        if let Some(busy) = session::running_project() {
             let name = store::list().into_iter().find(|p| p.id == busy).map_or(busy, |p| p.name);
             return Err(format!("Já há um treino em andamento ({name}): espere terminar ou chame stop_training."));
         }
@@ -173,7 +178,7 @@ impl FrmPrincipal {
         project.save()?;
         self.refresh(ui);
         self.open_project(ui, project);
-        self.with_project_page(ui, |p, ui| p.agent_start(ui)).unwrap_or_else(|| Err("A página do projeto não abriu.".into()))
+        self.with_training(ui, |p, ui| p.agent_start(ui)).unwrap_or_else(|| Err("A página do projeto não abriu.".into()))
     }
 
     /// O "Cancelar" do novo projeto: volta ao projeto que estava aberto (ou à página vazia).
@@ -203,7 +208,7 @@ impl FrmPrincipal {
 
     /// Pergunta e exclui o projeto (o botão Excluir da página do projeto chama).
     pub fn delete_project(&mut self, ui: &mut Ui, project: store::Project) {
-        if crate::generated::projeto::running_project().as_deref() == Some(project.id.as_str()) {
+        if session::running_project().as_deref() == Some(project.id.as_str()) {
             let _ = message_dlg(ui, "Pare o treino antes de excluir o projeto.", DlgKind::Warning, &[ModalResult::Ok], |_, _| {});
             return;
         }
@@ -247,7 +252,7 @@ impl FrmPrincipal {
     /// `on_close_query`: `Err(mensagem)` recusa (o `?` repassa).
     pub fn form_close_query(&mut self, ui: &mut Ui, sender: ComponentId, args: &EventArgs) -> Result<(), String> {
         let _ = (ui, sender, args);
-        if crate::generated::projeto::running_project().is_some() {
+        if session::running_project().is_some() {
             return Err("Há um treino em andamento: pare o treino antes de fechar o Lerdo.".into());
         }
         if crate::generated::ambiente::preparing() {
@@ -259,5 +264,16 @@ impl FrmPrincipal {
     pub fn esVazio_action(&mut self, ui: &mut Ui, sender: crate::generated::EmptyState) {
         let _ = sender;
         self.new_project(ui);
+    }
+
+    /// As páginas só trocam pelo `show_page`: as setas e o Ctrl+Tab que uma página não usou não
+    /// chegam ao TabControl.
+    pub fn tcPaginas_key_down(&mut self, ui: &mut Ui, sender: crate::generated::TabControl, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        let _ = sender;
+        let arrow = matches!(value.key, Key::Left | Key::Right);
+        if arrow || (value.key == Key::Tab && value.modifiers.ctrl) {
+            ui.suppress_key();
+        }
+        Ok(())
     }
 }

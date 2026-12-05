@@ -470,7 +470,7 @@ impl Form {
         handles::write(ui, self.id, "align", PropValue::enum_value(value))
     }
     pub fn anchors(self, ui: &Ui) -> aylis::prelude::Anchors {
-        handles::read(ui, self.id, "anchors").and_then(|v| v.to_anchors().ok()).unwrap_or_default()
+        handles::read(ui, self.id, "anchors").and_then(|v| <aylis::prelude::Anchors as aylis::core::prop::PropType>::from_value(v).ok()).unwrap_or_default()
     }
     pub fn set_anchors(self, ui: &mut Ui, value: aylis::prelude::Anchors) {
         handles::write(ui, self.id, "anchors", PropValue::from(value))

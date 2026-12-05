@@ -7,6 +7,8 @@
 #[path = "../generated/mod.rs"]
 pub mod generated;
 
+/// O tempo restante do treino.
+pub mod eta;
 /// As imagens do projeto (galeria e testes) e o desenho das miniaturas e das caixas.
 pub mod gallery;
 /// O servidor MCP (para o Claude e outros agentes) e a ponte stdio.
@@ -17,12 +19,16 @@ pub mod pyenv;
 pub mod runs;
 /// A conferência dos dados de um projeto.
 pub mod scan;
+/// O projeto aberto: o que as abas da página do projeto dividem.
+pub mod session;
 /// Os projetos de treino no disco.
 pub mod store;
 /// O worker Python embutido no executável.
 pub mod trainer;
 /// O processo do Python e a leitura dos eventos dele.
 pub mod worker;
+/// O zoom da imagem ampliada.
+pub mod zoom;
 
 /// Cria o aplicativo: tema, idioma, assets e os forms marcados como "criar no início",
 /// com os handlers de todos os forms registrados.

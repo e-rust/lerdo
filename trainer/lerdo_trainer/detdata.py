@@ -23,7 +23,7 @@ from PIL import Image
 from .imgcache import stream
 from .letterbox import square_canvas
 from .perf import readers
-from .augment import apply, crop_box, recipes, transform_boxes
+from .augment import apply, crop_box, recipes, shrink, transform_boxes
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
@@ -168,7 +168,7 @@ def _render(task: tuple[dict, Path, int]) -> tuple[int, int, int, int, int, list
     if recipe:
         before = image.size
         image = apply(image, recipe)
-        boxes = transform_boxes(boxes, before, image.size, recipe)
+        image, boxes = shrink(image, recipe, rng, transform_boxes(boxes, before, image.size, recipe))
     square, left, top = square_canvas(image)
     if dest.suffix in (".jpg", ".jpeg"):
         square.save(dest, quality=95)

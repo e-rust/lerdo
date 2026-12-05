@@ -21,6 +21,7 @@ const FILES: &[(&str, &str)] = &[
     ("perf.py", include_str!("../../trainer/lerdo_trainer/perf.py")),
     ("onnx_utils.py", include_str!("../../trainer/lerdo_trainer/onnx_utils.py")),
     ("predict.py", include_str!("../../trainer/lerdo_trainer/predict.py")),
+    ("weights.py", include_str!("../../trainer/lerdo_trainer/weights.py")),
 ];
 
 /// O nome antigo do app (PaddLearn): o pacote e o `.pth` dele saem na primeira abertura.

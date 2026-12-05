@@ -1,4 +1,4 @@
-"""As cópias, as cores, o espelho e o letterbox do treino de classificação feitos no lote inteiro
+"""As cópias (os filtros de cada receita) e o letterbox do treino de classificação feitos no lote inteiro
 de uma vez, na GPU quando houver: o processador só lê os arquivos uma vez (veja `imgcache.py`) e
 quase não trabalha durante o treino.
 
@@ -7,11 +7,9 @@ uma no canto de cima à esquerda do seu quadrado, com a borda repetida no resto 
 
 1. os filtros de cor de cada receita (`augment.py`: brilho, contraste, saturação, matiz, gama,
    preto e branco, desfoque, nitidez, ruído e JPEG), um grupo por receita;
-2. o giro, os espelhos (os da receita e, na variação padrão, metade das imagens na horizontal) e o letterbox numa amostragem só (`grid_sample`) para o lote
-   inteiro, com os cantos do giro na cor `fill` e as faixas em cinza; amostra no dobro do lado
+2. o giro, os espelhos e o letterbox numa amostragem só (`grid_sample`) para o lote inteiro, com os cantos do giro na cor `fill` e as faixas em cinza; amostra no dobro do lado
    e reduz pela média de 2×2, para não serrilhar;
-3. brilho, contraste e saturação sorteados por imagem (o `ColorJitter(0.2, 0.2, 0.2)`), com a
-   variação padrão ligada, e a normalização.
+3. a normalização.
 
 As diferenças para a versão em PIL (o resultado é o mesmo efeito, não os mesmos pixels):
 - o recorte sorteia um pedaço a cada uso e sai na amostragem, depois dos filtros de cor;
@@ -20,15 +18,13 @@ As diferenças para a versão em PIL (o resultado é o mesmo efeito, não os mes
   aba Cópias (`augment.PREVIEW_PX`), então o efeito fica como o da prévia;
 - as cores e o JPEG vêm antes do giro (no PIL, depois): os cantos do giro ficam com a cor
   `fill` pura;
-- o giro e a redução são bilineares com a média de 2×2 (no PIL, bicúbica);
-- o ColorJitter sorteia a ordem das três cores por imagem; aqui, por lote.
+- o giro e a redução são bilineares com a média de 2×2 (no PIL, bicúbica).
 """
 
 import gc
 import io
 import math
 import os
-import random
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 
@@ -38,12 +34,10 @@ import torch.nn.functional as nnf
 from PIL import Image
 from torchvision.transforms.v2 import functional as F
 
-from .augment import crop_box, parse_color
+from .augment import crop_box, parse_color, size_factor
 from .letterbox import PAD_GRAY
 from .perf import side_queue
 
-#: A força das cores sorteadas em cada imagem, com a variação padrão (o `ColorJitter(0.2, 0.2, 0.2)`).
-JITTER = 0.2
 #: Os filtros que mexem nos pixels (e não na geometria).
 COLOR_KEYS = ("brightness", "contrast", "saturation", "hue", "gray", "blur", "sharpen", "noise", "jpeg")
 
@@ -186,7 +180,7 @@ def colors(x: torch.Tensor, r: dict, pixel_scale: float, region: torch.Tensor, s
     return x
 
 
-def _geometry(sizes, recipes, size: int, augment: bool):
+def _geometry(sizes, recipes, size: int):
     """Por imagem: o pedaço do recorte (sorteado a cada uso), o giro (cos, sen), os espelhos da receita, o tamanho da imagem girada, a escala
     e o lugar no quadrado do letterbox (a conta de `letterbox.letterbox` no tamanho girado)."""
     rows = []
@@ -202,24 +196,21 @@ def _geometry(sizes, recipes, size: int, augment: bool):
             rad = math.radians(angle)
             cos, sin = math.cos(rad), math.sin(rad)
         rw, rh = abs(w * cos) + abs(h * sin), abs(w * sin) + abs(h * cos)
-        scale = size / max(rw, rh)
+        scale = size / max(rw, rh) * (size_factor(r) if r else 1.0)
         nw, nh = max(1, round(rw * scale)), max(1, round(rh * scale))
         flip = r["flip"] if r else "none"
-        # O espelho sorteado soma ao da receita (os dois juntos se anulam).
-        mirror = (flip in ("h", "hv")) != (augment and random.random() < 0.5)
         fill = parse_color(r["fill"]) if r else (0, 0, 0)
         rows.append([cos, sin, w, h, rw, rh, scale, (size - nw) // 2, (size - nh) // 2, nw, nh,
-                     mirror, flip in ("v", "hv"), *(c / 255 for c in fill), x0, y0])
+                     flip in ("h", "hv"), flip in ("v", "hv"), *(c / 255 for c in fill), x0, y0])
     return torch.tensor(rows, dtype=torch.float32)
 
 
-def make_batch(block, sizes, picks, recipes, pixel_scale, size, mean, std, augment=False,
+def make_batch(block, sizes, picks, recipes, pixel_scale, size, mean, std,
                fill=PAD_GRAY, device=None) -> torch.Tensor:
     """O lote pronto para o modelo [n, 3, size, size], no `device` (o do bloco, se não vier).
 
     `block`, `sizes`: as imagens do `Bank`; `picks`: (imagem, receita) de cada item, a receita
     -1 é a imagem como ela é; `recipes`: as receitas normalizadas; `pixel_scale`: por imagem.
-    `augment`: a variação padrão, o espelho horizontal e as cores sorteados em cada imagem.
     """
     dev = device or block.device
     side = block.shape[-1]
@@ -243,7 +234,7 @@ def make_batch(block, sizes, picks, recipes, pixel_scale, size, mean, std, augme
                                        _region(part, side, dev), part))
 
     # 2. O giro, os espelhos e o letterbox numa amostragem só, no dobro do lado.
-    g = to_device(_geometry(hw, [recipes[r] if r >= 0 else None for _, r in picks], size, augment), dev)
+    g = to_device(_geometry(hw, [recipes[r] if r >= 0 else None for _, r in picks], size), dev)
     n, big = len(picks), 2 * size
     col = lambda j: g[:, j].view(n, 1, 1)  # noqa: E731
     cos, sin, w, h, rw, rh = col(0), col(1), col(2), col(3), col(4), col(5)
@@ -265,22 +256,6 @@ def make_batch(block, sizes, picks, recipes, pixel_scale, size, mean, std, augme
     gray = torch.full_like(sampled, fill / 255)
     out = torch.where(in_image & in_box, sampled, torch.where(in_box, corner.expand_as(sampled), gray))
     out = nnf.avg_pool2d(out, 2)
-    inside = nnf.avg_pool2d(in_box.float(), 2) > 0.5  # [n, 1, size, size]
-
-    # 3. As cores sorteadas (só dentro da imagem), as faixas de volta ao cinza.
-    if augment:
-        area = inside.sum(dim=(2, 3), keepdim=True).clamp(min=1)
-        factors = 1 + (torch.rand(n, 3, 1, 1, 1, device=dev) * 2 - 1) * JITTER
-        for op in torch.randperm(3).tolist():
-            f = factors[:, op]
-            if op == 0:  # brilho: mistura com o preto
-                out = (out * f).clamp(0, 1)
-            elif op == 1:  # contraste: mistura com a média do cinza da imagem (sem as faixas)
-                mean_gray = (_gray(out) * inside).sum(dim=(2, 3), keepdim=True) / area
-                out = (f * out + (1 - f) * mean_gray).clamp(0, 1)
-            else:  # saturação: mistura com o cinza de cada ponto
-                out = (f * out + (1 - f) * _gray(out)).clamp(0, 1)
-        out = torch.where(inside, out, torch.full_like(out, fill / 255))
     return normalize(out, mean, std)
 
 

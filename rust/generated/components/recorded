@@ -3,9 +3,37 @@
     "nanos": 1796085503248000100,
     "len": 464
   },
+  "rust/fraComparar": {
+    "nanos": 1796424999934901800,
+    "len": 6905
+  },
+  "rust/fraCopias": {
+    "nanos": 1796439200602781500,
+    "len": 26665
+  },
+  "rust/fraDados": {
+    "nanos": 1796424999726464000,
+    "len": 10782
+  },
+  "rust/fraGaleria": {
+    "nanos": 1796439200888928100,
+    "len": 8114
+  },
   "rust/fraMiniatura": {
     "nanos": 1796085503246482300,
     "len": 476
+  },
+  "rust/fraTestar": {
+    "nanos": 1796439200934546800,
+    "len": 18321
+  },
+  "rust/fraTreino": {
+    "nanos": 1796439415308618900,
+    "len": 38074
+  },
+  "rust/fraZoom": {
+    "nanos": 1796439263469922200,
+    "len": 6267
   },
   "rust/frmAmbiente": {
     "nanos": 1796263876246986800,
@@ -16,11 +44,11 @@
     "len": 7323
   },
   "rust/frmPrincipal": {
-    "nanos": 1796264096590277000,
-    "len": 11380
+    "nanos": 1796432679053775400,
+    "len": 12051
   },
   "rust/frmProjeto": {
-    "nanos": 1796329865802660100,
-    "len": 97432
+    "nanos": 1796424999692892800,
+    "len": 6645
   }
 }

@@ -69,17 +69,22 @@ untime`, e ao lado o worker, os pesos
    imagem de treino, com os efeitos da linha somados: recortar (sobra de X% a Y% de cada lado,
    de um lugar sorteado ou fixo; na detecção, sempre com as caixas inteiras), girar (o quadro cresce para a imagem
    caber inteira, sem cortar, e os cantos levam a cor escolhida), espelhar, brilho, contraste,
-   saturação, matiz, gama, preto e branco, desfoque, nitidez, ruído e compressão JPEG. Na
+   saturação, matiz, gama, preto e branco, desfoque, nitidez, ruído, compressão JPEG e
+   tamanho (a imagem menor dentro do quadro, com cinza em volta). Na
    detecção as caixas acompanham o giro e o espelho. A prévia ao lado mostra uma imagem real
    do projeto passada por cada linha, pelo mesmo código do treino (`augment.py`); "Outra
-   imagem" sorteia outra. A validação fica com as imagens como são.
+   imagem" sorteia outra. A validação fica com as imagens como são. Um projeto novo já vem com
+   cópias prontas: o espelho horizontal e, na classificação, também uma mais clara e uma mais
+   escura (brilho, contraste e saturação em +20% e -20%), ou, na detecção, uma menor (60 a 100% do
+   tamanho). Mude ou remova as que não servirem (com
+   textos e documentos, remova o espelho); cada cópia a mais deixa a época mais longa.
 6. **Treino** (aba): escolha o modelo e as épocas. Em **Desempenho**, o automático (o padrão)
    escolhe o lote, os processos e onde as imagens ficam conforme a máquina; o manual deixa
-   escolher. Com **Variação padrão do treino** marcada (o padrão), metade das imagens sai espelhada na
-   horizontal, a classificação sorteia até 20% de brilho, contraste e saturação e a detecção varia o
-   tamanho da imagem. Com textos e documentos, é melhor desmarcar.
-   Desmarcada, só mudam as imagens os filtros da aba Cópias. O gráfico mostra a perda e a
-   acurácia (ou o mAP) por época; o botão Parar interrompe. No fim, o ONNX pronto roda em até
+   escolher, e também a precisão dos cálculos (16 ou 32 bits) e, na detecção, quantos lotes somar
+   antes de cada ajuste e se economiza memória da GPU. Dá para mudar ainda o tamanho da imagem no
+   modelo, parar quando não há melhora e validar só a cada tantas épocas. O gráfico mostra a perda e a
+   acurácia (ou o mAP) por época; o botão Parar interrompe, e o Retomar, no lugar dele,
+   segue da última época gravada (mesmo depois de fechar o app). No fim, o ONNX pronto roda em até
    20 imagens da validação e o tempo médio por imagem (na CPU, pelo ONNX Runtime) vira uma
    métrica do treino: aparece no resumo e na coluna **ms/imagem** da aba Comparar.
 7. **Testar** (aba): roda o ONNX gerado (pelo ONNX Runtime, como um programa de fora rodaria)
@@ -127,8 +132,7 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP) só
 uma cópia com o filtro de recorte, pedida na aba Cópias, sai cortada):
 o Lerdo usa *letterbox*. A imagem inteira é reduzida até o lado maior ter o tamanho do modelo,
 fica no centro do quadrado, e o que sobra vira cinza 114 (`"resize": "letterbox"` e `"pad": 114`
-no `.json`). A **Variação padrão do treino** (aba Treino) também não corta nem deforma: espelha metade das
-imagens e muda as cores na classificação e o tamanho do quadrado inteiro na detecção.
+no `.json`).
 
 O ONNX da **classificação** recebe `input` `[lote, 3, H, W]` (a imagem em letterbox, RGB, 0..1,
 normalizada com a média e o desvio do `.json`) e devolve `probabilities` `[lote, classes]`.
@@ -144,7 +148,8 @@ faixas e divida pela escala do letterbox (a aba Testar faz isso em
 | Caminho | O que é |
 |---|---|
 | `Lerdo.aylisproj`, `forms/` | O projeto e as telas (mexa pela IDE do Aylis) |
-| `rust/src/forms/` | O código de cada tela |
+| `rust/src/forms/` | O código de cada tela; na página do projeto, cada aba é um frame (`fra*.rs`) |
+| `rust/src/session.rs` | O projeto aberto, que as abas dividem |
 | `rust/src/store.rs` | Os projetos no disco |
 | `rust/src/scan.rs` | A conferência dos dados antes do treino |
 | `rust/src/gallery.rs` | As imagens do projeto (categorias e caixas) e o desenho da grade e das caixas |
@@ -153,7 +158,7 @@ faixas e divida pela escala do letterbox (a aba Testar faz isso em
 | `rust/src/mcp.rs` | O servidor MCP, a ponte stdio e a entrada no Claude Desktop |
 | `trainer/lerdo_trainer/` | O treino em Python (embutido no executável e gravado na pasta do app ao abrir) |
 | `trainer/lerdo_trainer/perf.py` | O desempenho automático (o lote, os processos e a memória) |
-| `models/base/` | Os pesos base (pré-treinados) de onde o treino parte, pelo Git LFS: EfficientNet-B0 (`timm/efficientnet_b0.ra_in1k`, Apache 2.0) e RF-DETR Nano (Roboflow, Apache 2.0). O treino usa o arquivo daqui (ou de `models\base` ao lado do executável) no lugar de baixar; um modelo que não estiver aqui é baixado da internet como antes (`<nome do timm>.safetensors` ou `rf-detr-<tamanho>.pth`) |
+| `models/base/` | Os pesos base (pré-treinados) de onde o treino parte, pelo Git LFS: os três do timm e os quatro tamanhos do RF-DETR (Roboflow), todos Apache 2.0. A release não leva esses arquivos. O treino usa o arquivo daqui (ou de `models\base` ao lado do executável, se existir); senão baixa da fonte padrão (Hugging Face ou Roboflow) e, se ela falhar ou não responder em 15 segundos, desta pasta no GitHub, guardando em `%USERPROFILE%\.lerdo\models`. Os nomes são `<nome do timm>.safetensors` e `rf-detr-<tamanho>.pth` (o Large é `rf-detr-large-2026.pth`) |
 
 O worker conversa com o app pela saída padrão: cada linha `@@lerdo {json}` é um evento
 (`stage`, `progress`, `metric`, `done`, `error`...); o resto é o log das bibliotecas.

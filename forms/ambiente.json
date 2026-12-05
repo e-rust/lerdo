@@ -153,8 +153,7 @@
         "class": "Memo",
         "name": "memLog",
         "read_only": true,
-        "align": "client",
-        "style": "flat"
+        "align": "client"
       }
     ]
   }

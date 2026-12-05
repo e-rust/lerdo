@@ -1,0 +1,46 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraZoom",
+    "caption": "fraZoom",
+    "width": 400,
+    "height": 460,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblZoom",
+        "wrap": true,
+        "height": 36,
+        "align": "bottom",
+        "margins": [0, 8, 0, 0],
+        "style": "muted"
+      },
+      {
+        "class": "Layout",
+        "name": "lyArea",
+        "align": "client",
+        "hit_test": true,
+        "clip_children": true,
+        "captures_wheel": true,
+        "captures_gesture": true,
+        "captures_zoom_wheel": true,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyFolha",
+            "children": [
+              {
+                "class": "Image",
+                "name": "imgFoto",
+                "align": "client",
+                "hit_test": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

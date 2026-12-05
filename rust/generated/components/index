@@ -4,4 +4,11 @@ frmProjeto
 frmAmbiente
 fraMiniatura
 fraCaixa
-theme themes/lerdo.json 1796092413226877100 324
+fraDados
+fraGaleria
+fraCopias
+fraTreino
+fraTestar
+fraComparar
+fraZoom
+theme themes/lerdo.json 1796437011955612700 358

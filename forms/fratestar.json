@@ -1,0 +1,147 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraTestar",
+    "caption": "fraTestar",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyTesteTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnEscolherTeste",
+            "text": "Escolher imagens...",
+            "icon": "fluent:folder-open",
+            "width": 190,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "accent",
+            "on_click": "btnEscolherTeste_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTestarAmostra",
+            "text": "Testar 24 imagens do projeto",
+            "icon": "fluent:play",
+            "width": 250,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "style": "outline",
+            "on_click": "btnTestarAmostra_click"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkTesteGiro",
+            "text": "Testar também as cópias",
+            "left": 8,
+            "top": 8,
+            "width": 215,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Cada imagem é testada também em cada cópia da aba Cópias (giradas, espelhadas, com filtros)."
+          },
+          {
+            "class": "Layout",
+            "name": "lyLimiar",
+            "width": 250,
+            "align": "left",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblLimiar",
+                "text": "Confiança mínima",
+                "width": 130,
+                "align": "left"
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbLimiar",
+                "value": 0.99,
+                "min": 0.01,
+                "max": 0.99,
+                "increment": 0.05,
+                "decimals": 2,
+                "text": "0,99",
+                "align": "client",
+                "margins": [0, 2]
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblTeste",
+            "text": "Escolha imagens para ver o que o modelo responde.",
+            "align": "client",
+            "margins": [12, 0, 0, 0],
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPreviaTeste",
+        "width": 460,
+        "align": "right",
+        "margins": [16, 0, 0, 0],
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblPreviaTeste",
+            "text": "Clique numa imagem",
+            "bold": true,
+            "height": 22,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblPreviaTesteDetalhe",
+            "wrap": true,
+            "height": 60,
+            "align": "top",
+            "margins": [0, 2, 0, 8],
+            "style": "muted"
+          },
+          {
+            "class": "Frame",
+            "name": "frPreviaTeste",
+            "form": "fraZoom",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "ScrollBox",
+        "name": "sbTeste",
+        "align": "client",
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "flowTeste",
+            "gap": 12,
+            "line_gap": 12,
+            "height": 100,
+            "align": "top"
+          }
+        ]
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgTeste",
+        "title": "Imagens para testar",
+        "filter": "Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.webp|Todos os arquivos|*.*",
+        "multiple": true,
+        "on_select": "dlgTeste_select"
+      }
+    ]
+  }
+}

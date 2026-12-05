@@ -63,6 +63,8 @@
             "height": 360,
             "align": "top",
             "padding": 20,
+            "max_width": 900,
+            "self_align": "start",
             "style": "card",
             "children": [
               {

@@ -11,11 +11,17 @@ pub struct FrmPrincipal {
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
+    pub lyProjetos: Layout,
     pub lvProjetos: ListView,
     pub lyConteudo: Layout,
+    pub tcPaginas: TabControl,
+    pub tabVazio: TabItem,
     pub esVazio: EmptyState,
+    pub tabNovo: TabItem,
     pub frNovo: Frame,
+    pub tabPaginaProjeto: TabItem,
     pub frProjeto: Frame,
+    pub tabAmbiente: TabItem,
     pub frAmbiente: Frame,
     pub data: super::principal::Data,
 }
@@ -32,11 +38,17 @@ pub struct FrmPrincipalComponents {
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
+    pub lyProjetos: Layout,
     pub lvProjetos: ListView,
     pub lyConteudo: Layout,
+    pub tcPaginas: TabControl,
+    pub tabVazio: TabItem,
     pub esVazio: EmptyState,
+    pub tabNovo: TabItem,
     pub frNovo: Frame,
+    pub tabPaginaProjeto: TabItem,
     pub frProjeto: Frame,
+    pub tabAmbiente: TabItem,
     pub frAmbiente: Frame,
 }
 
@@ -62,11 +74,17 @@ impl FrmPrincipal {
             pnlAmbiente: Panel { id: handles::resolve(ui, root, "pnlAmbiente", "Panel", &mut problems) },
             btnAmbiente: Button { id: handles::resolve(ui, root, "btnAmbiente", "Button", &mut problems) },
             lblAmbiente: Label { id: handles::resolve(ui, root, "lblAmbiente", "Label", &mut problems) },
+            lyProjetos: Layout { id: handles::resolve(ui, root, "lyProjetos", "Layout", &mut problems) },
             lvProjetos: ListView { id: handles::resolve(ui, root, "lvProjetos", "ListView", &mut problems) },
             lyConteudo: Layout { id: handles::resolve(ui, root, "lyConteudo", "Layout", &mut problems) },
+            tcPaginas: TabControl { id: handles::resolve(ui, root, "tcPaginas", "TabControl", &mut problems) },
+            tabVazio: TabItem { id: handles::resolve(ui, root, "tabVazio", "TabItem", &mut problems) },
             esVazio: EmptyState { id: handles::resolve(ui, root, "esVazio", "EmptyState", &mut problems) },
+            tabNovo: TabItem { id: handles::resolve(ui, root, "tabNovo", "TabItem", &mut problems) },
             frNovo: Frame { id: handles::resolve(ui, root, "frNovo", "Frame", &mut problems) },
+            tabPaginaProjeto: TabItem { id: handles::resolve(ui, root, "tabPaginaProjeto", "TabItem", &mut problems) },
             frProjeto: Frame { id: handles::resolve(ui, root, "frProjeto", "Frame", &mut problems) },
+            tabAmbiente: TabItem { id: handles::resolve(ui, root, "tabAmbiente", "TabItem", &mut problems) },
             frAmbiente: Frame { id: handles::resolve(ui, root, "frAmbiente", "Frame", &mut problems) },
             data: Default::default(),
         };
@@ -82,11 +100,17 @@ impl FrmPrincipal {
             pnlAmbiente: instance.pnlAmbiente,
             btnAmbiente: instance.btnAmbiente,
             lblAmbiente: instance.lblAmbiente,
+            lyProjetos: instance.lyProjetos,
             lvProjetos: instance.lvProjetos,
             lyConteudo: instance.lyConteudo,
+            tcPaginas: instance.tcPaginas,
+            tabVazio: instance.tabVazio,
             esVazio: instance.esVazio,
+            tabNovo: instance.tabNovo,
             frNovo: instance.frNovo,
+            tabPaginaProjeto: instance.tabPaginaProjeto,
             frProjeto: instance.frProjeto,
+            tabAmbiente: instance.tabAmbiente,
             frAmbiente: instance.frAmbiente,
         }));
         Ok(Box::new(instance))
@@ -202,6 +226,7 @@ impl FrmPrincipal {
     /// O Layout deste form com o nome (`None` se não há um Layout com ele).
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
+            "lyProjetos" => Some(self.lyProjetos),
             "lyConteudo" => Some(self.lyConteudo),
             _ => None,
         }
@@ -237,5 +262,34 @@ impl FrmPrincipal {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).
+    pub fn find_tab_control(&self, name: &str) -> Option<TabControl> {
+        match name {
+            "tcPaginas" => Some(self.tcPaginas),
+            _ => None,
+        }
+    }
+
+    /// O TabControl que disparou o evento (`None` se o `sender` não é um TabControl deste form).
+    pub fn sender_as_tab_control(&self, ui: &Ui, sender: ComponentId) -> Option<TabControl> {
+        self.find_tab_control(ui.name(sender)?)
+    }
+
+    /// O TabItem deste form com o nome (`None` se não há um TabItem com ele).
+    pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
+        match name {
+            "tabVazio" => Some(self.tabVazio),
+            "tabNovo" => Some(self.tabNovo),
+            "tabPaginaProjeto" => Some(self.tabPaginaProjeto),
+            "tabAmbiente" => Some(self.tabAmbiente),
+            _ => None,
+        }
+    }
+
+    /// O TabItem que disparou o evento (`None` se o `sender` não é um TabItem deste form).
+    pub fn sender_as_tab_item(&self, ui: &Ui, sender: ComponentId) -> Option<TabItem> {
+        self.find_tab_item(ui.name(sender)?)
     }
 }

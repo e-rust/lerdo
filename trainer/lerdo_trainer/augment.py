@@ -18,10 +18,12 @@ desliga o filtro):
 - `blur`: o raio do desfoque gaussiano, em pixels;
 - `sharpen`: a nitidez (máscara de nitidez), em %;
 - `noise`: o ruído gaussiano, em % de 255;
-- `jpeg`: a qualidade de uma compressão JPEG (0 desliga), como uma câmera ruim.
+- `jpeg`: a qualidade de uma compressão JPEG (0 desliga), como uma câmera ruim;
+- `size_min`, `size_max`: o tamanho da imagem no quadro, em % (10 a 100; 100 nos dois desliga),
+  sorteado entre os dois: ela diminui inteira, no centro, e o resto fica no cinza do letterbox.
 
 A ordem é sempre essa: o recorte (a foto já chega cortada), a geometria (giro e espelho), as cores, o preto e branco, o desfoque e
-a nitidez, o ruído e o JPEG. Depois a imagem segue o caminho de sempre (o letterbox).
+a nitidez, o ruído, o JPEG e o tamanho. Depois a imagem segue o caminho de sempre (o letterbox).
 
 Na classificação o treino usa os mesmos filtros feitos na GPU (`gpuaug.py`), com um recorte
 sorteado a cada época; na detecção, no teste e na prévia é o código daqui.
@@ -33,6 +35,8 @@ import random
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
+from .letterbox import PAD_GRAY
+
 #: Os nomes das cores da tela.
 COLOR_NAMES = {"#000000": "preto", "#FFFFFF": "branco", "#808080": "cinza", "#FF0000": "vermelho",
                "#00FF00": "verde", "#0000FF": "azul", "#FFFF00": "amarelo"}
@@ -41,10 +45,10 @@ COLOR_NAMES = {"#000000": "preto", "#FFFFFF": "branco", "#808080": "cinza", "#FF
 NEUTRAL = {"crop_min": 100.0, "crop_max": 100.0, "crop_anchor": "aleatorio", "crop_aspect": "livre",
            "rotate": 0.0, "fill": "#000000", "flip": "none", "brightness": 0.0, "contrast": 0.0,
            "saturation": 0.0, "hue": 0.0, "gamma": 1.0, "gray": False, "blur": 0.0, "sharpen": 0.0,
-           "noise": 0.0, "jpeg": 0}
+           "noise": 0.0, "jpeg": 0, "size_min": 100.0, "size_max": 100.0}
 
 #: As opções que sozinhas não mudam a imagem.
-PASSIVE = ("fill", "crop_min", "crop_max", "crop_anchor", "crop_aspect")
+PASSIVE = ("fill", "crop_min", "crop_max", "crop_anchor", "crop_aspect", "size_min", "size_max")
 
 #: De onde sai o pedaço do recorte: a posição (x, y) de 0 a 1, `None` para sortear.
 ANCHORS = {"aleatorio": (None, None), "centro": (0.5, 0.5), "topo": (None, 0.0), "base": (None, 1.0),
@@ -65,18 +69,19 @@ def parse_color(text: str) -> tuple[int, int, int]:
 
 def normalize(recipe: dict) -> dict:
     """A receita com todos os filtros (os que faltam, neutros), o giro entre 0 e 360 e o recorte
-    de 10 a 100 com o menor antes do maior."""
+    e o tamanho de 10 a 100, com o menor antes do maior."""
     r = {**NEUTRAL, **(recipe or {})}
     r["rotate"] = float(r["rotate"]) % 360
-    low, high = (min(100.0, max(10.0, float(r[k]))) for k in ("crop_min", "crop_max"))
-    r["crop_min"], r["crop_max"] = min(low, high), max(low, high)
+    for name in ("crop", "size"):
+        pair = [min(100.0, max(10.0, float(r[f"{name}_{end}"]))) for end in ("min", "max")]
+        r[f"{name}_min"], r[f"{name}_max"] = min(pair), max(pair)
     return r
 
 
 def is_active(recipe: dict) -> bool:
     """A receita muda alguma coisa (uma receita toda neutra só repetiria a imagem)."""
     r = normalize(recipe)
-    return has_crop(r) or any(r[k] != NEUTRAL[k] for k in NEUTRAL if k not in PASSIVE)
+    return has_crop(r) or r["size_min"] < 100 or any(r[k] != NEUTRAL[k] for k in NEUTRAL if k not in PASSIVE)
 
 
 def has_crop(r: dict) -> bool:
@@ -109,6 +114,26 @@ def crop_box(size: tuple[int, int], recipe: dict, rng=random, boxes=None) -> tup
         spans.append((start, start + length))
     (x0, x1), (y0, y1) = spans
     return None if (x0, y0, x1, y1) == (0, 0, *size) else (x0, y0, x1, y1)
+
+
+def size_factor(recipe: dict, rng=random) -> float:
+    """O tamanho sorteado da imagem no quadro (1: inteiro). A receita já vem normalizada."""
+    return rng.uniform(recipe["size_min"], recipe["size_max"]) / 100 if recipe["size_min"] < 100 else 1.0
+
+
+def shrink(image: Image.Image, recipe: dict, rng=random, boxes=()) -> tuple[Image.Image, list]:
+    """O último filtro: a imagem menor no centro do mesmo quadro, com as caixas `(classe, x, y, w, h)`
+    em pixels levadas junto."""
+    factor = size_factor(normalize(recipe), rng)
+    if factor >= 1:
+        return image, list(boxes)
+    w, h = image.size
+    nw, nh = max(1, round(w * factor)), max(1, round(h * factor))
+    left, top = (w - nw) // 2, (h - nh) // 2
+    canvas = Image.new("RGB", (w, h), (PAD_GRAY,) * 3)
+    canvas.paste(image.convert("RGB").resize((nw, nh), Image.BICUBIC), (left, top))
+    sx, sy = nw / w, nh / h
+    return canvas, [(c, left + x * sx, top + y * sy, bw * sx, bh * sy) for c, x, y, bw, bh in boxes]
 
 
 def recipes(copies) -> list[dict]:
@@ -158,6 +183,9 @@ def label(recipe: dict) -> str:
         parts.append(f"ruído {_num(r['noise'])}%")
     if r["jpeg"]:
         parts.append(f"JPEG {int(r['jpeg'])}")
+    if r["size_min"] < 100:
+        low, high = _num(r["size_min"]), _num(r["size_max"])
+        parts.append(f"tamanho {low}%" if low == high else f"tamanho {low}–{high}%")
     return " · ".join(parts) or "sem filtro"
 
 
@@ -274,11 +302,13 @@ def preview(job: dict) -> None:
         target = out_dir / f"{index:02d}.png"
         try:
             # A semente fixa: a prévia não muda a cada clique.
-            crop = crop_box((w, h), recipe, random.Random(42 + index), boxes)
+            rng = random.Random(42 + index)
+            crop = crop_box((w, h), recipe, rng, boxes)
             copy = apply(image, recipe, crop)
-            copy.save(target)
             nw, nh = copy.size
-            moved = [[c, x / nw, y / nh, bw / nw, bh / nh] for c, x, y, bw, bh in transform_boxes(boxes, (w, h), (nw, nh), recipe, crop)]
+            copy, moved = shrink(copy, recipe, rng, transform_boxes(boxes, (w, h), (nw, nh), recipe, crop))
+            copy.save(target)
+            moved = [[c, x / nw, y / nh, bw / nw, bh / nh] for c, x, y, bw, bh in moved]
             emit("copy", index=index, image=str(target), label=label(recipe), width=nw, height=nh, boxes=moved)
         except Exception as exc:  # noqa: BLE001 - uma receita ruim não para as outras
             emit("copy", index=index, label=label(recipe), error=str(exc))

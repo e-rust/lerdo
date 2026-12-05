@@ -421,3 +421,8 @@ pub fn fill_grid(ui: &mut Ui, owner: ComponentId, flow: FlowLayout, scroll: Comp
     }
     cards
 }
+
+/// O nome do arquivo, para as legendas.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+}

@@ -25,6 +25,27 @@ pub mod framiniatura;
 #[path = "../src/forms/fracaixa.rs"]
 pub mod fracaixa;
 
+#[path = "../src/forms/fradados.rs"]
+pub mod fradados;
+
+#[path = "../src/forms/fragaleria.rs"]
+pub mod fragaleria;
+
+#[path = "../src/forms/fracopias.rs"]
+pub mod fracopias;
+
+#[path = "../src/forms/fratreino.rs"]
+pub mod fratreino;
+
+#[path = "../src/forms/fratestar.rs"]
+pub mod fratestar;
+
+#[path = "../src/forms/fracomparar.rs"]
+pub mod fracomparar;
+
+#[path = "../src/forms/frazoom.rs"]
+pub mod frazoom;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -34,6 +55,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.btnNovo_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnNovo_click));
     ui.register_handler("frmPrincipal.btnAmbiente_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnAmbiente_click));
     ui.register_handler("frmPrincipal.lvProjetos_item_click", aylis::prelude::instances::form_handler(FrmPrincipal::lvProjetos_item_click));
+    ui.register_handler("frmPrincipal.tcPaginas_key_down", aylis::prelude::instances::form_handler(FrmPrincipal::tcPaginas_key_down));
     ui.register_handler("frmPrincipal.esVazio_action", aylis::prelude::instances::form_handler(FrmPrincipal::esVazio_action));
     ui.register_form_class("frmNovoProjeto", FrmNovoProjeto::bind);
     ui.register_handler("frmNovoProjeto.dlgPasta_select", aylis::prelude::instances::form_handler(FrmNovoProjeto::dlgPasta_select));
@@ -48,39 +70,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmNovoProjeto.btnClasses_click", aylis::prelude::instances::form_handler(FrmNovoProjeto::btnClasses_click));
     ui.register_form_class("frmProjeto", FrmProjeto::bind);
     ui.register_handler("frmProjeto.tcProjeto_change", aylis::prelude::instances::form_handler(FrmProjeto::tcProjeto_change));
-    ui.register_handler("frmProjeto.btnSalvarProjeto_click", aylis::prelude::instances::form_handler(FrmProjeto::btnSalvarProjeto_click));
-    ui.register_handler("frmProjeto.btnDesfazerProjeto_click", aylis::prelude::instances::form_handler(FrmProjeto::btnDesfazerProjeto_click));
-    ui.register_handler("frmProjeto.btnExcluir_click", aylis::prelude::instances::form_handler(FrmProjeto::btnExcluir_click));
-    ui.register_handler("frmProjeto.btnVerificar_click", aylis::prelude::instances::form_handler(FrmProjeto::btnVerificar_click));
-    ui.register_handler("frmProjeto.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FrmProjeto::btnAbrirCaminho_click));
-    ui.register_handler("frmProjeto.btnPastaBase_click", aylis::prelude::instances::form_handler(FrmProjeto::btnPastaBase_click));
-    ui.register_handler("frmProjeto.rgFormato_change", aylis::prelude::instances::form_handler(FrmProjeto::rgFormato_change));
-    ui.register_handler("frmProjeto.btnImagens_click", aylis::prelude::instances::form_handler(FrmProjeto::btnImagens_click));
-    ui.register_handler("frmProjeto.btnAnotacoes_click", aylis::prelude::instances::form_handler(FrmProjeto::btnAnotacoes_click));
-    ui.register_handler("frmProjeto.btnClasses_click", aylis::prelude::instances::form_handler(FrmProjeto::btnClasses_click));
-    ui.register_handler("frmProjeto.btnOnnxDir_click", aylis::prelude::instances::form_handler(FrmProjeto::btnOnnxDir_click));
-    ui.register_handler("frmProjeto.cbFiltro_change", aylis::prelude::instances::form_handler(FrmProjeto::cbFiltro_change));
-    ui.register_handler("frmProjeto.pgGaleria_change", aylis::prelude::instances::form_handler(FrmProjeto::pgGaleria_change));
-    ui.register_handler("frmProjeto.chkCopias_change", aylis::prelude::instances::form_handler(FrmProjeto::chkCopias_change));
-    ui.register_handler("frmProjeto.btnNovaCopia_click", aylis::prelude::instances::form_handler(FrmProjeto::btnNovaCopia_click));
-    ui.register_handler("frmProjeto.btnDuplicarCopia_click", aylis::prelude::instances::form_handler(FrmProjeto::btnDuplicarCopia_click));
-    ui.register_handler("frmProjeto.btnRemoverCopia_click", aylis::prelude::instances::form_handler(FrmProjeto::btnRemoverCopia_click));
-    ui.register_handler("frmProjeto.lvCopias_change", aylis::prelude::instances::form_handler(FrmProjeto::lvCopias_change));
-    ui.register_handler("frmProjeto.nbFiltro_change", aylis::prelude::instances::form_handler(FrmProjeto::nbFiltro_change));
-    ui.register_handler("frmProjeto.cbEspelhar_change", aylis::prelude::instances::form_handler(FrmProjeto::cbEspelhar_change));
-    ui.register_handler("frmProjeto.edtCantos_change", aylis::prelude::instances::form_handler(FrmProjeto::edtCantos_change));
-    ui.register_handler("frmProjeto.chkPretoBranco_change", aylis::prelude::instances::form_handler(FrmProjeto::chkPretoBranco_change));
-    ui.register_handler("frmProjeto.btnOutraImagem_click", aylis::prelude::instances::form_handler(FrmProjeto::btnOutraImagem_click));
-    ui.register_handler("frmProjeto.cbDesempenho_change", aylis::prelude::instances::form_handler(FrmProjeto::cbDesempenho_change));
-    ui.register_handler("frmProjeto.btnParar_click", aylis::prelude::instances::form_handler(FrmProjeto::btnParar_click));
-    ui.register_handler("frmProjeto.btnTreinar_click", aylis::prelude::instances::form_handler(FrmProjeto::btnTreinar_click));
-    ui.register_handler("frmProjeto.btnAbrirPasta_click", aylis::prelude::instances::form_handler(FrmProjeto::btnAbrirPasta_click));
-    ui.register_handler("frmProjeto.btnEscolherTeste_click", aylis::prelude::instances::form_handler(FrmProjeto::btnEscolherTeste_click));
-    ui.register_handler("frmProjeto.btnTestarAmostra_click", aylis::prelude::instances::form_handler(FrmProjeto::btnTestarAmostra_click));
-    ui.register_handler("frmProjeto.cbMetricaComp_change", aylis::prelude::instances::form_handler(FrmProjeto::cbMetricaComp_change));
-    ui.register_handler("frmProjeto.cdsTreinos_after_scroll", aylis::prelude::instances::form_handler(FrmProjeto::cdsTreinos_after_scroll));
-    ui.register_handler("frmProjeto.dlgTeste_select", aylis::prelude::instances::form_handler(FrmProjeto::dlgTeste_select));
-    ui.register_handler("frmProjeto.dlgProjeto_select", aylis::prelude::instances::form_handler(FrmProjeto::dlgProjeto_select));
     ui.register_form_class("frmAmbiente", FrmAmbiente::bind);
     ui.register_handler("frmAmbiente.form_show", aylis::prelude::instances::form_handler(FrmAmbiente::form_show));
     ui.register_handler("frmAmbiente.form_close_query", aylis::prelude::instances::form_handler(FrmAmbiente::form_close_query));
@@ -90,4 +79,45 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmAmbiente.btnClaudeDesktop_click", aylis::prelude::instances::form_handler(FrmAmbiente::btnClaudeDesktop_click));
     ui.register_form_class("fraMiniatura", FraMiniatura::bind);
     ui.register_form_class("fraCaixa", FraCaixa::bind);
+    ui.register_form_class("fraDados", FraDados::bind);
+    ui.register_handler("fraDados.btnSalvarProjeto_click", aylis::prelude::instances::form_handler(FraDados::btnSalvarProjeto_click));
+    ui.register_handler("fraDados.btnDesfazerProjeto_click", aylis::prelude::instances::form_handler(FraDados::btnDesfazerProjeto_click));
+    ui.register_handler("fraDados.btnVerificar_click", aylis::prelude::instances::form_handler(FraDados::btnVerificar_click));
+    ui.register_handler("fraDados.btnExcluir_click", aylis::prelude::instances::form_handler(FraDados::btnExcluir_click));
+    ui.register_handler("fraDados.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FraDados::btnAbrirCaminho_click));
+    ui.register_handler("fraDados.btnPastaBase_click", aylis::prelude::instances::form_handler(FraDados::btnPastaBase_click));
+    ui.register_handler("fraDados.rgFormato_change", aylis::prelude::instances::form_handler(FraDados::rgFormato_change));
+    ui.register_handler("fraDados.btnImagens_click", aylis::prelude::instances::form_handler(FraDados::btnImagens_click));
+    ui.register_handler("fraDados.btnAnotacoes_click", aylis::prelude::instances::form_handler(FraDados::btnAnotacoes_click));
+    ui.register_handler("fraDados.btnClasses_click", aylis::prelude::instances::form_handler(FraDados::btnClasses_click));
+    ui.register_handler("fraDados.btnOnnxDir_click", aylis::prelude::instances::form_handler(FraDados::btnOnnxDir_click));
+    ui.register_handler("fraDados.dlgProjeto_select", aylis::prelude::instances::form_handler(FraDados::dlgProjeto_select));
+    ui.register_form_class("fraGaleria", FraGaleria::bind);
+    ui.register_handler("fraGaleria.cbFiltro_change", aylis::prelude::instances::form_handler(FraGaleria::cbFiltro_change));
+    ui.register_handler("fraGaleria.pgGaleria_change", aylis::prelude::instances::form_handler(FraGaleria::pgGaleria_change));
+    ui.register_form_class("fraCopias", FraCopias::bind);
+    ui.register_handler("fraCopias.chkCopias_change", aylis::prelude::instances::form_handler(FraCopias::chkCopias_change));
+    ui.register_handler("fraCopias.btnNovaCopia_click", aylis::prelude::instances::form_handler(FraCopias::btnNovaCopia_click));
+    ui.register_handler("fraCopias.btnDuplicarCopia_click", aylis::prelude::instances::form_handler(FraCopias::btnDuplicarCopia_click));
+    ui.register_handler("fraCopias.btnRemoverCopia_click", aylis::prelude::instances::form_handler(FraCopias::btnRemoverCopia_click));
+    ui.register_handler("fraCopias.lvCopias_change", aylis::prelude::instances::form_handler(FraCopias::lvCopias_change));
+    ui.register_handler("fraCopias.nbFiltro_change", aylis::prelude::instances::form_handler(FraCopias::nbFiltro_change));
+    ui.register_handler("fraCopias.cbEspelhar_change", aylis::prelude::instances::form_handler(FraCopias::cbEspelhar_change));
+    ui.register_handler("fraCopias.edtCantos_change", aylis::prelude::instances::form_handler(FraCopias::edtCantos_change));
+    ui.register_handler("fraCopias.chkPretoBranco_change", aylis::prelude::instances::form_handler(FraCopias::chkPretoBranco_change));
+    ui.register_handler("fraCopias.btnOutraImagem_click", aylis::prelude::instances::form_handler(FraCopias::btnOutraImagem_click));
+    ui.register_form_class("fraTreino", FraTreino::bind);
+    ui.register_handler("fraTreino.cbDesempenho_change", aylis::prelude::instances::form_handler(FraTreino::cbDesempenho_change));
+    ui.register_handler("fraTreino.btnTreinar_click", aylis::prelude::instances::form_handler(FraTreino::btnTreinar_click));
+    ui.register_handler("fraTreino.btnParar_click", aylis::prelude::instances::form_handler(FraTreino::btnParar_click));
+    ui.register_handler("fraTreino.btnAbrirPasta_click", aylis::prelude::instances::form_handler(FraTreino::btnAbrirPasta_click));
+    ui.register_handler("fraTreino.tmTempo_timer", aylis::prelude::instances::form_handler(FraTreino::tmTempo_timer));
+    ui.register_form_class("fraTestar", FraTestar::bind);
+    ui.register_handler("fraTestar.btnEscolherTeste_click", aylis::prelude::instances::form_handler(FraTestar::btnEscolherTeste_click));
+    ui.register_handler("fraTestar.btnTestarAmostra_click", aylis::prelude::instances::form_handler(FraTestar::btnTestarAmostra_click));
+    ui.register_handler("fraTestar.dlgTeste_select", aylis::prelude::instances::form_handler(FraTestar::dlgTeste_select));
+    ui.register_form_class("fraComparar", FraComparar::bind);
+    ui.register_handler("fraComparar.cbMetricaComp_change", aylis::prelude::instances::form_handler(FraComparar::cbMetricaComp_change));
+    ui.register_handler("fraComparar.cdsTreinos_after_scroll", aylis::prelude::instances::form_handler(FraComparar::cdsTreinos_after_scroll));
+    ui.register_form_class("fraZoom", FraZoom::bind);
 }

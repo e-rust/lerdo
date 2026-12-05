@@ -58,9 +58,53 @@ fn run_dir(project: &Project, started: u64) -> PathBuf {
 
 /// Grava como o treino terminou (a situação, o fim e a velocidade do ONNX medida no fim,
 /// `avg_ms`...), para a comparação.
-pub fn write_end(project: &Project, started: u64, status: &str, speed: Option<Value>) {
-    let end = json!({ "status": status, "finished": store::now(), "speed": speed });
+/// `seconds`: quanto ele treinou (sem o tempo que ficou parado).
+pub fn write_end(project: &Project, started: u64, status: &str, speed: Option<Value>, seconds: f64) {
+    let end = json!({ "status": status, "finished": store::now(), "seconds": seconds.round(), "speed": speed });
     let _ = std::fs::write(run_dir(project, started).join(END_FILE), end.to_string());
+}
+
+/// Quanto o último treino concluído levou entre a última época e o fim (gerar e conferir o
+/// ONNX), em segundos.
+pub fn export_seconds(project: &Project) -> Option<u64> {
+    list(project).iter().rev().filter(|r| r.status == "done").find_map(|r| {
+        let end = read_json(&run_dir(project, r.started).join(END_FILE))?.get("finished")?.as_u64()?;
+        let epochs = std::fs::metadata(run_dir(project, r.started).join(METRICS_FILE)).ok()?.modified().ok()?;
+        let epochs = epochs.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+        Some(end.saturating_sub(epochs))
+    })
+}
+
+/// Quanto um treino levou, em segundos. Sem o fim gravado (o app fechou no meio), até a última época.
+pub fn total_seconds(project: &Project, started: u64) -> Option<u64> {
+    let dir = run_dir(project, started);
+    read_json(&dir.join(END_FILE)).and_then(|end| seconds_of(&end, started)).or_else(|| {
+        let last = std::fs::metadata(dir.join(METRICS_FILE)).ok()?.modified().ok()?;
+        Some(last.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs().saturating_sub(started))
+    })
+}
+
+/// O tempo no `run.json` (os de antes de retomar só têm o fim).
+fn seconds_of(end: &Value, started: u64) -> Option<u64> {
+    let seconds = end.get("seconds").and_then(Value::as_f64).map(|s| s as u64);
+    seconds.or_else(|| Some(end.get("finished")?.as_u64()?.saturating_sub(started)))
+}
+
+/// O último treino parou no meio e deixou um ponto para retomar.
+pub fn can_resume(project: &Project) -> bool {
+    project.last_run.as_ref().is_some_and(|run| {
+        let dir = run_dir(project, run.started);
+        matches!(run.status.as_str(), "stopped" | "failed") && (dir.join("last.pt").is_file() || dir.join("train/last.ckpt").is_file())
+    })
+}
+
+/// Um treino retomado refaz as épocas depois da `done`: elas saem das métricas gravadas.
+pub fn keep_epochs(run_dir: &Path, done: f64) {
+    let path = run_dir.join(METRICS_FILE);
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let epoch = |line: &str| serde_json::from_str::<Value>(line).ok()?.get("epoch")?.as_f64();
+    let kept: String = text.lines().filter(|l| epoch(l).is_some_and(|e| e <= done)).map(|l| format!("{l}\n")).collect();
+    let _ = std::fs::write(path, kept);
 }
 
 fn read_json(path: &Path) -> Option<Value> {
@@ -96,7 +140,7 @@ pub fn list(project: &Project) -> Vec<Run> {
                 .and_then(|e| e.get("status")?.as_str().map(str::to_string))
                 .or_else(|| project.last_run.as_ref().filter(|r| r.started == started).map(|r| r.status.clone()))
                 .unwrap_or_default();
-            let seconds = end.as_ref().and_then(|e| e.get("finished")?.as_u64()).map(|f| f.saturating_sub(started));
+            let seconds = end.as_ref().and_then(|e| seconds_of(e, started));
             Some(Run {
                 number: 0,
                 started,
@@ -149,11 +193,10 @@ impl Run {
         }
     }
 
-    /// "#3 · EfficientNet-B0 · 30 ép. · lote 32 · 0,0005": o nome da curva no gráfico (o modelo
-    /// sem o "(equilibrado)", para a legenda caber).
+    /// "#3": o nome da curva no gráfico. A legenda é uma linha só, e o resto (o modelo, as
+    /// épocas, a taxa) está na linha de mesmo número da tabela.
     pub fn title(&self) -> String {
-        let model = self.model.split(" (").next().unwrap_or(&self.model);
-        format!("#{} · {} · {} ép. · lote {} · {}", self.number, model, self.epochs, self.batch, short_number(self.lr))
+        format!("#{}", self.number)
     }
 }
 

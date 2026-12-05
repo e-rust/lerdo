@@ -92,6 +92,15 @@ def precision():
     return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
 
 
+def autocast(device_type: str, dtype, cache_enabled=True):
+    """O autocast do `dtype`; em float32 não há o que converter."""
+    import torch
+
+    if dtype is torch.float32:
+        return torch.autocast(device_type, enabled=False)
+    return torch.autocast(device_type, dtype=dtype, cache_enabled=cache_enabled)
+
+
 def is_rocm() -> bool:
     import torch
 
@@ -126,7 +135,7 @@ def graphed(model, sample, dtype):
             return self.net(x)
 
     buffers = [(b, b.clone()) for b in model.buffers()]  # a gravação roda a rede e mexe nas médias
-    with torch.autocast("cuda", dtype=dtype, cache_enabled=False):
+    with autocast("cuda", dtype, cache_enabled=False):
         shell = torch.cuda.make_graphed_callables(Shell().train(), (sample,))
     with torch.no_grad():
         for buffer, saved in buffers:
@@ -145,7 +154,7 @@ def _rate(model, size, batch, memory_format, dtype, graph) -> tuple[float, float
     call = graphed(net, x, dtype) if graph else net
 
     def step():
-        with torch.autocast("cuda", dtype=dtype, cache_enabled=not graph):
+        with autocast("cuda", dtype, cache_enabled=not graph):
             loss = call(x).float().square().mean()
         optimizer.zero_grad(set_to_none=True)
         loss.backward()

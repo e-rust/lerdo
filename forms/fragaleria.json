@@ -1,0 +1,100 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraGaleria",
+    "caption": "fraGaleria",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyGaleriaTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblFiltro",
+            "text": "Categoria",
+            "width": 76,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbFiltro",
+            "on_change": "cbFiltro_change",
+            "width": 240,
+            "align": "left",
+            "margins": [0, 3, 12, 3]
+          },
+          {
+            "class": "Pagination",
+            "name": "pgGaleria",
+            "length": 1,
+            "on_change": "pgGaleria_change",
+            "width": 380,
+            "align": "right"
+          },
+          {
+            "class": "Label",
+            "name": "lblGaleria",
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPrevia",
+        "width": 460,
+        "align": "right",
+        "margins": [16, 0, 0, 0],
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblPrevia",
+            "text": "Clique numa imagem",
+            "bold": true,
+            "height": 22,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblPreviaDetalhe",
+            "wrap": true,
+            "height": 40,
+            "align": "top",
+            "margins": [0, 2, 0, 8],
+            "style": "muted"
+          },
+          {
+            "class": "Frame",
+            "name": "frPrevia",
+            "form": "fraZoom",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "ScrollBox",
+        "name": "sbGaleria",
+        "align": "client",
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "flowGaleria",
+            "gap": 12,
+            "line_gap": 12,
+            "height": 100,
+            "align": "top"
+          }
+        ]
+      }
+    ]
+  }
+}

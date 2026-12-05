@@ -18,6 +18,16 @@ pub enum Output {
     Exit(Option<i32>),
 }
 
+/// Um número de um evento do worker.
+pub fn num(v: &serde_json::Value, key: &str) -> Option<f64> {
+    v.get(key).and_then(serde_json::Value::as_f64)
+}
+
+/// Um texto de um evento do worker (vazio se não veio).
+pub fn text(v: &serde_json::Value, key: &str) -> String {
+    v.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_string()
+}
+
 /// O processo em andamento (para parar).
 #[derive(Clone)]
 pub struct Process {

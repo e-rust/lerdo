@@ -1,0 +1,669 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraCopias",
+    "caption": "fraCopias",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyCopiasTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkCopias",
+            "text": "Gerar estas cópias no treino",
+            "on_change": "chkCopias_change",
+            "width": 230,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Cada linha da lista gera uma cópia a mais de cada imagem de treino; a validação fica com as imagens como são."
+          },
+          {
+            "class": "Button",
+            "name": "btnNovaCopia",
+            "text": "Nova cópia",
+            "icon": "fluent:add",
+            "width": 130,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "accent",
+            "on_click": "btnNovaCopia_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnDuplicarCopia",
+            "text": "Duplicar",
+            "icon": "fluent:copy",
+            "width": 120,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "on_click": "btnDuplicarCopia_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnRemoverCopia",
+            "text": "Remover",
+            "icon": "fluent:delete",
+            "width": 120,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "style": "outline",
+            "on_click": "btnRemoverCopia_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblCopias",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "ListView",
+        "name": "lvCopias",
+        "items": [],
+        "on_change": "lvCopias_change",
+        "width": 250,
+        "align": "left",
+        "margins": [0, 0, 12, 0]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlFiltros",
+        "width": 330,
+        "align": "left",
+        "margins": [0, 0, 12, 0],
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCopiaSel",
+            "text": "Cópia 1",
+            "bold": true,
+            "height": 24,
+            "align": "top"
+          },
+          {
+            "class": "ScrollBox",
+            "name": "sbFiltros",
+            "align": "client",
+            "margins": [0, 0, -9, 0],
+            "padding": [0, 0, 18, 0],
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyRecorte",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblRecorte",
+                    "text": "Recorte (% de/até)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbRecorteMin",
+                    "value": 100,
+                    "min": 10,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "text": "100",
+                    "width": 84,
+                    "align": "left",
+                    "margins": [0, 0, 6, 0],
+                    "hint": "O menor tamanho que sobra de cada lado. 100 nos dois desliga o recorte."
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbRecorteMax",
+                    "value": 100,
+                    "min": 10,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "text": "100",
+                    "align": "client",
+                    "hint": "O maior tamanho que sobra de cada lado."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyRecorteDe",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblRecorteDe",
+                    "text": "Recortar de",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbRecorteDe",
+                    "items": "Aleatório;Centro;Topo;Base;Esquerda;Direita",
+                    "item_index": 0,
+                    "on_change": "cbEspelhar_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyRecorteProp",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblRecorteProp",
+                    "text": "Proporção",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbRecorteProp",
+                    "items": "Livre;Manter",
+                    "item_index": 0,
+                    "on_change": "cbEspelhar_change",
+                    "align": "client",
+                    "hint": "Livre: a largura e a altura do recorte são sorteadas separadas."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyGirar",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblGirar",
+                    "text": "Girar (graus)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbGirar",
+                    "min": -360,
+                    "max": 360,
+                    "increment": 15,
+                    "decimals": 1,
+                    "on_change": "nbFiltro_change",
+                    "text": "0,0",
+                    "align": "client",
+                    "hint": "Sentido anti-horário. O quadro cresce para a imagem girada caber inteira."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyCantos",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblCantos",
+                    "text": "Cor dos cantos",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtCantos",
+                    "text": "preto",
+                    "placeholder": "preto, branco ou #RRGGBB",
+                    "on_change": "edtCantos_change",
+                    "align": "client",
+                    "hint": "Os cantos que sobram do giro: preto, branco, cinza, vermelho, verde, azul, amarelo ou #RRGGBB (em 90, 180 e 270 não sobra canto)."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyEspelhar",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblEspelhar",
+                    "text": "Espelhar",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbEspelhar",
+                    "items": "Não;Horizontal;Vertical;Os dois",
+                    "item_index": 0,
+                    "on_change": "cbEspelhar_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyBrilho",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblBrilho",
+                    "text": "Brilho (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbBrilho",
+                    "min": -100,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyContraste",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblContraste",
+                    "text": "Contraste (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbContraste",
+                    "min": -100,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lySaturacao",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblSaturacao",
+                    "text": "Saturação (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbSaturacao",
+                    "min": -100,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyMatiz",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblMatiz",
+                    "text": "Matiz (graus)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbMatiz",
+                    "min": -180,
+                    "max": 180,
+                    "increment": 10,
+                    "on_change": "nbFiltro_change",
+                    "align": "client",
+                    "hint": "Gira as cores no círculo de cores (o vermelho vira laranja, amarelo...)."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyGama",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblGama",
+                    "text": "Gama",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbGama",
+                    "value": 1,
+                    "min": 0.2,
+                    "max": 5,
+                    "increment": 0.1,
+                    "decimals": 2,
+                    "on_change": "nbFiltro_change",
+                    "text": "1,00",
+                    "align": "client",
+                    "hint": "1 não muda nada; acima de 1 clareia os tons médios, abaixo escurece."
+                  }
+                ]
+              },
+              {
+                "class": "CheckBox",
+                "name": "chkPretoBranco",
+                "text": "Preto e branco",
+                "on_change": "chkPretoBranco_change",
+                "height": 30,
+                "align": "top",
+                "margins": [0, 4]
+              },
+              {
+                "class": "Layout",
+                "name": "lyDesfoque",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblDesfoque",
+                    "text": "Desfoque (px)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbDesfoque",
+                    "max": 20,
+                    "increment": 0.5,
+                    "decimals": 1,
+                    "on_change": "nbFiltro_change",
+                    "text": "0,0",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyNitidez",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblNitidez",
+                    "text": "Nitidez (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbNitidez",
+                    "max": 300,
+                    "increment": 25,
+                    "on_change": "nbFiltro_change",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyRuido",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblRuido",
+                    "text": "Ruído (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbRuido",
+                    "max": 50,
+                    "decimals": 1,
+                    "on_change": "nbFiltro_change",
+                    "text": "0,0",
+                    "align": "client",
+                    "hint": "Ruído aleatório, como o de uma câmera em pouca luz (muda a cada época)."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyJpeg",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblJpeg",
+                    "text": "JPEG (qualidade)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbJpeg",
+                    "increment": 10,
+                    "on_change": "nbFiltro_change",
+                    "align": "client",
+                    "hint": "Comprime a imagem em JPEG nessa qualidade (0 desliga): os blocos de uma câmera ou de uma foto mandada por mensagem."
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyTamanho",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblTamanho",
+                    "text": "Tamanho (%)",
+                    "width": 130,
+                    "align": "left"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbTamanhoMin",
+                    "value": 100,
+                    "min": 10,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "text": "100",
+                    "width": 84,
+                    "align": "left",
+                    "margins": [0, 0, 6, 0],
+                    "hint": "O menor tamanho da imagem dentro do quadro (o resto fica cinza). 100 nos dois desliga."
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbTamanhoMax",
+                    "value": 100,
+                    "min": 10,
+                    "increment": 5,
+                    "on_change": "nbFiltro_change",
+                    "text": "100",
+                    "align": "client",
+                    "hint": "O maior tamanho da imagem dentro do quadro."
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblFiltrosAjuda",
+                "text": "Os filtros desta linha se somam numa cópia só. O valor neutro (0; gama 1; recorte e tamanho 100) desliga o filtro. A ordem é: recorte, giro, espelho, cores, preto e branco, desfoque, nitidez, ruído, JPEG e tamanho.",
+                "wrap": true,
+                "height": 110,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "style": "muted"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPreviaCopias",
+        "align": "client",
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyPreviaCopiasTopo",
+            "height": 34,
+            "align": "top",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnOutraImagem",
+                "text": "Outra imagem",
+                "icon": "fluent:arrow-shuffle",
+                "width": 150,
+                "align": "right",
+                "style": "outline",
+                "on_click": "btnOutraImagem_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblPreviaCopias",
+                "text": "Prévia",
+                "bold": true,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabControl",
+            "name": "tcPreviaCopias",
+            "align": "client",
+            "margins": [0, 4, 0, 0],
+            "border_color": "#00000000",
+            "children": [
+              {
+                "class": "TabItem",
+                "name": "tabTodas",
+                "caption": "Todas",
+                "padding": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblPreviaCopiasInfo",
+                    "wrap": true,
+                    "height": 40,
+                    "align": "top",
+                    "margins": [0, 2, 0, 8],
+                    "style": "muted"
+                  },
+                  {
+                    "class": "ScrollBox",
+                    "name": "sbPreviaCopias",
+                    "align": "client",
+                    "margins": [0, 0, -9, 0],
+                    "padding": [0, 0, 18, 0],
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "flowPreviaCopias",
+                        "gap": 12,
+                        "line_gap": 12,
+                        "height": 100,
+                        "align": "top"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabAmpliada",
+                "caption": "Ampliada",
+                "padding": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblAmpliada",
+                    "text": "Original",
+                    "bold": true,
+                    "height": 22,
+                    "align": "top"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblAmpliadaInfo",
+                    "wrap": true,
+                    "height": 40,
+                    "align": "top",
+                    "margins": [0, 2, 0, 8],
+                    "style": "muted"
+                  },
+                  {
+                    "class": "Frame",
+                    "name": "frAmpliada",
+                    "form": "fraZoom",
+                    "align": "client"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

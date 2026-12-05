@@ -76,17 +76,26 @@
             ]
           },
           {
-            "class": "ListView",
-            "name": "lvProjetos",
-            "items": [
-              {
-                "title": "Nenhum projeto ainda",
-                "detail": "Clique em Novo projeto para começar."
-              }
-            ],
-            "on_item_click": "lvProjetos_item_click",
+            "class": "Layout",
+            "name": "lyProjetos",
             "align": "client",
-            "style": "flat"
+            "clip_children": true,
+            "children": [
+              {
+                "class": "ListView",
+                "name": "lvProjetos",
+                "items": [
+                  {
+                    "title": "Nenhum projeto ainda",
+                    "detail": "Clique em Novo projeto para começar."
+                  }
+                ],
+                "on_item_click": "lvProjetos_item_click",
+                "align": "client",
+                "margins": -1,
+                "style": "flat"
+              }
+            ]
           }
         ]
       },
@@ -97,36 +106,76 @@
         "padding": 16,
         "children": [
           {
-            "class": "EmptyState",
-            "name": "esVazio",
-            "icon": "fluent:folder-open",
-            "title": "Nenhum projeto aberto",
-            "text": "Escolha um projeto na lista ao lado ou crie um novo.",
-            "action": "Novo projeto",
-            "on_action": "esVazio_action",
+            "class": "TabControl",
+            "name": "tcPaginas",
+            "show_tabs": false,
             "align": "client",
-            "accent_color": "primary"
-          },
-          {
-            "class": "Frame",
-            "name": "frNovo",
-            "form": "frmNovoProjeto",
-            "align": "client",
-            "visible": false
-          },
-          {
-            "class": "Frame",
-            "name": "frProjeto",
-            "form": "frmProjeto",
-            "align": "client",
-            "visible": false
-          },
-          {
-            "class": "Frame",
-            "name": "frAmbiente",
-            "form": "frmAmbiente",
-            "align": "client",
-            "visible": false
+            "padding": 0,
+            "tab_stop": false,
+            "on_key_down": "tcPaginas_key_down",
+            "children": [
+              {
+                "class": "TabItem",
+                "name": "tabVazio",
+                "caption": "Vazio",
+                "padding": 0,
+                "children": [
+                  {
+                    "class": "EmptyState",
+                    "name": "esVazio",
+                    "icon": "fluent:folder-open",
+                    "title": "Nenhum projeto aberto",
+                    "text": "Escolha um projeto na lista ao lado ou crie um novo.",
+                    "action": "Novo projeto",
+                    "on_action": "esVazio_action",
+                    "align": "client",
+                    "accent_color": "primary"
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabNovo",
+                "caption": "Novo projeto",
+                "padding": 0,
+                "children": [
+                  {
+                    "class": "Frame",
+                    "name": "frNovo",
+                    "form": "frmNovoProjeto",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabPaginaProjeto",
+                "caption": "Projeto",
+                "padding": 0,
+                "children": [
+                  {
+                    "class": "Frame",
+                    "name": "frProjeto",
+                    "form": "frmProjeto",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabAmbiente",
+                "caption": "Ambiente",
+                "padding": 0,
+                "children": [
+                  {
+                    "class": "Frame",
+                    "name": "frAmbiente",
+                    "form": "frmAmbiente",
+                    "align": "client"
+                  }
+                ]
+              }
+            ]
           }
         ]
       }

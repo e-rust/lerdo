@@ -1,0 +1,543 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraTreino",
+    "caption": "fraTreino",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "ScrollBox",
+        "name": "sbConfig",
+        "width": 428,
+        "align": "left",
+        "margins": [0, 0, 8, 0],
+        "padding": [0, 0, 18, 0],
+        "children": [
+          {
+            "class": "GroupBox",
+            "name": "gbTreino",
+            "caption": "Treino",
+            "height": 376,
+            "align": "top",
+            "padding": [12, 24, 12, 12],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblModelo",
+                "text": "Modelo",
+                "height": 22,
+                "align": "top"
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbModelo",
+                "height": 34,
+                "align": "top"
+              },
+              {
+                "class": "Layout",
+                "name": "lyEpocasTaxa",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyEpocas",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblEpocas",
+                        "text": "Épocas",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbEpocas",
+                        "value": 30,
+                        "min": 1,
+                        "max": 1000,
+                        "text": "30",
+                        "height": 34,
+                        "align": "top"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyTaxa",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTaxa",
+                        "text": "Taxa de aprendizado",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbTaxa",
+                        "value": 1e-6,
+                        "min": 1e-6,
+                        "max": 1,
+                        "increment": 0.0001,
+                        "decimals": 6,
+                        "text": "0,000001",
+                        "height": 34,
+                        "align": "top"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyTamanhoDisp",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyTamanhoImagem",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTamanhoImagem",
+                        "text": "Tamanho da imagem",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbTamanhoImagem",
+                        "items": "O do modelo",
+                        "item_index": 0,
+                        "height": 34,
+                        "align": "top",
+                        "hint": "O lado da imagem que o modelo recebe. Menor é mais rápido; maior enxerga detalhes pequenos e usa mais memória."
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyDispositivo",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblDispositivo",
+                        "text": "Dispositivo",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbDispositivo",
+                        "items": "Automático;GPU;CPU",
+                        "item_index": 0,
+                        "height": 34,
+                        "align": "top"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyPararValidar",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyParar",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblParar",
+                        "text": "Parar sem melhora (0: não)",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbParar",
+                        "max": 1000,
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Depois de quantas épocas sem melhora o treino para sozinho. 0: vai até a última época."
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyValidar",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblValidar",
+                        "text": "Validar a cada (épocas)",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbValidar",
+                        "value": 1,
+                        "min": 1,
+                        "text": "1",
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Validar menos vezes deixa o treino mais rápido. A última época sempre é validada."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyDesempenho",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyModoDesempenho",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblDesempenho",
+                        "text": "Desempenho",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbDesempenho",
+                        "items": "Automático;Manual",
+                        "item_index": 0,
+                        "on_change": "cbDesempenho_change",
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Automático: o treino escolhe conforme o que a máquina tem livre. Manual: mostra as opções."
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyPrecisao",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblPrecisao",
+                        "text": "Precisão dos cálculos",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbPrecisao",
+                        "items": "16 bits (rápido);32 bits",
+                        "item_index": 0,
+                        "height": 34,
+                        "align": "top",
+                        "hint": "16 bits é mais rápido e usa menos memória. 32 bits, só se o treino der erro ou resultado estranho."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyLoteProcessos",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lyLote",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblLote",
+                        "text": "Imagens por lote",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbLote",
+                        "value": 32,
+                        "min": 1,
+                        "max": 512,
+                        "text": "32",
+                        "height": 34,
+                        "align": "top"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyProcessos",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblProcessos",
+                        "text": "Processos (0: automático)",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbProcessos",
+                        "max": 61,
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Os processos que leem as imagens."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyMemoria",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblMemoria",
+                    "text": "Onde ficam as imagens no treino",
+                    "height": 22,
+                    "align": "top"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbMemoria",
+                    "items": "Automático;Memória da GPU;Memória do computador;Arquivo temporário no disco",
+                    "item_index": 0,
+                    "height": 34,
+                    "align": "top"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lySomarEconomia",
+                "height": 64,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Layout",
+                    "name": "lySomarLotes",
+                    "width": 186,
+                    "align": "left",
+                    "margins": [0, 0, 12, 0],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblSomarLotes",
+                        "text": "Somar lotes",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "NumberBox",
+                        "name": "nbSomarLotes",
+                        "value": 4,
+                        "min": 1,
+                        "max": 64,
+                        "text": "4",
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Quantos lotes o treino soma antes de cada ajuste: imita um lote maior sem usar mais memória. Com poucas imagens, o treino usa 1."
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Layout",
+                    "name": "lyEconomia",
+                    "align": "client",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblEconomia",
+                        "text": "Economizar memória",
+                        "height": 22,
+                        "align": "top"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cbEconomia",
+                        "items": "Não;Sim (mais lento)",
+                        "item_index": 0,
+                        "height": 34,
+                        "align": "top",
+                        "hint": "Usa menos memória da GPU: cabe um lote maior, mas cada passo demora mais."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyAcoes",
+            "height": 40,
+            "align": "top",
+            "margins": [0, 12, 0, 0],
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnTreinar",
+                "text": "Treinar",
+                "icon": "fluent:play",
+                "width": 131,
+                "align": "left",
+                "margins": [0, 0, 8, 0],
+                "style": "accent",
+                "on_click": "btnTreinar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnParar",
+                "text": "Parar",
+                "icon": "fluent:record-stop",
+                "width": 131,
+                "align": "left",
+                "margins": [0, 0, 8, 0],
+                "enabled": false,
+                "style": "outline",
+                "on_click": "btnParar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnAbrirPasta",
+                "text": "Abrir pasta",
+                "icon": "fluent:folder-open",
+                "align": "client",
+                "enabled": false,
+                "style": "outline",
+                "on_click": "btnAbrirPasta_click"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyDireita",
+        "align": "client",
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyProgresso",
+            "height": 76,
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblEtapa",
+                "text": "Pronto para treinar.",
+                "height": 24,
+                "align": "top"
+              },
+              {
+                "class": "ProgressBar",
+                "name": "pbTreino",
+                "max": 1,
+                "align": "top",
+                "margins": [0, 6, 0, 0]
+              },
+              {
+                "class": "Label",
+                "name": "lblTempo",
+                "height": 22,
+                "align": "top",
+                "margins": [0, 4, 0, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyGrafico",
+            "height": 300,
+            "align": "top",
+            "margins": [0, 8, 0, 12],
+            "children": [
+              {
+                "class": "Chart",
+                "name": "chtMetricas",
+                "title": "Métricas por época",
+                "animate": false,
+                "align": "client"
+              },
+              {
+                "class": "Label",
+                "name": "lblComoLer",
+                "left": 12,
+                "top": 8,
+                "width": 160,
+                "height": 30,
+                "hit_test": true
+              },
+              {
+                "class": "Label",
+                "name": "lblLegenda",
+                "width": 10,
+                "height": 10,
+                "visible": false,
+                "hit_test": true,
+                "cursor": "pointer"
+              }
+            ]
+          },
+          {
+            "class": "Memo",
+            "name": "memLog",
+            "read_only": true,
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmTempo",
+        "enabled": false,
+        "on_timer": "tmTempo_timer"
+      }
+    ]
+  }
+}

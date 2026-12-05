@@ -276,12 +276,19 @@ pub enum FormName {
     FrmAmbiente,
     FraMiniatura,
     FraCaixa,
+    FraDados,
+    FraGaleria,
+    FraCopias,
+    FraTreino,
+    FraTestar,
+    FraComparar,
+    FraZoom,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -1187,9 +1194,17 @@ include!("components/classes/Rectangle.rs");
 include!("components/classes/ScrollBox.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
+include!("components/classes/Timer.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/novo_projeto.rs");
 include!("components/forms/projeto.rs");
 include!("components/forms/ambiente.rs");
 include!("components/forms/framiniatura.rs");
 include!("components/forms/fracaixa.rs");
+include!("components/forms/fradados.rs");
+include!("components/forms/fragaleria.rs");
+include!("components/forms/fracopias.rs");
+include!("components/forms/fratreino.rs");
+include!("components/forms/fratestar.rs");
+include!("components/forms/fracomparar.rs");
+include!("components/forms/frazoom.rs");

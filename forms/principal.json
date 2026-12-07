@@ -20,17 +20,43 @@
         "style": "sidebar",
         "children": [
           {
-            "class": "Label",
-            "name": "lblApp",
-            "text": "Lerdo",
+            "class": "Layout",
+            "name": "lyAppTopo",
+            "left": 8,
+            "top": 8,
             "height": 30,
             "align": "top",
-            "style": "title"
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblApp",
+                "text": "Lerdo",
+                "height": 30,
+                "align": "client",
+                "style": "title"
+              },
+              {
+                "class": "Button",
+                "name": "btnAjuda",
+                "icon": "fluent:question-circle",
+                "icon_size": 20,
+                "checkable": true,
+                "left": 8,
+                "top": 8,
+                "width": 32,
+                "align": "right",
+                "padding": 4,
+                "style": "icon",
+                "text_color": "text_muted",
+                "hint": "Ajuda (F1): clique aqui e depois num campo para ver o que ele faz e o que muda ao subir ou baixar o valor.",
+                "on_click": "btnAjuda_click"
+              }
+            ]
           },
           {
             "class": "Label",
             "name": "lblSubtitulo",
-            "text": "Classificação e detecção com o ONNX pronto no fim.",
+            "text": "Treine modelos de imagem e leve o ONNX pronto no fim.",
             "wrap": true,
             "height": 40,
             "align": "top",
@@ -43,9 +69,23 @@
             "icon": "fluent:add",
             "height": 38,
             "align": "top",
-            "margins": [0, 8, 0, 12],
+            "margins": [0, 8],
             "style": "accent",
             "on_click": "btnNovo_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnDatasets",
+            "text": "Datasets prontos",
+            "icon": "fluent:database-search",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [0, 0, 0, 12],
+            "style": "outline",
+            "hint": "Procura bases de imagens prontas, com a licença de cada uma e se pode usar comercialmente.",
+            "on_click": "btnDatasets_click"
           },
           {
             "class": "Panel",
@@ -174,6 +214,156 @@
                     "align": "client"
                   }
                 ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabDatasets",
+                "caption": "Datasets",
+                "children": [
+                  {
+                    "class": "Frame",
+                    "name": "frDatasets",
+                    "form": "frmDatasets",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Popover",
+        "name": "popAjuda",
+        "left": 8,
+        "top": 8,
+        "width": 380,
+        "height": 260,
+        "padding": 14,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblAjudaTitulo",
+            "text": "Label1",
+            "wrap": true,
+            "bold": true,
+            "left": 8,
+            "top": 8,
+            "height": 24,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaTexto",
+            "text": "Label1",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 60,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaMaisTitulo",
+            "text": "Mais alto",
+            "bold": true,
+            "left": 8,
+            "top": 8,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "text_color": "primary"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaMais",
+            "text": "Label1",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 40,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaMenosTitulo",
+            "text": "Mais baixo",
+            "bold": true,
+            "left": 8,
+            "top": 8,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "text_color": "primary"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaMenos",
+            "text": "Label1",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 40,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjudaFaixa",
+            "text": "Label1",
+            "left": 8,
+            "top": 8,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlModoAjuda",
+        "fill": "#00000000",
+        "radius": 0,
+        "width": 1360,
+        "height": 860,
+        "anchors": ["left", "top", "right", "bottom"],
+        "visible": false,
+        "can_focus": true,
+        "border_color": "#00000000",
+        "on_click": "pnlModoAjuda_click",
+        "on_pointer_move": "pnlModoAjuda_pointer_move",
+        "on_key_down": "pnlModoAjuda_key_down",
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlAjudaAlvo",
+            "fill": "primary/10",
+            "radius": 4,
+            "width": 10,
+            "height": 10,
+            "visible": false,
+            "hit_test": false,
+            "border_color": "primary"
+          },
+          {
+            "class": "Panel",
+            "name": "pnlAvisoAjuda",
+            "fill": "text",
+            "radius": 17,
+            "width": 400,
+            "height": 34,
+            "hit_test": false,
+            "border_color": "#00000000",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblModoAjuda",
+                "text": "Clique num campo para ver a ajuda dele. Esc sai.",
+                "h_align": "center",
+                "width": 420,
+                "height": 34,
+                "align": "client",
+                "fill": "text",
+                "text_color": "surface"
               }
             ]
           }

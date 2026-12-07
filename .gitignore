@@ -7,3 +7,8 @@ __pycache__/
 
 # O que o publish do Aylis gera.
 dist/
+
+# runtime\: o Lerdo.exe compilado pela IDE e as DLLs do FFmpeg LGPL, que o Lerdo usa para tirar os
+# quadros dos vídeos. Não versionados (scripts\obter-dependencias.ps1 baixa as DLLs); só o README.
+runtime/*
+!runtime/README.md

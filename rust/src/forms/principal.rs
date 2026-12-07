@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
-use crate::generated::{FraTreino, FrmAmbiente, FrmNovoProjeto, FrmPrincipal, FrmProjeto, ListViewItem};
+use crate::generated::{FraTreino, FrmAmbiente, FrmDatasets, FrmNovoProjeto, FrmPrincipal, FrmProjeto, ListViewItem};
 use crate::{pyenv, session, store};
 
 /// A página mostrada à direita da barra lateral (a ordem das abas do `tcPaginas`, que não
@@ -16,6 +16,7 @@ pub enum Page {
     New,
     Project,
     Env,
+    Datasets,
 }
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
@@ -74,6 +75,39 @@ pub fn agent_stop(ui: &mut Ui) -> Result<serde_json::Value, String> {
 pub fn agent_progress(ui: &mut Ui, id: &str) -> serde_json::Value {
     let id = id.to_string();
     with_main(ui, move |f, ui| f.with_training(ui, move |p, ui| p.agent_progress(ui, &id))).flatten().unwrap_or(serde_json::Value::Null)
+}
+
+/// MCP: um projeto foi criado ou mudou: a lista se atualiza e, se ele está aberto (e sem treino),
+/// a página recarrega com o que foi gravado.
+pub fn agent_project_changed(ui: &mut Ui, id: &str) {
+    let id = id.to_string();
+    with_main(ui, move |f, ui| f.project_changed(ui, &id));
+}
+
+/// Datasets prontos (e o MCP): o projeto criado de um dataset baixado entra na lista e abre.
+pub fn open_new_project(ui: &mut Ui, project: store::Project) {
+    with_main(ui, move |f, ui| f.project_created(ui, project));
+}
+
+/// MCP: as caixas ou as classes de um projeto mudaram. Aberto, a aba Anotar relê e a galeria e a
+/// conferência releem quando outra aba aparecer (sem recarregar a página a cada imagem).
+pub fn agent_annotations_changed(ui: &mut Ui, id: &str) {
+    let id = id.to_string();
+    with_main(ui, move |f, ui| {
+        if f.data.current.as_deref() == Some(id.as_str()) {
+            with_embedded(ui, f.frProjeto.id, |p: &mut FrmProjeto, ui| p.annotations_external(ui));
+        }
+    });
+}
+
+/// O MCP achou as mais duvidosas do projeto: a aba Anotar passa a seguir essa ordem.
+pub fn agent_doubt_order(ui: &mut Ui, id: &str, order: Vec<std::path::PathBuf>) {
+    let id = id.to_string();
+    with_main(ui, move |f, ui| {
+        if f.data.current.as_deref() == Some(id.as_str()) {
+            with_embedded(ui, f.frProjeto.id, move |p: &mut FrmProjeto, ui| p.doubt_order(ui, order));
+        }
+    });
 }
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -181,6 +215,16 @@ impl FrmPrincipal {
         self.with_training(ui, |p, ui| p.agent_start(ui)).unwrap_or_else(|| Err("A página do projeto não abriu.".into()))
     }
 
+    fn project_changed(&mut self, ui: &mut Ui, id: &str) {
+        self.refresh(ui);
+        if self.data.current.as_deref() != Some(id) || session::running_project().is_some() {
+            return;
+        }
+        if let Some(project) = store::list().into_iter().find(|p| p.id == id) {
+            with_embedded(ui, self.frProjeto.id, move |f: &mut FrmProjeto, ui| f.load(ui, project));
+        }
+    }
+
     /// O "Cancelar" do novo projeto: volta ao projeto que estava aberto (ou à página vazia).
     pub fn cancel_new(&mut self, ui: &mut Ui) {
         let page = if self.data.current.is_some() { Page::Project } else { Page::Empty };
@@ -198,7 +242,11 @@ impl FrmPrincipal {
     /// O frmNovoProjeto criou um projeto: atualiza a lista e abre ele.
     pub fn project_created(&mut self, ui: &mut Ui, project: store::Project) {
         self.refresh(ui);
+        let annotate = project.data.skip_unseen && crate::annotate::kind_of(project.task).is_some();
         self.open_project(ui, project);
+        if annotate {
+            with_embedded(ui, self.frProjeto.id, |f: &mut FrmProjeto, ui| f.start_annotating(ui));
+        }
     }
 
     pub fn btnNovo_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
@@ -270,10 +318,54 @@ impl FrmPrincipal {
     /// chegam ao TabControl.
     pub fn tcPaginas_key_down(&mut self, ui: &mut Ui, sender: crate::generated::TabControl, value: aylis::prelude::KeyEvent) -> Result<(), String> {
         let _ = sender;
+        if value.key == Key::F(1) {
+            crate::help::set_mode(ui, true);
+            ui.suppress_key();
+            return Ok(());
+        }
         let arrow = matches!(value.key, Key::Left | Key::Right);
         if arrow || (value.key == Key::Tab && value.modifiers.ctrl) {
             ui.suppress_key();
         }
         Ok(())
+    }
+
+    /// O "?" da barra lateral: liga (ou desliga) o modo de ajuda.
+    pub fn btnAjuda_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        let on = !crate::help::in_mode(ui);
+        crate::help::set_mode(ui, on);
+    }
+
+    /// O clique no modo de ajuda: o cartão do campo sob o mouse (o campo não recebe o clique).
+    pub fn pnlModoAjuda_click(&mut self, ui: &mut Ui, sender: crate::generated::Panel) {
+        let _ = sender;
+        match ui.click_pointer() {
+            Some(p) if p.button == PointerButton::Primary => crate::help::pick(ui, p.form_position),
+            _ => crate::help::set_mode(ui, false),
+        }
+    }
+
+    /// O mouse no modo de ajuda: destaca o campo que tem ajuda.
+    pub fn pnlModoAjuda_pointer_move(&mut self, ui: &mut Ui, sender: crate::generated::Panel, value: aylis::prelude::PointerEvent) {
+        let _ = sender;
+        crate::help::hover(ui, value.position);
+    }
+
+    /// Esc (ou o F1 de novo) sai do modo de ajuda.
+    pub fn pnlModoAjuda_key_down(&mut self, ui: &mut Ui, sender: crate::generated::Panel, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        let _ = sender;
+        if matches!(value.key, Key::Escape | Key::F(1)) {
+            crate::help::set_mode(ui, false);
+            ui.suppress_key();
+        }
+        Ok(())
+    }
+
+    /// Datasets prontos: a busca de bases de imagens, com a licença de cada uma.
+    pub fn btnDatasets_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.show_page(ui, Page::Datasets);
+        with_embedded(ui, self.frDatasets.id, |f: &mut FrmDatasets, ui| f.enter(ui));
     }
 }

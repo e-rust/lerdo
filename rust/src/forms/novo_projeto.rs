@@ -5,7 +5,7 @@
 use aylis::prelude::*;
 
 use crate::generated::{FrmNovoProjeto, FrmPrincipal};
-use crate::store::{AnnFormat, DataSource, Project, Task};
+use crate::store::{AnnFormat, DataKind, DataSource, Project, Task};
 
 /// Qual campo o diálogo aberto vai preencher.
 #[derive(Clone, Copy, Default)]
@@ -41,31 +41,73 @@ impl FrmNovoProjeto {
         self.show_format(ui);
     }
 
+    /// A tarefa escolhida (os itens do `rgTipo` estão na ordem de `Task::ALL`).
     fn task(&self, ui: &Ui) -> Task {
-        if self.rgTipo.item_index(ui) == 1 { Task::Detection } else { Task::Classification }
+        usize::try_from(self.rgTipo.item_index(ui)).ok().and_then(|i| Task::ALL.get(i).copied()).unwrap_or(Task::Classification)
     }
 
     fn format(&self, ui: &Ui) -> AnnFormat {
         if self.rgFormato.item_index(ui) == 1 { AnnFormat::Coco } else { AnnFormat::Yolo }
     }
 
+    /// "Anotar no Lerdo": só a pasta das imagens; as caixas e as classes nascem na aba Anotar.
+    fn annotate_here(&self, ui: &Ui) -> bool {
+        self.rgFormato.item_index(ui) == 2
+    }
+
     fn show_task(&mut self, ui: &mut Ui) {
-        let detection = self.task(ui) == Task::Detection;
-        self.lyClassificacao.set_visible(ui, !detection);
-        self.lyDeteccao.set_visible(ui, detection);
-        self.pnlCartao.set_height(ui, if detection { 520.0 } else { 360.0 });
+        let task = self.task(ui);
+        self.lblTipoDescricao.set_text(ui, task.describe());
+        let kind = task.data();
+        let folder = matches!(kind, DataKind::Folders | DataKind::Videos);
+        self.lyClassificacao.set_visible(ui, folder);
+        self.lyDeteccao.set_visible(ui, !folder);
+        let (base, tip) = task.folder_texts();
+        self.lblPastaBase.set_text(ui, base);
+        self.lblDicaClassificacao.set_text(ui, tip);
+        // Com o CSV, a linha do formato e a dos nomes das classes somem.
+        self.show_format(ui);
     }
 
     /// YOLO pede a pasta dos .txt e o arquivo de nomes; COCO, só o .json.
+    /// Com "Anotar no Lerdo", a linha das anotações vira um aviso e a dos nomes some.
     fn show_format(&mut self, ui: &mut Ui) {
+        let task = self.task(ui);
+        let kind = task.data();
+        let csv = kind == DataKind::Csv;
         let coco = self.format(ui) == AnnFormat::Coco;
-        self.lblAnotacoes.set_text(
+        let here = !csv && self.annotate_here(ui);
+        self.rgFormato.set_visible(ui, !csv);
+        let (label, placeholder) = task.annotation_texts(coco);
+        if here {
+            let text = match task {
+                Task::Detection => "As caixas e as classes ficam na pasta do projeto: a aba Anotar abre ao criar.",
+                Task::Segmentation => "Os contornos e as classes ficam na pasta do projeto: a aba Anotar abre ao criar.",
+                Task::Keypoints => "Os objetos, os pontos e as classes ficam na pasta do projeto (os pontos no data.yaml): a aba Anotar abre ao criar.",
+                _ => "A anotação dentro do Lerdo vale para a detecção, a segmentação e os pontos-chave.",
+            };
+            self.lblAnotacoes.set_text(ui, text);
+        } else {
+            self.lblAnotacoes.set_text(ui, label);
+        }
+        self.edtAnotacoes.set_placeholder(ui, placeholder);
+        self.lyAnotacoes.set_visible(ui, !here);
+        self.lblClasses.set_visible(ui, !coco && !csv && !here);
+        self.lyClasses.set_visible(ui, !coco && !csv && !here);
+        // As alturas seguem as linhas à vista (cada linha: o rótulo e o campo, 68).
+        let detection = match (kind, here) {
+            (DataKind::Csv, _) => 150.0,
+            (_, true) => 170.0,
+            _ => 270.0,
+        };
+        self.lyDeteccao.set_height(ui, detection);
+        self.pnlCartao.set_height(
             ui,
-            if coco { "Arquivo COCO (.json) com os retângulos" } else { "Pasta dos .txt (vazio: junto das imagens ou na pasta labels ao lado)" },
+            match kind {
+                DataKind::Folders | DataKind::Videos => 414.0,
+                _ => 304.0 + detection,
+            },
         );
-        self.edtAnotacoes.set_placeholder(ui, if coco { "C:\\dados\\anotacoes.json" } else { "Opcional" });
-        self.lblClasses.set_visible(ui, !coco);
-        self.lyClasses.set_visible(ui, !coco);
     }
 
     fn pick_folder(&mut self, ui: &mut Ui, target: Target) {
@@ -87,18 +129,37 @@ impl FrmNovoProjeto {
         let task = self.task(ui);
         let text = |e: crate::generated::Edit, ui: &Ui| e.text(ui).trim().trim_matches('"').to_string();
         let mut data = DataSource::default();
-        match task {
-            Task::Classification => {
+        match task.data() {
+            DataKind::Folders => {
                 data.dir = text(self.edtPastaBase, ui);
                 if !std::path::Path::new(&data.dir).is_dir() {
                     return Err("Escolha a pasta base com as categorias.".into());
                 }
             }
-            Task::Detection => {
+            DataKind::Videos => {
+                data.dir = text(self.edtPastaBase, ui);
+                if !std::path::Path::new(&data.dir).is_dir() {
+                    return Err("Escolha a pasta dos vídeos.".into());
+                }
+            }
+            DataKind::Csv => {
+                data.images = text(self.edtImagens, ui);
+                data.annotations = text(self.edtAnotacoes, ui);
+                data.check(task)?;
+            }
+            DataKind::Annotated => {
                 data.format = self.format(ui);
                 data.images = text(self.edtImagens, ui);
                 if !std::path::Path::new(&data.images).is_dir() {
                     return Err("Escolha a pasta das imagens.".into());
+                }
+                if self.annotate_here(ui) {
+                    if crate::annotate::kind_of(task).is_none() {
+                        return Err("A anotação dentro do Lerdo vale para a detecção, a segmentação e os pontos-chave.".into());
+                    }
+                    let mut project = Project::new(name, task, data);
+                    crate::annotate::prepare_new(&mut project)?;
+                    return self.created(ui, project);
                 }
                 let annotations = text(self.edtAnotacoes, ui);
                 match data.format {
@@ -115,11 +176,14 @@ impl FrmNovoProjeto {
                 }
             }
         }
-        let project = Project::new(name, task, data);
+        self.created(ui, Project::new(name, task, data))
+    }
+
+    /// Grava o projeto novo e avisa a janela principal (que o abre).
+    fn created(&mut self, ui: &mut Ui, project: Project) -> Result<(), String> {
         project.save()?;
         if let Some(owner) = self.data.owner {
-            let created = project.clone();
-            ui.with_form(owner, move |f: &mut FrmPrincipal, ui| f.project_created(ui, created));
+            ui.with_form(owner, move |f: &mut FrmPrincipal, ui| f.project_created(ui, project));
         }
         Ok(())
     }
@@ -146,7 +210,7 @@ impl FrmNovoProjeto {
 
     pub fn btnAnotacoes_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
-        if self.format(ui) == AnnFormat::Coco {
+        if self.format(ui) == AnnFormat::Coco || self.task(ui).data() == DataKind::Csv {
             self.pick_file(ui, Target::Annotations);
         } else {
             self.pick_folder(ui, Target::Labels);
@@ -192,3 +256,4 @@ impl FrmNovoProjeto {
         }
     }
 }
+

@@ -1,0 +1,23 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraPonto",
+    "caption": "fraPonto",
+    "width": 12,
+    "height": 12,
+    "hit_test": false,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Ellipse",
+        "name": "elpPonto",
+        "fill": "primary",
+        "stroke": "#FFFFFF",
+        "stroke_width": 1.5,
+        "align": "client",
+        "hit_test": false
+      }
+    ]
+  }
+}

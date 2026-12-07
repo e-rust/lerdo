@@ -1,0 +1,505 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraAnotar",
+    "transparent": true,
+    "width": 1156,
+    "height": 660,
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyAnotarTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnAnterior",
+            "text": "Anterior",
+            "icon": "fluent:chevron-left",
+            "width": 120,
+            "align": "left",
+            "style": "outline",
+            "hint": "A imagem anterior (A ou seta para a esquerda).",
+            "on_click": "btnAnterior_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnProxima",
+            "text": "Próxima",
+            "icon": "fluent:chevron-right",
+            "width": 120,
+            "align": "left",
+            "margins": [8, 0, 0, 0],
+            "style": "outline",
+            "hint": "A próxima imagem (D ou seta para a direita).",
+            "on_click": "btnProxima_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnProximaNaoAnotada",
+            "text": "Próxima não anotada",
+            "icon": "fluent:next",
+            "width": 200,
+            "align": "left",
+            "margins": [8, 0, 0, 0],
+            "hint": "Pula para a próxima imagem que ainda não foi vista (N).",
+            "on_click": "btnProximaNaoAnotada_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSemObjetos",
+            "text": "Sem objetos",
+            "icon": "fluent:checkmark",
+            "width": 150,
+            "align": "right",
+            "style": "outline",
+            "hint": "Marca esta imagem como vista e sem nenhum objeto (E). Ela entra no treino como exemplo do que não é nenhuma classe.",
+            "on_click": "btnSemObjetos_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblPosicao",
+            "align": "client",
+            "margins": [16, 0, 12, 0],
+            "style": "muted"
+          },
+          {
+            "class": "Button",
+            "name": "btnSugerir",
+            "text": "Sugerir",
+            "icon": "fluent:sparkle",
+            "left": 8,
+            "top": 8,
+            "width": 120,
+            "align": "right",
+            "margins": [8, 0],
+            "style": "outline",
+            "hint": "Pede caixas sugeridas para esta imagem e para as próximas ainda não vistas (S). Elas aparecem tracejadas: clique numa para aceitar, ou Aceitar todas (Enter). Nada é gravado sem aceitar. De onde vêm (o modelo do projeto, OWLv2 ou Grounding DINO) e quantas imagens: na aba Avançado, \"Sugestões na anotação\".",
+            "on_click": "btnSugerir_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnDuvidosas",
+            "icon": "fluent:question-circle",
+            "left": 8,
+            "top": 8,
+            "width": 40,
+            "align": "right",
+            "margins": [8, 0],
+            "style": "outline",
+            "hint": "Duvidosas (aprendizado ativo): o modelo do projeto olha as imagens ainda não vistas e põe as mais duvidosas primeiro (as caixas com a confiança perto de 50%). Depois, \"Próxima não anotada\" segue essa ordem. Anotar as duvidosas ensina mais por imagem. Precisa de um treino pronto.",
+            "on_click": "btnDuvidosas_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnAssistida",
+            "icon": "fluent:wand",
+            "checkable": true,
+            "auto_check": false,
+            "left": 8,
+            "top": 8,
+            "width": 40,
+            "align": "right",
+            "margins": [8, 0],
+            "style": "outline",
+            "hint": "Anotação assistida: com a varinha ligada, clique no objeto e o SAM faz o contorno (ou a caixa justa). Clique de novo para incluir uma parte, Shift+clique para tirar; arraste para dar uma caixa em volta. Enter aceita, Esc limpa. O modelo (Avançado, \"Anotação\") vem do Hugging Face na primeira vez.",
+            "on_click": "btnAssistida_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnDesfazer",
+            "icon": "fluent:arrow-undo",
+            "left": 8,
+            "top": 8,
+            "width": 40,
+            "align": "left",
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "style": "outline",
+            "hint": "Desfaz a última mudança nas caixas (Ctrl+Z), mesmo de outra imagem: ela volta à vista.",
+            "on_click": "btnDesfazer_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnRefazer",
+            "icon": "fluent:arrow-redo",
+            "left": 8,
+            "top": 8,
+            "width": 40,
+            "align": "left",
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "style": "outline",
+            "hint": "Refaz o que foi desfeito (Ctrl+Y ou Ctrl+Shift+Z).",
+            "on_click": "btnRefazer_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlAnotarLado",
+        "width": 290,
+        "align": "right",
+        "margins": [16, 0, 0, 0],
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblClassesTitulo",
+            "text": "Classes",
+            "bold": true,
+            "height": 22,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblClassesDica",
+            "text": "A escolhida vale para as caixas novas (ou as teclas 1 a 9). Com uma caixa selecionada, troca a dela.",
+            "wrap": true,
+            "height": 36,
+            "align": "top",
+            "margins": [0, 0, 0, 6],
+            "style": "muted"
+          },
+          {
+            "class": "ListBox",
+            "name": "lbClasses",
+            "on_change": "lbClasses_change",
+            "height": 120,
+            "align": "top"
+          },
+          {
+            "class": "Layout",
+            "name": "lyNovaClasse",
+            "height": 34,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnAdicionarClasse",
+                "text": "Adicionar",
+                "icon": "fluent:add",
+                "width": 104,
+                "align": "right",
+                "hint": "Acrescenta a classe com o nome do campo ao lado (Enter também).",
+                "on_click": "btnAdicionarClasse_click"
+              },
+              {
+                "class": "Edit",
+                "name": "edtClasse",
+                "placeholder": "Nome da classe",
+                "align": "client",
+                "margins": [0, 0, 8, 0],
+                "on_key_down": "edtClasse_key_down"
+              }
+            ]
+          },
+          {
+            "class": "Button",
+            "name": "btnRenomearClasse",
+            "text": "Renomear a escolhida",
+            "icon": "fluent:rename",
+            "align": "top",
+            "margins": [0, 6, 0, 0],
+            "style": "outline",
+            "hint": "Troca o nome da classe escolhida pelo do campo acima. As caixas guardam o número da classe: nenhuma muda.",
+            "on_click": "btnRenomearClasse_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblPergunta",
+            "text": "Em inglês, para as sugestões por texto:",
+            "left": 8,
+            "top": 8,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "hit_test": true,
+            "style": "muted",
+            "tag_string": "annotate.prompt"
+          },
+          {
+            "class": "Layout",
+            "name": "lyPergunta",
+            "left": 8,
+            "top": 8,
+            "height": 32,
+            "align": "top",
+            "children": [
+              {
+                "class": "Edit",
+                "name": "edtPergunta",
+                "placeholder": "ex.: car, person, red apple",
+                "on_change": "edtPergunta_change",
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "hint": "O que a classe escolhida é, em inglês, para o OWLv2 e o Grounding DINO acharem (eles só entendem inglês). Vazio: o nome da classe. Seja concreto (\"red apple\", \"hard hat\"); não muda o treino.",
+                "tag_string": "annotate.prompt"
+              },
+              {
+                "class": "Button",
+                "name": "btnMedir",
+                "text": "Medir",
+                "icon": "fluent:data-bar-vertical",
+                "left": 8,
+                "top": 8,
+                "width": 88,
+                "align": "right",
+                "margins": [6, 0, 0, 0],
+                "style": "outline",
+                "hint": "Mede a fonte das sugestões (Avançado, \"Sugestões na anotação\") nas imagens que você já anotou: quantas sugestões estão certas, quantas caixas ela acha e qual confiança mínima acerta mais. Use para escolher a fonte, a confiança e a pergunta em inglês pelo número. Não grava nada.",
+                "on_click": "btnMedir_click"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyPontos",
+            "left": 8,
+            "top": 8,
+            "height": 212,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "visible": false,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblPontosTitulo",
+                "text": "Pontos de cada objeto",
+                "left": 8,
+                "top": 8,
+                "height": 22,
+                "align": "top"
+              },
+              {
+                "class": "ListBox",
+                "name": "lbPontos",
+                "on_change": "lbPontos_change",
+                "left": 8,
+                "top": 8,
+                "height": 100,
+                "align": "top",
+                "hint": "Os pontos do objeto selecionado. O escolhido é o que o próximo clique na imagem marca (depois passa ao seguinte que falta). V: visível ou escondido; X: tira o ponto."
+              },
+              {
+                "class": "Layout",
+                "name": "lyNovoPonto",
+                "left": 8,
+                "top": 8,
+                "height": 34,
+                "align": "top",
+                "margins": [0, 6, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnRenomearPonto",
+                    "icon": "fluent:rename",
+                    "left": 8,
+                    "top": 8,
+                    "width": 36,
+                    "align": "right",
+                    "margins": [6, 0, 0, 0],
+                    "style": "outline",
+                    "hint": "Troca o nome do ponto escolhido pelo do campo ao lado. As posições já marcadas não mudam.",
+                    "on_click": "btnRenomearPonto_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnAdicionarPonto",
+                    "icon": "fluent:add",
+                    "left": 8,
+                    "top": 8,
+                    "width": 36,
+                    "align": "right",
+                    "margins": [6, 0, 0, 0],
+                    "hint": "Acrescenta um ponto no fim (Enter também). Os objetos já anotados ficam com ele em falta. Um ponto não sai depois: renomeie.",
+                    "on_click": "btnAdicionarPonto_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtPonto",
+                    "placeholder": "Nome do ponto",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "on_key_down": "edtPonto_key_down"
+                  }
+                ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyEsqueleto",
+                "left": 8,
+                "top": 8,
+                "height": 34,
+                "align": "top",
+                "margins": [0, 6, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnEsqueleto",
+                    "text": "Ligar",
+                    "icon": "fluent:link",
+                    "left": 8,
+                    "top": 8,
+                    "width": 88,
+                    "align": "right",
+                    "margins": [6, 0, 0, 0],
+                    "style": "outline",
+                    "hint": "Grava as ligações do esqueleto (as linhas entre os pontos), pelos números: 1-2, 2-3. Só para desenhar e para o espelho das cópias.",
+                    "on_click": "btnEsqueleto_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtEsqueleto",
+                    "placeholder": "Esqueleto: 1-2, 2-3",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "on_key_down": "edtEsqueleto_key_down"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblCaixasTitulo",
+            "text": "Caixas desta imagem",
+            "bold": true,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 16, 0, 0]
+          },
+          {
+            "class": "ListBox",
+            "name": "lbCaixas",
+            "on_change": "lbCaixas_change",
+            "height": 110,
+            "align": "top"
+          },
+          {
+            "class": "Button",
+            "name": "btnApagarCaixa",
+            "text": "Apagar a caixa",
+            "icon": "fluent:delete",
+            "align": "top",
+            "margins": [0, 6, 0, 0],
+            "style": "outline",
+            "hint": "Apaga a caixa selecionada (Delete).",
+            "on_click": "btnApagarCaixa_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblAtalhos",
+            "text": "Arraste na imagem para desenhar uma caixa. Clique numa caixa para selecionar; arraste o miolo para mover e as bordas para mudar o tamanho.\nRoda do mouse: zoom. Botão direito arrastando: mover a imagem. Dois cliques fora das caixas: a imagem inteira.\nTeclas: 1 a 9 classe · Delete apaga · Ctrl+Z/Ctrl+Y: desfazer/refazer · A/D ou setas: anterior/próxima · N: próxima não anotada · E: sem objetos · S: sugerir · Enter: aceitar as sugeridas · Esc: solta a seleção.",
+            "wrap": true,
+            "align": "client",
+            "margins": [0, 14, 0, 0],
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyEsquerda",
+        "left": 8,
+        "top": 8,
+        "align": "client",
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lySugestoes",
+            "left": 8,
+            "top": 8,
+            "height": 60,
+            "align": "top",
+            "margins": [0, 0, 0, 8],
+            "visible": false,
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnAceitarSugestoes",
+                "text": "Aceitar todas",
+                "icon": "fluent:checkmark",
+                "left": 8,
+                "top": 8,
+                "width": 150,
+                "align": "right",
+                "margins": [0, 8],
+                "style": "primary",
+                "hint": "Grava as caixas sugeridas desta imagem como anotação (Enter). Clicar numa caixa tracejada aceita só ela. Depois, corrija o que precisar.",
+                "on_click": "btnAceitarSugestoes_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnDescartarSugestoes",
+                "text": "Descartar",
+                "icon": "fluent:dismiss",
+                "left": 8,
+                "top": 8,
+                "width": 120,
+                "align": "right",
+                "margins": [0, 8, 8, 8],
+                "style": "outline",
+                "hint": "Some com as sugestões desta imagem (ou para o pedido, se ainda está rodando).",
+                "on_click": "btnDescartarSugestoes_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblSugestoes",
+                "wrap": true,
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "margins": [0, 0, 12, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblDicaAnotar",
+            "wrap": true,
+            "height": 36,
+            "align": "bottom",
+            "margins": [0, 8, 0, 0],
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyArea",
+            "align": "client",
+            "hit_test": true,
+            "clip_children": true,
+            "captures_wheel": true,
+            "captures_gesture": true,
+            "can_focus": true,
+            "captures_zoom_wheel": true,
+            "cursor": "crosshair",
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyFolha",
+                "children": [
+                  {
+                    "class": "Image",
+                    "name": "imgFoto",
+                    "align": "client",
+                    "hit_test": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

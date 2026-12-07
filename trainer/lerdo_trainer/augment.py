@@ -121,19 +121,33 @@ def size_factor(recipe: dict, rng=random) -> float:
     return rng.uniform(recipe["size_min"], recipe["size_max"]) / 100 if recipe["size_min"] < 100 else 1.0
 
 
+def _shrunk(image: Image.Image, factor: float) -> tuple[Image.Image, int, int, float, float]:
+    """A imagem reduzida a `factor` no centro do mesmo quadro: o quadro, o deslocamento e a escala."""
+    w, h = image.size
+    nw, nh = max(1, round(w * factor)), max(1, round(h * factor))
+    left, top = (w - nw) // 2, (h - nh) // 2
+    canvas = Image.new("RGB", (w, h), (PAD_GRAY,) * 3)
+    canvas.paste(image.convert("RGB").resize((nw, nh), Image.BICUBIC), (left, top))
+    return canvas, left, top, nw / w, nh / h
+
+
 def shrink(image: Image.Image, recipe: dict, rng=random, boxes=()) -> tuple[Image.Image, list]:
     """O último filtro: a imagem menor no centro do mesmo quadro, com as caixas `(classe, x, y, w, h)`
     em pixels levadas junto."""
     factor = size_factor(normalize(recipe), rng)
     if factor >= 1:
         return image, list(boxes)
-    w, h = image.size
-    nw, nh = max(1, round(w * factor)), max(1, round(h * factor))
-    left, top = (w - nw) // 2, (h - nh) // 2
-    canvas = Image.new("RGB", (w, h), (PAD_GRAY,) * 3)
-    canvas.paste(image.convert("RGB").resize((nw, nh), Image.BICUBIC), (left, top))
-    sx, sy = nw / w, nh / h
+    canvas, left, top, sx, sy = _shrunk(image, factor)
     return canvas, [(c, left + x * sx, top + y * sy, bw * sx, bh * sy) for c, x, y, bw, bh in boxes]
+
+
+def shrink_shapes(image: Image.Image, recipe: dict, rng=random, shapes=()) -> tuple[Image.Image, list]:
+    """O `shrink` com as formas (veja `map_shapes`): os contornos e os pontos encolhem junto."""
+    factor = size_factor(normalize(recipe), rng)
+    if factor >= 1:
+        return image, list(shapes)
+    canvas, left, top, sx, sy = _shrunk(image, factor)
+    return canvas, map_shapes(shapes, lambda x, y: (left + x * sx, top + y * sy))
 
 
 def recipes(copies) -> list[dict]:
@@ -248,35 +262,146 @@ def transform_boxes(boxes, size: tuple[int, int], new_size: tuple[int, int], rec
     No giro cada caixa vira o retângulo que contém os quatro cantos dela girados: num ângulo
     que não é múltiplo de 90° ela fica um pouco maior que o objeto (o formato só tem caixa reta).
     """
+    move = point_mapper(size, new_size, recipe, crop)
+    nw, nh = new_size
+    out = []
+    for cls, x, y, bw, bh in boxes:
+        corners = [move(x, y), move(x + bw, y), move(x, y + bh), move(x + bw, y + bh)]
+        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+        x0, y0 = max(0.0, min(xs)), max(0.0, min(ys))
+        x1, y1 = min(float(nw), max(xs)), min(float(nh), max(ys))
+        if x1 - x0 < 1 or y1 - y0 < 1:
+            continue
+        out.append((cls, x0, y0, x1 - x0, y1 - y0))
+    return out
+
+
+def point_mapper(size: tuple[int, int], new_size: tuple[int, int], recipe: dict, crop=None):
+    """A função `(x, y) -> (x, y)` que leva um ponto em pixels para a imagem da receita: o
+    recorte `crop`, o giro (com o quadro que cresce, como em `apply`) e o espelho."""
     r = normalize(recipe)
+    ox, oy = (crop[0], crop[1]) if crop else (0, 0)
     if crop:
-        boxes = [(c, x - crop[0], y - crop[1], bw, bh) for c, x, y, bw, bh in boxes]
         size = (crop[2] - crop[0], crop[3] - crop[1])
     w, h = size
     nw, nh = new_size
     cx, cy, ncx, ncy = w / 2, h / 2, nw / 2, nh / 2
     rad = math.radians(r["rotate"])
     cos, sin = math.cos(rad), math.sin(rad)
+    mirror_x, mirror_y = r["flip"] in ("h", "hv"), r["flip"] in ("v", "hv")
 
-    def turn(x, y):
+    def move(x, y):
         # Anti-horário na tela (o y cresce para baixo): a direita vai para cima.
-        dx, dy = x - cx, y - cy
-        return ncx + dx * cos + dy * sin, ncy - dx * sin + dy * cos
+        dx, dy = x - ox - cx, y - oy - cy
+        x, y = ncx + dx * cos + dy * sin, ncy - dx * sin + dy * cos
+        return (nw - x if mirror_x else x), (nh - y if mirror_y else y)
 
+    return move
+
+
+def mirrors(recipe: dict) -> bool:
+    """A receita espelha a imagem (troca a esquerda com a direita dos objetos).
+
+    O espelho nos dois sentidos é um giro de 180°: os lados ficam onde estavam.
+    """
+    return normalize(recipe)["flip"] in ("h", "v")
+
+
+# As formas da segmentação e dos pontos-chave: um dict por objeto, em pixels, com `cls`, `box`
+# (x, y, w, h), `polygons` (os contornos, cada um uma lista de (x, y); `None` na detecção por
+# pontos) e `keypoints` (uma lista de (x, y, v), v = 0 ausente, 1 escondido, 2 visível; `None`
+# na segmentação).
+
+
+def _clip_polygon(points: list, x0: float, y0: float, x1: float, y1: float) -> list:
+    """O contorno cortado no retângulo (Sutherland–Hodgman): o pedaço que sai da imagem some, e
+    não fica achatado na borda."""
+    def cut(points, inside, cross):
+        out = []
+        for i, current in enumerate(points):
+            previous = points[i - 1]
+            if inside(current):
+                if not inside(previous):
+                    out.append(cross(previous, current))
+                out.append(current)
+            elif inside(previous):
+                out.append(cross(previous, current))
+        return out
+
+    def at_x(edge):
+        return lambda p, q: (edge, p[1] + (q[1] - p[1]) * (edge - p[0]) / (q[0] - p[0]))
+
+    def at_y(edge):
+        return lambda p, q: (p[0] + (q[0] - p[0]) * (edge - p[1]) / (q[1] - p[1]), edge)
+
+    for inside, cross in ((lambda p: p[0] >= x0, at_x(x0)), (lambda p: p[0] <= x1, at_x(x1)),
+                          (lambda p: p[1] >= y0, at_y(y0)), (lambda p: p[1] <= y1, at_y(y1))):
+        if not points:
+            break
+        points = cut(points, inside, cross)
+    return points
+
+
+def polygon_area(points: list) -> float:
+    """A área do contorno (a fórmula do laço)."""
+    return abs(sum(points[i - 1][0] * p[1] - p[0] * points[i - 1][1] for i, p in enumerate(points))) / 2
+
+
+def map_shapes(shapes, move, bounds=None, swap=None) -> list:
+    """As formas com cada ponto levado por `move(x, y)`.
+
+    `bounds` (x0, y0, x1, y1): os contornos são cortados nele, e o ponto-chave que cai fora vira
+    ausente (v = 0); a forma que some inteira sai da lista. `swap`: a troca dos pontos-chave no
+    espelho (`swap[i]` é o ponto que vai para o lugar `i`: o olho direito vira o esquerdo).
+    A caixa sai dos contornos levados (justa no objeto, mesmo girado); sem contorno, ela é o
+    retângulo que contém os quatro cantos levados.
+    """
     out = []
-    for cls, x, y, bw, bh in boxes:
-        corners = [turn(x, y), turn(x + bw, y), turn(x, y + bh), turn(x + bw, y + bh)]
-        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-        x0, y0 = max(0.0, min(xs)), max(0.0, min(ys))
-        x1, y1 = min(float(nw), max(xs)), min(float(nh), max(ys))
+    for shape in shapes:
+        polygons, keypoints = shape.get("polygons"), shape.get("keypoints")
+        if polygons is not None:
+            moved = [[move(x, y) for x, y in poly] for poly in polygons]
+            if bounds:
+                moved = [_clip_polygon(poly, *bounds) for poly in moved]
+            moved = [poly for poly in moved if len(poly) >= 3 and polygon_area(poly) >= 0.5]
+            if not moved:
+                continue
+            xs = [p[0] for poly in moved for p in poly]
+            ys = [p[1] for poly in moved for p in poly]
+            x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        else:
+            moved = None
+            x, y, w, h = shape["box"]
+            corners = [move(x, y), move(x + w, y), move(x, y + h), move(x + w, y + h)]
+            x0, y0 = min(p[0] for p in corners), min(p[1] for p in corners)
+            x1, y1 = max(p[0] for p in corners), max(p[1] for p in corners)
+        if bounds:
+            x0, y0 = max(x0, bounds[0]), max(y0, bounds[1])
+            x1, y1 = min(x1, bounds[2]), min(y1, bounds[3])
         if x1 - x0 < 1 or y1 - y0 < 1:
             continue
-        if r["flip"] in ("h", "hv"):
-            x0, x1 = nw - x1, nw - x0
-        if r["flip"] in ("v", "hv"):
-            y0, y1 = nh - y1, nh - y0
-        out.append((cls, x0, y0, x1 - x0, y1 - y0))
+        points = None
+        if keypoints is not None:
+            points = []
+            for x, y, v in keypoints:
+                if v > 0:
+                    x, y = move(x, y)
+                    if bounds and not (bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]):
+                        x, y, v = 0.0, 0.0, 0
+                points.append((x, y, v) if v > 0 else (0.0, 0.0, 0))
+            if swap:
+                points = [points[j] for j in swap]
+        out.append({**shape, "box": (x0, y0, x1 - x0, y1 - y0), "polygons": moved, "keypoints": points})
     return out
+
+
+def transform_shapes(shapes, size: tuple[int, int], new_size: tuple[int, int], recipe: dict, crop=None,
+                     flip_idx=None) -> list:
+    """As formas levadas para a imagem da receita (o recorte, o giro e o espelho), como
+    `transform_boxes` faz com as caixas. `flip_idx`: a troca dos pontos-chave no espelho
+    (o `flip_idx` do YOLO); sem ela os pontos só mudam de lugar e não de nome."""
+    swap = flip_idx if flip_idx and mirrors(recipe) else None
+    return map_shapes(shapes, point_mapper(size, new_size, recipe, crop), (0.0, 0.0, *map(float, new_size)), swap)
 
 
 #: O lado maior da imagem da prévia (as caixas são proporcionais: o tamanho não muda nada).

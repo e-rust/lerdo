@@ -23,7 +23,8 @@
             "width": 230,
             "align": "left",
             "margins": [0, 2, 16, 2],
-            "hint": "Cada linha da lista gera uma cópia a mais de cada imagem de treino; a validação fica com as imagens como são."
+            "hint": "Cada linha da lista gera uma cópia a mais de cada imagem de treino; a validação fica com as imagens como são.",
+            "tag_string": "copies.enabled"
           },
           {
             "class": "Button",
@@ -112,7 +113,9 @@
                     "name": "lblRecorte",
                     "text": "Recorte (% de/até)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.crop"
                   },
                   {
                     "class": "NumberBox",
@@ -125,7 +128,8 @@
                     "width": 84,
                     "align": "left",
                     "margins": [0, 0, 6, 0],
-                    "hint": "O menor tamanho que sobra de cada lado. 100 nos dois desliga o recorte."
+                    "hint": "O menor tamanho que sobra de cada lado. 100 nos dois desliga o recorte.",
+                    "tag_string": "copies.crop"
                   },
                   {
                     "class": "NumberBox",
@@ -136,7 +140,8 @@
                     "on_change": "nbFiltro_change",
                     "text": "100",
                     "align": "client",
-                    "hint": "O maior tamanho que sobra de cada lado."
+                    "hint": "O maior tamanho que sobra de cada lado.",
+                    "tag_string": "copies.crop"
                   }
                 ]
               },
@@ -152,7 +157,9 @@
                     "name": "lblRecorteDe",
                     "text": "Recortar de",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.crop_from"
                   },
                   {
                     "class": "ComboBox",
@@ -160,7 +167,8 @@
                     "items": "Aleatório;Centro;Topo;Base;Esquerda;Direita",
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.crop_from"
                   }
                 ]
               },
@@ -176,7 +184,9 @@
                     "name": "lblRecorteProp",
                     "text": "Proporção",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.crop_aspect"
                   },
                   {
                     "class": "ComboBox",
@@ -185,7 +195,8 @@
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
                     "align": "client",
-                    "hint": "Livre: a largura e a altura do recorte são sorteadas separadas."
+                    "hint": "Livre: a largura e a altura do recorte são sorteadas separadas.",
+                    "tag_string": "copies.crop_aspect"
                   }
                 ]
               },
@@ -201,7 +212,9 @@
                     "name": "lblGirar",
                     "text": "Girar (graus)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.rotate"
                   },
                   {
                     "class": "NumberBox",
@@ -213,7 +226,8 @@
                     "on_change": "nbFiltro_change",
                     "text": "0,0",
                     "align": "client",
-                    "hint": "Sentido anti-horário. O quadro cresce para a imagem girada caber inteira."
+                    "hint": "Sentido anti-horário. O quadro cresce para a imagem girada caber inteira.",
+                    "tag_string": "copies.rotate"
                   }
                 ]
               },
@@ -229,7 +243,9 @@
                     "name": "lblCantos",
                     "text": "Cor dos cantos",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.corners"
                   },
                   {
                     "class": "Edit",
@@ -238,7 +254,8 @@
                     "placeholder": "preto, branco ou #RRGGBB",
                     "on_change": "edtCantos_change",
                     "align": "client",
-                    "hint": "Os cantos que sobram do giro: preto, branco, cinza, vermelho, verde, azul, amarelo ou #RRGGBB (em 90, 180 e 270 não sobra canto)."
+                    "hint": "Os cantos que sobram do giro: preto, branco, cinza, vermelho, verde, azul, amarelo ou #RRGGBB (em 90, 180 e 270 não sobra canto).",
+                    "tag_string": "copies.corners"
                   }
                 ]
               },
@@ -254,7 +271,9 @@
                     "name": "lblEspelhar",
                     "text": "Espelhar",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.flip"
                   },
                   {
                     "class": "ComboBox",
@@ -262,7 +281,8 @@
                     "items": "Não;Horizontal;Vertical;Os dois",
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.flip"
                   }
                 ]
               },
@@ -278,7 +298,9 @@
                     "name": "lblBrilho",
                     "text": "Brilho (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.brightness"
                   },
                   {
                     "class": "NumberBox",
@@ -286,7 +308,8 @@
                     "min": -100,
                     "increment": 5,
                     "on_change": "nbFiltro_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.brightness"
                   }
                 ]
               },
@@ -302,7 +325,9 @@
                     "name": "lblContraste",
                     "text": "Contraste (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.contrast"
                   },
                   {
                     "class": "NumberBox",
@@ -310,7 +335,8 @@
                     "min": -100,
                     "increment": 5,
                     "on_change": "nbFiltro_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.contrast"
                   }
                 ]
               },
@@ -326,7 +352,9 @@
                     "name": "lblSaturacao",
                     "text": "Saturação (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.saturation"
                   },
                   {
                     "class": "NumberBox",
@@ -334,7 +362,8 @@
                     "min": -100,
                     "increment": 5,
                     "on_change": "nbFiltro_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.saturation"
                   }
                 ]
               },
@@ -350,7 +379,9 @@
                     "name": "lblMatiz",
                     "text": "Matiz (graus)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.hue"
                   },
                   {
                     "class": "NumberBox",
@@ -360,7 +391,8 @@
                     "increment": 10,
                     "on_change": "nbFiltro_change",
                     "align": "client",
-                    "hint": "Gira as cores no círculo de cores (o vermelho vira laranja, amarelo...)."
+                    "hint": "Gira as cores no círculo de cores (o vermelho vira laranja, amarelo...).",
+                    "tag_string": "copies.hue"
                   }
                 ]
               },
@@ -376,7 +408,9 @@
                     "name": "lblGama",
                     "text": "Gama",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.gamma"
                   },
                   {
                     "class": "NumberBox",
@@ -389,7 +423,8 @@
                     "on_change": "nbFiltro_change",
                     "text": "1,00",
                     "align": "client",
-                    "hint": "1 não muda nada; acima de 1 clareia os tons médios, abaixo escurece."
+                    "hint": "1 não muda nada; acima de 1 clareia os tons médios, abaixo escurece.",
+                    "tag_string": "copies.gamma"
                   }
                 ]
               },
@@ -398,9 +433,11 @@
                 "name": "chkPretoBranco",
                 "text": "Preto e branco",
                 "on_change": "chkPretoBranco_change",
+                "width": 130,
                 "height": 30,
                 "align": "top",
-                "margins": [0, 4]
+                "margins": [0, 4],
+                "tag_string": "copies.grayscale"
               },
               {
                 "class": "Layout",
@@ -414,7 +451,9 @@
                     "name": "lblDesfoque",
                     "text": "Desfoque (px)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.blur"
                   },
                   {
                     "class": "NumberBox",
@@ -424,7 +463,8 @@
                     "decimals": 1,
                     "on_change": "nbFiltro_change",
                     "text": "0,0",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.blur"
                   }
                 ]
               },
@@ -440,7 +480,9 @@
                     "name": "lblNitidez",
                     "text": "Nitidez (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.sharpen"
                   },
                   {
                     "class": "NumberBox",
@@ -448,7 +490,8 @@
                     "max": 300,
                     "increment": 25,
                     "on_change": "nbFiltro_change",
-                    "align": "client"
+                    "align": "client",
+                    "tag_string": "copies.sharpen"
                   }
                 ]
               },
@@ -464,7 +507,9 @@
                     "name": "lblRuido",
                     "text": "Ruído (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.noise"
                   },
                   {
                     "class": "NumberBox",
@@ -474,7 +519,8 @@
                     "on_change": "nbFiltro_change",
                     "text": "0,0",
                     "align": "client",
-                    "hint": "Ruído aleatório, como o de uma câmera em pouca luz (muda a cada época)."
+                    "hint": "Ruído aleatório, como o de uma câmera em pouca luz (muda a cada época).",
+                    "tag_string": "copies.noise"
                   }
                 ]
               },
@@ -490,7 +536,9 @@
                     "name": "lblJpeg",
                     "text": "JPEG (qualidade)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.jpeg"
                   },
                   {
                     "class": "NumberBox",
@@ -498,7 +546,8 @@
                     "increment": 10,
                     "on_change": "nbFiltro_change",
                     "align": "client",
-                    "hint": "Comprime a imagem em JPEG nessa qualidade (0 desliga): os blocos de uma câmera ou de uma foto mandada por mensagem."
+                    "hint": "Comprime a imagem em JPEG nessa qualidade (0 desliga): os blocos de uma câmera ou de uma foto mandada por mensagem.",
+                    "tag_string": "copies.jpeg"
                   }
                 ]
               },
@@ -514,7 +563,9 @@
                     "name": "lblTamanho",
                     "text": "Tamanho (%)",
                     "width": 130,
-                    "align": "left"
+                    "align": "left",
+                    "hit_test": true,
+                    "tag_string": "copies.scale"
                   },
                   {
                     "class": "NumberBox",
@@ -527,7 +578,8 @@
                     "width": 84,
                     "align": "left",
                     "margins": [0, 0, 6, 0],
-                    "hint": "O menor tamanho da imagem dentro do quadro (o resto fica cinza). 100 nos dois desliga."
+                    "hint": "O menor tamanho da imagem dentro do quadro (o resto fica cinza). 100 nos dois desliga.",
+                    "tag_string": "copies.scale"
                   },
                   {
                     "class": "NumberBox",
@@ -538,7 +590,8 @@
                     "on_change": "nbFiltro_change",
                     "text": "100",
                     "align": "client",
-                    "hint": "O maior tamanho da imagem dentro do quadro."
+                    "hint": "O maior tamanho da imagem dentro do quadro.",
+                    "tag_string": "copies.scale"
                   }
                 ]
               },

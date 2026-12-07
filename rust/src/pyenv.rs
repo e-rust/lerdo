@@ -36,7 +36,9 @@ const ROCM_TORCH: &[&str] = &[
 const CUDA_INDEX: &str = "https://download.pytorch.org/whl/cu128";
 const CPU_INDEX: &str = "https://download.pytorch.org/whl/cpu";
 /// O `onnxscript` é o exportador de ONNX que o PyTorch 2.9 usa por padrão.
-const LIBRARIES: &[&str] = &["rfdetr[train,onnx]==1.12.1", "timm==1.0.31", "onnxscript", "pyyaml"];
+/// O transformers vem com o RF-DETR; fica preso porque as sugestões da aba Anotar (OWLv2,
+/// Grounding DINO) usam as classes dele, que mudam entre as versões.
+const LIBRARIES: &[&str] = &["rfdetr[train,onnx]==1.12.1", "timm==1.0.31", "transformers==5.24.1", "onnxscript", "pyyaml"];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[serde(rename_all = "snake_case")]

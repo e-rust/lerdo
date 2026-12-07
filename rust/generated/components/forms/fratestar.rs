@@ -11,7 +11,16 @@ pub struct FraTestar {
     pub lyLimiar: Layout,
     pub lblLimiar: Label,
     pub nbLimiar: NumberBox,
+    pub lyTesteOpcoes: Layout,
+    pub btnTestarPasta: Button,
+    pub chkOrdenarDuvida: CheckBox,
+    pub lblTesteOpcoes: Label,
     pub lblTeste: Label,
+    pub lyCadeia: Layout,
+    pub lblCadeia: Label,
+    pub cbCadeia: ComboBox,
+    pub lblAlinhar: Label,
+    pub edtAlinhar: Edit,
     pub pnlPreviaTeste: Panel,
     pub lblPreviaTeste: Label,
     pub lblPreviaTesteDetalhe: Label,
@@ -19,6 +28,7 @@ pub struct FraTestar {
     pub sbTeste: ScrollBox,
     pub flowTeste: FlowLayout,
     pub dlgTeste: OpenDialog,
+    pub dlgPastaTeste: OpenDialog,
     pub data: super::fratestar::Data,
 }
 
@@ -34,7 +44,16 @@ pub struct FraTestarComponents {
     pub lyLimiar: Layout,
     pub lblLimiar: Label,
     pub nbLimiar: NumberBox,
+    pub lyTesteOpcoes: Layout,
+    pub btnTestarPasta: Button,
+    pub chkOrdenarDuvida: CheckBox,
+    pub lblTesteOpcoes: Label,
     pub lblTeste: Label,
+    pub lyCadeia: Layout,
+    pub lblCadeia: Label,
+    pub cbCadeia: ComboBox,
+    pub lblAlinhar: Label,
+    pub edtAlinhar: Edit,
     pub pnlPreviaTeste: Panel,
     pub lblPreviaTeste: Label,
     pub lblPreviaTesteDetalhe: Label,
@@ -42,6 +61,7 @@ pub struct FraTestarComponents {
     pub sbTeste: ScrollBox,
     pub flowTeste: FlowLayout,
     pub dlgTeste: OpenDialog,
+    pub dlgPastaTeste: OpenDialog,
 }
 
 impl std::ops::Deref for FraTestar {
@@ -66,7 +86,16 @@ impl FraTestar {
             lyLimiar: Layout { id: handles::resolve(ui, root, "lyLimiar", "Layout", &mut problems) },
             lblLimiar: Label { id: handles::resolve(ui, root, "lblLimiar", "Label", &mut problems) },
             nbLimiar: NumberBox { id: handles::resolve(ui, root, "nbLimiar", "NumberBox", &mut problems) },
+            lyTesteOpcoes: Layout { id: handles::resolve(ui, root, "lyTesteOpcoes", "Layout", &mut problems) },
+            btnTestarPasta: Button { id: handles::resolve(ui, root, "btnTestarPasta", "Button", &mut problems) },
+            chkOrdenarDuvida: CheckBox { id: handles::resolve(ui, root, "chkOrdenarDuvida", "CheckBox", &mut problems) },
+            lblTesteOpcoes: Label { id: handles::resolve(ui, root, "lblTesteOpcoes", "Label", &mut problems) },
             lblTeste: Label { id: handles::resolve(ui, root, "lblTeste", "Label", &mut problems) },
+            lyCadeia: Layout { id: handles::resolve(ui, root, "lyCadeia", "Layout", &mut problems) },
+            lblCadeia: Label { id: handles::resolve(ui, root, "lblCadeia", "Label", &mut problems) },
+            cbCadeia: ComboBox { id: handles::resolve(ui, root, "cbCadeia", "ComboBox", &mut problems) },
+            lblAlinhar: Label { id: handles::resolve(ui, root, "lblAlinhar", "Label", &mut problems) },
+            edtAlinhar: Edit { id: handles::resolve(ui, root, "edtAlinhar", "Edit", &mut problems) },
             pnlPreviaTeste: Panel { id: handles::resolve(ui, root, "pnlPreviaTeste", "Panel", &mut problems) },
             lblPreviaTeste: Label { id: handles::resolve(ui, root, "lblPreviaTeste", "Label", &mut problems) },
             lblPreviaTesteDetalhe: Label { id: handles::resolve(ui, root, "lblPreviaTesteDetalhe", "Label", &mut problems) },
@@ -74,6 +103,7 @@ impl FraTestar {
             sbTeste: ScrollBox { id: handles::resolve(ui, root, "sbTeste", "ScrollBox", &mut problems) },
             flowTeste: FlowLayout { id: handles::resolve(ui, root, "flowTeste", "FlowLayout", &mut problems) },
             dlgTeste: OpenDialog { id: handles::resolve(ui, root, "dlgTeste", "OpenDialog", &mut problems) },
+            dlgPastaTeste: OpenDialog { id: handles::resolve(ui, root, "dlgPastaTeste", "OpenDialog", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -88,7 +118,16 @@ impl FraTestar {
             lyLimiar: instance.lyLimiar,
             lblLimiar: instance.lblLimiar,
             nbLimiar: instance.nbLimiar,
+            lyTesteOpcoes: instance.lyTesteOpcoes,
+            btnTestarPasta: instance.btnTestarPasta,
+            chkOrdenarDuvida: instance.chkOrdenarDuvida,
+            lblTesteOpcoes: instance.lblTesteOpcoes,
             lblTeste: instance.lblTeste,
+            lyCadeia: instance.lyCadeia,
+            lblCadeia: instance.lblCadeia,
+            cbCadeia: instance.cbCadeia,
+            lblAlinhar: instance.lblAlinhar,
+            edtAlinhar: instance.edtAlinhar,
             pnlPreviaTeste: instance.pnlPreviaTeste,
             lblPreviaTeste: instance.lblPreviaTeste,
             lblPreviaTesteDetalhe: instance.lblPreviaTesteDetalhe,
@@ -96,6 +135,7 @@ impl FraTestar {
             sbTeste: instance.sbTeste,
             flowTeste: instance.flowTeste,
             dlgTeste: instance.dlgTeste,
+            dlgPastaTeste: instance.dlgPastaTeste,
         }));
         Ok(Box::new(instance))
     }
@@ -155,6 +195,7 @@ impl FraTestar {
         match name {
             "btnEscolherTeste" => Some(self.btnEscolherTeste),
             "btnTestarAmostra" => Some(self.btnTestarAmostra),
+            "btnTestarPasta" => Some(self.btnTestarPasta),
             _ => None,
         }
     }
@@ -168,6 +209,7 @@ impl FraTestar {
     pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
         match name {
             "chkTesteGiro" => Some(self.chkTesteGiro),
+            "chkOrdenarDuvida" => Some(self.chkOrdenarDuvida),
             _ => None,
         }
     }
@@ -175,6 +217,32 @@ impl FraTestar {
     /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
     pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
         self.find_check_box(ui.name(sender)?)
+    }
+
+    /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
+    pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
+        match name {
+            "cbCadeia" => Some(self.cbCadeia),
+            _ => None,
+        }
+    }
+
+    /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
+    pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
+        self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtAlinhar" => Some(self.edtAlinhar),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
     }
 
     /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
@@ -207,7 +275,10 @@ impl FraTestar {
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
             "lblLimiar" => Some(self.lblLimiar),
+            "lblTesteOpcoes" => Some(self.lblTesteOpcoes),
             "lblTeste" => Some(self.lblTeste),
+            "lblCadeia" => Some(self.lblCadeia),
+            "lblAlinhar" => Some(self.lblAlinhar),
             "lblPreviaTeste" => Some(self.lblPreviaTeste),
             "lblPreviaTesteDetalhe" => Some(self.lblPreviaTesteDetalhe),
             _ => None,
@@ -224,6 +295,8 @@ impl FraTestar {
         match name {
             "lyTesteTopo" => Some(self.lyTesteTopo),
             "lyLimiar" => Some(self.lyLimiar),
+            "lyTesteOpcoes" => Some(self.lyTesteOpcoes),
+            "lyCadeia" => Some(self.lyCadeia),
             _ => None,
         }
     }
@@ -250,6 +323,7 @@ impl FraTestar {
     pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
         match name {
             "dlgTeste" => Some(self.dlgTeste),
+            "dlgPastaTeste" => Some(self.dlgPastaTeste),
             _ => None,
         }
     }

@@ -16,6 +16,9 @@ use crate::generated::{FraZoom, Frame};
 use crate::store;
 use crate::zoom::Zoom;
 
+/// O lado maior da imagem pintada com contornos ou pontos (a foto inteira pesaria na memória).
+const PAINTED_PX: u32 = 1600;
+
 /// A imagem, o tamanho dela em pixels e as caixas.
 pub type Picture = (PathBuf, Option<(u32, u32)>, Vec<NormBox>);
 
@@ -73,8 +76,20 @@ impl FraZoom {
     fn set_picture(&mut self, ui: &mut Ui, picture: Option<Picture>) {
         self.bind_events(ui);
         self.imgFoto.set_visible(ui, picture.is_some());
-        if let Some((path, ..)) = &picture {
-            let _ = self.imgFoto.set_image_file(ui, &path.display().to_string());
+        if let Some((path, _, boxes)) = &picture {
+            // Com contornos ou pontos, a imagem vai pintada (o zoom amplia o desenho junto).
+            let painted = boxes.iter().any(NormBox::has_shape).then(|| crate::overlay::picture(path, boxes, PAINTED_PX)).flatten();
+            match painted {
+                Some(image) => {
+                    if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(self.imgFoto.id) {
+                        view.set_picture(Some(image));
+                    }
+                    ui.request_repaint();
+                }
+                None => {
+                    let _ = self.imgFoto.set_image_file(ui, &path.display().to_string());
+                }
+            }
         }
         self.data.picture = picture;
         self.place(ui, true);

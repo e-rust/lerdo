@@ -39,6 +39,7 @@ pub struct FraDados {
     pub btnAbrirClasses: Button,
     pub btnClasses: Button,
     pub edtClasses: Edit,
+    pub chkSoAnotadas: CheckBox,
     pub lyOnnxProj: Layout,
     pub lblOnnxDestino: Label,
     pub lyOnnxLinha: Layout,
@@ -92,6 +93,7 @@ pub struct FraDadosComponents {
     pub btnAbrirClasses: Button,
     pub btnClasses: Button,
     pub edtClasses: Edit,
+    pub chkSoAnotadas: CheckBox,
     pub lyOnnxProj: Layout,
     pub lblOnnxDestino: Label,
     pub lyOnnxLinha: Layout,
@@ -154,6 +156,7 @@ impl FraDados {
             btnAbrirClasses: Button { id: handles::resolve(ui, root, "btnAbrirClasses", "Button", &mut problems) },
             btnClasses: Button { id: handles::resolve(ui, root, "btnClasses", "Button", &mut problems) },
             edtClasses: Edit { id: handles::resolve(ui, root, "edtClasses", "Edit", &mut problems) },
+            chkSoAnotadas: CheckBox { id: handles::resolve(ui, root, "chkSoAnotadas", "CheckBox", &mut problems) },
             lyOnnxProj: Layout { id: handles::resolve(ui, root, "lyOnnxProj", "Layout", &mut problems) },
             lblOnnxDestino: Label { id: handles::resolve(ui, root, "lblOnnxDestino", "Label", &mut problems) },
             lyOnnxLinha: Layout { id: handles::resolve(ui, root, "lyOnnxLinha", "Layout", &mut problems) },
@@ -206,6 +209,7 @@ impl FraDados {
             btnAbrirClasses: instance.btnAbrirClasses,
             btnClasses: instance.btnClasses,
             edtClasses: instance.edtClasses,
+            chkSoAnotadas: instance.chkSoAnotadas,
             lyOnnxProj: instance.lyOnnxProj,
             lblOnnxDestino: instance.lblOnnxDestino,
             lyOnnxLinha: instance.lyOnnxLinha,
@@ -294,6 +298,19 @@ impl FraDados {
     /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
     pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
         self.find_button(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkSoAnotadas" => Some(self.chkSoAnotadas),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
     }
 
     /// O Edit deste form com o nome (`None` se não há um Edit com ele).

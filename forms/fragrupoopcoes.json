@@ -1,0 +1,28 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraGrupoOpcoes",
+    "transparent": true,
+    "width": 980,
+    "height": 140,
+    "children": [
+      {
+        "class": "GroupBox",
+        "name": "gbGrupo",
+        "align": "client",
+        "padding": [12, 24, 12, 12],
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "flowOpcoes",
+            "gap": 16,
+            "line_gap": 10,
+            "height": 60,
+            "align": "top"
+          }
+        ]
+      }
+    ]
+  }
+}

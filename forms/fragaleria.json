@@ -31,6 +31,35 @@
             "margins": [0, 3, 12, 3]
           },
           {
+            "class": "Button",
+            "name": "btnImportarVideos",
+            "text": "Importar vídeos...",
+            "icon": "fluent:video-clip",
+            "left": 8,
+            "top": 8,
+            "width": 180,
+            "align": "left",
+            "margins": [12, 4, 0, 4],
+            "style": "outline",
+            "hint": "Tira os quadros de um ou mais vídeos para as imagens do projeto (um a cada tantos segundos). Os quadros de um vídeo ficam juntos no treino ou na validação.",
+            "on_click": "btnImportarVideos_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnPararImportacao",
+            "text": "Parar",
+            "icon": "fluent:stop",
+            "left": 8,
+            "top": 8,
+            "width": 100,
+            "align": "left",
+            "margins": [8, 4, 0, 4],
+            "visible": false,
+            "style": "outline",
+            "hint": "Para a importação (os quadros já gravados ficam).",
+            "on_click": "btnPararImportacao_click"
+          },
+          {
             "class": "Pagination",
             "name": "pgGaleria",
             "length": 1,
@@ -42,6 +71,7 @@
             "class": "Label",
             "name": "lblGaleria",
             "align": "client",
+            "margins": [12, 0, 0, 0],
             "style": "muted"
           }
         ]
@@ -77,6 +107,82 @@
             "name": "frPrevia",
             "form": "fraZoom",
             "align": "client"
+          },
+          {
+            "class": "Layout",
+            "name": "lyRotular",
+            "left": 8,
+            "top": 8,
+            "height": 62,
+            "align": "bottom",
+            "margins": [0, 8, 0, 0],
+            "visible": false,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblRotular",
+                "text": "Mover para a categoria",
+                "left": 8,
+                "top": 8,
+                "height": 22,
+                "align": "top",
+                "style": "muted"
+              },
+              {
+                "class": "Layout",
+                "name": "lyRotularLinha",
+                "left": 8,
+                "top": 8,
+                "height": 34,
+                "align": "top",
+                "margins": [0, 4, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnRotular",
+                    "text": "Mover",
+                    "icon": "fluent:folder-arrow-right",
+                    "left": 8,
+                    "top": 8,
+                    "width": 120,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "hint": "Move a imagem escolhida para a pasta da categoria (Enter também) e passa para a próxima.",
+                    "on_click": "btnRotular_click"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbCategoriaDestino",
+                    "on_change": "cbCategoriaDestino_change",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "hint": "A categoria para onde a imagem vai. \"Nova categoria\" cria uma pasta."
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtCategoriaNova",
+                    "placeholder": "Nome da categoria nova",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "visible": false,
+                    "on_key_down": "edtRotulo_key_down"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtRotulos",
+                    "placeholder": "Rótulos, separados por ;",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "visible": false,
+                    "hint": "Os rótulos desta imagem, separados por ponto e vírgula. Gravar troca a linha dela no CSV.",
+                    "on_key_down": "edtRotulo_key_down"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -92,6 +198,226 @@
             "line_gap": 12,
             "height": 100,
             "align": "top"
+          }
+        ]
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgVideos",
+        "title": "Vídeos para importar",
+        "filter": "Vídeos|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.wmv;*.flv;*.ts;*.mts;*.m2ts;*.mpg;*.mpeg;*.3gp|Todos os arquivos|*.*",
+        "multiple": true,
+        "on_select": "dlgVideos_select"
+      },
+      {
+        "class": "Popover",
+        "name": "popImportar",
+        "left": 8,
+        "top": 8,
+        "width": 420,
+        "height": 300,
+        "padding": 16,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblImportarTitulo",
+            "text": "Importar vídeos",
+            "wrap": true,
+            "bold": true,
+            "left": 8,
+            "top": 8,
+            "height": 24,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblImportarVideos",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 40,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyIntervalo",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblIntervalo",
+                "text": "Um quadro a cada",
+                "left": 8,
+                "top": 8,
+                "width": 150,
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "video.every"
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbIntervalo",
+                "value": 1,
+                "min": 0.1,
+                "max": 600,
+                "increment": 0.5,
+                "decimals": 1,
+                "on_change": "nbIntervalo_change",
+                "text": "1,0",
+                "left": 8,
+                "top": 8,
+                "width": 110,
+                "align": "left",
+                "tag_string": "video.every"
+              },
+              {
+                "class": "Label",
+                "name": "lblSegundos",
+                "text": "segundos",
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "margins": [8, 0, 0, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyLadoMax",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [0, 6, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblLadoMax",
+                "text": "Lado maior (px)",
+                "left": 8,
+                "top": 8,
+                "width": 150,
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "video.max_side"
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbLadoMax",
+                "value": 1280,
+                "max": 8192,
+                "increment": 64,
+                "text": "1280",
+                "left": 8,
+                "top": 8,
+                "width": 110,
+                "align": "left",
+                "tag_string": "video.max_side"
+              },
+              {
+                "class": "Label",
+                "name": "lblLadoMaxNota",
+                "text": "0: o do vídeo",
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "margins": [8, 0, 0, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyCategoriaVideo",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [0, 6, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblCategoriaVideo",
+                "text": "Categoria",
+                "left": 8,
+                "top": 8,
+                "width": 150,
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "video.category"
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbCategoriaVideo",
+                "on_change": "cbCategoriaVideo_change",
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "tag_string": "video.category"
+              }
+            ]
+          },
+          {
+            "class": "Edit",
+            "name": "edtCategoriaVideo",
+            "placeholder": "O nome da categoria nova",
+            "on_change": "edtCategoriaVideo_change",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [150, 6, 0, 0],
+            "tag_string": "video.category"
+          },
+          {
+            "class": "Label",
+            "name": "lblImportarNota",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 56,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyImportarBotoes",
+            "left": 8,
+            "top": 8,
+            "height": 38,
+            "align": "bottom",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnImportarOk",
+                "text": "Importar",
+                "icon": "fluent:arrow-download",
+                "left": 8,
+                "top": 8,
+                "width": 140,
+                "align": "left",
+                "on_click": "btnImportarOk_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnImportarCancelar",
+                "text": "Cancelar",
+                "left": 8,
+                "top": 8,
+                "width": 110,
+                "align": "left",
+                "margins": [8, 0, 0, 0],
+                "style": "outline",
+                "on_click": "btnImportarCancelar_click"
+              }
+            ]
           }
         ]
       }

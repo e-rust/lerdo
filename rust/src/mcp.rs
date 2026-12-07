@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 
 use crate::store::{self, Project, Task};
 use crate::worker::{self, Output};
-use crate::{gallery, pyenv, runs, scan};
+use crate::{annotate, gallery, options, pyenv, runs, scan, suggest};
 
 /// A porta de partida (dá para trocar na página Ambiente).
 pub const DEFAULT_PORT: u16 = 47811;
@@ -39,6 +39,8 @@ const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_BODY: usize = 4 * 1024 * 1024;
 /// Quantas imagens um `predict` testa no máximo.
 const MAX_PREDICT: usize = 200;
+/// O máximo de imagens que o suggest_labeling testa numa pasta.
+const SUGGEST_LIMIT: usize = 2000;
 
 // ---- A configuração ----
 
@@ -277,9 +279,15 @@ fn handle(message: &Value, poster: &Poster) -> Option<Value> {
                 "protocolVersion": version,
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": SERVER_NAME, "title": "Lerdo", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "O Lerdo treina modelos de classificação e de detecção em imagens e gera o ONNX. \
-                    Comece por list_projects; get_project mostra as pastas e o estado; train treina (um por vez, \
-                    na GPU), training_status acompanha e predict testa o ONNX nas imagens. O app mostra tudo na tela.",
+                "instructions": "O Lerdo treina modelos de imagem (classificação, vários rótulos, detecção, segmentação, \
+                    pontos-chave, anomalia e semelhança) e gera o ONNX. Comece por list_projects; get_project mostra as pastas \
+                    e o estado; create_project cria e update_project muda um projeto (os dados, os parâmetros e as opções \
+                    avançadas, que list_options explica uma a uma, com o padrão e a dica); train treina (um por vez, na GPU), \
+                    training_status acompanha (com o resultado por classe) e predict testa o ONNX nas imagens; \
+                    suggest_labeling diz o que rotular primeiro; \
+                    num projeto de detecção, list_images, get_annotations, set_annotations e edit_classes anotam as caixas \
+                    (como a aba Anotar; create_project com format annotate começa sem anotações), e suggest_annotations \
+                    sugere caixas para conferir (o modelo do projeto, ou OWLv2/Grounding DINO pelo texto de cada classe);                     measure_suggestions mede cada fonte nas imagens já anotadas. O app mostra tudo na tela.",
             }))
         }
         "ping" => Ok(json!({})),
@@ -309,23 +317,149 @@ fn project_arg() -> Value {
     json!({ "type": "string", "description": "O projeto: o nome (como na lista) ou o id." })
 }
 
+fn task_keys() -> Vec<&'static str> {
+    Task::ALL.iter().map(|t| t.key()).collect()
+}
+
+/// As tarefas com o que cada uma pede de dados (para a descrição do create_project).
+fn tasks_text() -> String {
+    Task::ALL
+        .iter()
+        .map(|t| {
+            let data = match t.data() {
+                store::DataKind::Folders => "`dir` (uma subpasta por categoria)",
+                store::DataKind::Annotated => "`images` e as anotações (YOLO: `labels`/`classes` opcionais; COCO: `annotations`, o .json)",
+                store::DataKind::Csv => "`images` e `annotations` (o CSV arquivo,rotulos)",
+                store::DataKind::Videos => "`dir` (a pasta dos vídeos; os trechos no `annotations`, padrão trechos.json nela, marcados pelo set_segments)",
+            };
+            format!("{} ({}): {} Dados: {data}.", t.key(), t.label(), t.describe())
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Os campos dos dados de um projeto (create_project e update_project).
+fn data_properties() -> Value {
+    json!({
+        "dir": { "type": "string", "description": "Classificação, anomalia e semelhança: a pasta base (uma subpasta por categoria; na anomalia, \"boa\" com as peças boas). Movimento: a pasta dos vídeos." },
+        "images": { "type": "string", "description": "Detecção, segmentação, pontos-chave e vários rótulos: a pasta das imagens." },
+        "format": { "type": "string", "enum": ["yolo", "coco", "annotate"], "description": "O formato das anotações (detecção, segmentação, pontos-chave). `annotate` (só detecção): anotar dentro do Lerdo; basta `images`, e as caixas e as classes nascem na pasta do projeto (list_images, set_annotations, edit_classes)." },
+        "skip_unseen": { "type": "boolean", "description": "YOLO: só as imagens com .txt entram no treino (as sem .txt ainda não foram anotadas). `annotate` liga sozinho." },
+        "labels": { "type": "string", "description": "YOLO: a pasta dos .txt (vazio: junto das imagens ou em labels)." },
+        "classes": { "type": "string", "description": "YOLO: o arquivo com os nomes das classes (vazio: procura sozinho)." },
+        "annotations": { "type": "string", "description": "COCO: o .json. Vários rótulos: o CSV (arquivo,rotulos; rótulos separados por ; ou |)." },
+        "onnx_dir": { "type": "string", "description": "A pasta onde o ONNX é gravado (vazio: a do projeto)." }
+    })
+}
+
+/// Os parâmetros principais do treino (train, create_project e update_project).
+fn train_properties() -> Value {
+    json!({
+        "model": { "type": "string", "description": "O modelo (a chave, como em get_project.models): classificação, vários rótulos e semelhança usam o timm; detecção, segmentação e pontos-chave, o tamanho do RF-DETR; anomalia, a rede do PatchCore." },
+        "epochs": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "batch_size": { "type": "integer", "minimum": 1, "maximum": 512, "description": "Um lote fixo (desliga o desempenho automático)." },
+        "auto": { "type": "boolean", "description": "O desempenho automático: o lote e os processos saem do que a máquina tem livre (o padrão)." },
+        "lr": { "type": "number", "exclusiveMinimum": 0, "description": "A taxa de aprendizado." },
+        "image_size": { "type": "integer", "enum": store::IMAGE_SIZES, "description": "O lado da imagem no modelo, em pixels (0: o do modelo). Menor é mais rápido; maior enxerga detalhes pequenos." },
+        "patience": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Para depois de tantas épocas sem melhora (0: não para)." },
+        "validate_every": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Valida a cada tantas épocas." },
+        "device": { "type": "string", "enum": ["auto", "gpu", "cpu"] },
+        "options": options::schema(),
+    })
+}
+
+/// Junta objetos de propriedades do JSON Schema.
+fn merged(parts: &[Value]) -> Value {
+    let mut all = serde_json::Map::new();
+    for part in parts {
+        if let Some(obj) = part.as_object() {
+            all.extend(obj.clone());
+        }
+    }
+    Value::Object(all)
+}
+
 fn tools() -> Value {
     let read_only = json!({ "readOnlyHint": true, "openWorldHint": false });
+    let writes = json!({ "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false });
+    let mut options_schema = options::schema();
+    options_schema["description"] = json!(
+        "As opções avançadas (as da aba Avançado), nome → valor. Só as da tarefa do projeto valem: veja list_options. \
+         Os números fora da faixa são presos na faixa."
+    );
+    let mut train = train_properties();
+    train["options"] = options_schema.clone();
+    let mut create = merged(&[
+        json!({
+            "name": { "type": "string", "description": "O nome do projeto." },
+            "task": { "type": "string", "enum": task_keys(), "description": tasks_text() },
+        }),
+        data_properties(),
+        train.clone(),
+    ]);
+    create["options"] = options_schema.clone();
+    let update = merged(&[
+        json!({
+            "project": project_arg(),
+            "name": { "type": "string", "description": "O nome novo." },
+            "reset_options": { "type": "boolean", "description": "Volta todas as opções avançadas ao padrão da tarefa (antes de aplicar `options`)." },
+            "copies_enabled": { "type": "boolean", "description": "Liga ou desliga as cópias com filtros no treino (as receitas ficam como estão)." },
+            "copies": { "type": "array", "items": { "type": "object" }, "description": "Troca as receitas das cópias (como get_project.copies.active[].recipe: flip, rotation, brightness, contrast, saturation, size_min...)." },
+            "chain": { "type": "object", "description": "A cadeia no teste (detecção, segmentação, pontos-chave): o recorte de cada caixa vai para o modelo de outro projeto (classificação, vários rótulos, semelhança ou anomalia, com um treino pronto). `project`: o nome ou o id (vazio desliga); `align`: nos pontos-chave, os dois pontos (de 1) que ficam na horizontal antes do recorte, como \"1-2\"; `margin`: a folga em volta da caixa (0,1 = 10%).", "properties": { "project": { "type": "string" }, "align": { "type": "string" }, "margin": { "type": "number", "minimum": 0, "maximum": 1 } } },
+        }),
+        data_properties(),
+        train.clone(),
+    ]);
+    let mut train_tool = merged(&[json!({ "project": project_arg() }), train]);
+    train_tool["options"] = options_schema;
     json!([
         {
             "name": "list_projects",
             "title": "Listar os projetos",
-            "description": "Os projetos do Lerdo: nome, id, tipo (classificação ou detecção) e o último treino.",
+            "description": "Os projetos do Lerdo: nome, id, tarefa (classificação, vários rótulos, detecção, segmentação, \
+                pontos-chave, anomalia ou semelhança) e o último treino.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": read_only,
         },
         {
             "name": "get_project",
             "title": "Ver um projeto",
-            "description": "Os dados de um projeto: as pastas das imagens e dos labels, a pasta e o arquivo do ONNX, \
-                as opções de treino, as cópias com filtros, o último treino e a conferência dos dados.",
+            "description": "Os dados de um projeto: as pastas das imagens e das anotações, a pasta e o arquivo do ONNX, \
+                as opções de treino (com as avançadas), os modelos possíveis, as cópias com filtros, o último treino e a \
+                conferência dos dados.",
             "inputSchema": { "type": "object", "properties": { "project": project_arg() }, "required": ["project"] },
             "annotations": read_only,
+        },
+        {
+            "name": "list_options",
+            "title": "Opções avançadas",
+            "description": "As opções avançadas que valem para a tarefa do projeto (as da aba Avançado): o nome, o grupo, \
+                o tipo e a faixa, o padrão, o valor atual e a dica de cada uma. Mude com update_project (ou train) em `options`.",
+            "inputSchema": { "type": "object", "properties": { "project": project_arg() }, "required": ["project"] },
+            "annotations": read_only,
+        },
+        {
+            "name": "field_help",
+            "title": "Ajuda dos campos",
+            "description": "O texto do modo de ajuda (o \"?\" da barra lateral e um clique no campo) de cada campo da tela (Treino, Cópias, Testar, Dados, Novo projeto,                 Ambiente e Anotar): o que o campo é e o que muda ao subir ou baixar o valor (ou ligar e desligar). As                 opções do Avançado têm o mesmo, em up/down, no list_options.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": read_only,
+        },
+        {
+            "name": "create_project",
+            "title": "Criar um projeto",
+            "description": "Cria um projeto com os dados (as pastas são conferidas) e, se vierem, as opções de treino. \
+                Volta o projeto criado (como get_project). Não treina: chame train depois.",
+            "inputSchema": { "type": "object", "properties": create, "required": ["name", "task"] },
+            "annotations": writes,
+        },
+        {
+            "name": "update_project",
+            "title": "Mudar um projeto",
+            "description": "Muda o nome, os dados, a pasta do ONNX, as opções de treino, as opções avançadas (`options`) \
+                e as cópias de um projeto, e grava. Só o que vier muda; a tarefa não muda. Recusa durante o treino do projeto.",
+            "inputSchema": { "type": "object", "properties": update, "required": ["project"] },
+            "annotations": writes,
         },
         {
             "name": "list_runs",
@@ -339,30 +473,16 @@ fn tools() -> Value {
             "name": "train",
             "title": "Treinar",
             "description": "Começa um treino do projeto (um por vez) e volta logo: acompanhe com training_status. \
-                Os parâmetros que faltarem ficam os do projeto; os dados passados ficam gravados nele.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "project": project_arg(),
-                    "model": { "type": "string", "description": "O modelo: classificação mobilenetv4_conv_small.e2400_r224_in1k, efficientnet_b0.ra_in1k ou convnext_tiny.in12k_ft_in1k; detecção nano, small, medium ou large (o RF-DETR)." },
-                    "epochs": { "type": "integer", "minimum": 1, "maximum": 1000 },
-                    "batch_size": { "type": "integer", "minimum": 1, "maximum": 512, "description": "Um lote fixo (desliga o desempenho automático)." },
-                    "auto": { "type": "boolean", "description": "O desempenho automático: o lote e os processos saem do que a máquina tem livre (o padrão)." },
-                    "lr": { "type": "number", "exclusiveMinimum": 0, "description": "A taxa de aprendizado." },
-                    "image_size": { "type": "integer", "enum": store::IMAGE_SIZES, "description": "O lado da imagem no modelo, em pixels (0: o do modelo). Menor é mais rápido; maior enxerga detalhes pequenos." },
-                    "patience": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Para depois de tantas épocas sem melhora (0: não para)." },
-                    "validate_every": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Valida a cada tantas épocas." },
-                    "device": { "type": "string", "enum": ["auto", "gpu", "cpu"] }
-                },
-                "required": ["project"]
-            },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
+                Os parâmetros que faltarem ficam os do projeto; os passados (inclusive `options`) ficam gravados nele.",
+            "inputSchema": { "type": "object", "properties": train_tool, "required": ["project"] },
+            "annotations": writes,
         },
         {
             "name": "training_status",
             "title": "Andamento do treino",
             "description": "O treino em andamento (ou o último) do projeto: a situação, a etapa, as métricas de cada época, \
-                o fim do log e, concluído, o ONNX e a velocidade dele.",
+                o fim do log e, concluído, o ONNX, a velocidade dele e o resultado por classe (precisão, recall, F1 ou AP \
+                de cada classe e, na classificação, a matriz de confusão).",
             "inputSchema": { "type": "object", "properties": { "project": project_arg() }, "required": ["project"] },
             "annotations": read_only,
         },
@@ -376,20 +496,317 @@ fn tools() -> Value {
         {
             "name": "predict",
             "title": "Testar o ONNX",
-            "description": "Roda o ONNX do último treino (pelo ONNX Runtime, na CPU) em imagens: na classificação, as 3 \
-                categorias mais prováveis; na detecção, as caixas (x, y, w, h de 0 a 1) com a confiança. Cada imagem traz o \
-                tempo (ms). Sem `images`, usa imagens do próprio projeto (com a resposta esperada).",
+            "description": "Roda o ONNX do último treino (pelo ONNX Runtime, na CPU) em imagens. Conforme a tarefa: `top` \
+                (as categorias mais prováveis), `labels` (vários rótulos), `boxes` (x, y, w, h de 0 a 1, com `polygon` na \
+                segmentação e `keypoints` [x, y, confiança] nos pontos-chave), `score`/`anomalous`/`heatmap` (anomalia: a \
+                imagem com o mapa) ou `neighbors` (semelhança). Toda imagem traz `uncertainty` (a dúvida, de 0 a 1) e o \
+                tempo (ms). Sem `images` nem `folder`, usa imagens do próprio projeto (com a resposta esperada). O teste \
+                em ladrilhos segue as opções do projeto. Com a cadeia (a do projeto, ou `chain`), cada caixa traz `chain`: a \
+                resposta do segundo modelo sobre o recorte (`text`, `top`, `labels`, `anomalous`, `neighbors`, `ms`), e a imagem \
+                traz `chain_ms`.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project": project_arg(),
                     "images": { "type": "array", "items": { "type": "string" }, "description": "Caminhos de imagens (até 200)." },
+                    "folder": { "type": "string", "description": "Uma pasta: as imagens dela e das subpastas (até 200)." },
                     "sample": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Sem `images`: quantas imagens do projeto (padrão 12)." },
-                    "threshold": { "type": "number", "minimum": 0, "maximum": 1, "description": "Detecção: a confiança mínima (padrão 0,5)." }
+                    "threshold": { "type": "number", "minimum": 0, "maximum": 1, "description": "Caixas: a confiança mínima (padrão 0,5)." },
+                    "sort_by_uncertainty": { "type": "boolean", "description": "As mais duvidosas primeiro." },
+                    "chain": { "type": "object", "description": "Só neste teste (sem gravar), a cadeia no lugar da do projeto (detecção, segmentação, pontos-chave): o recorte de cada caixa vai para o modelo de outro projeto (classificação, vários rótulos, semelhança ou anomalia, com um treino pronto). `project`: o nome ou o id (vazio desliga); `align`: nos pontos-chave, os dois pontos (de 1) que ficam na horizontal antes do recorte, como \"1-2\"; `margin`: a folga em volta da caixa (0,1 = 10%).", "properties": { "project": { "type": "string" }, "align": { "type": "string" }, "margin": { "type": "number", "minimum": 0, "maximum": 1 } } }
                 },
                 "required": ["project"]
             },
             "annotations": read_only,
+        },
+        {
+            "name": "suggest_labeling",
+            "title": "O que rotular primeiro",
+            "description": "Aprendizado ativo: roda o ONNX do projeto nas imagens de uma pasta (ainda sem rótulo) e devolve \
+                as `count` em que o modelo tem mais dúvida, com a resposta dele. Rotular essas e pô-las nos dados do \
+                projeto ensina mais, com menos trabalho, que rotular ao acaso.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "folder": { "type": "string", "description": "A pasta com as imagens sem rótulo (e as subpastas)." },
+                    "count": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Quantas sugerir (padrão 20)." }
+                },
+                "required": ["project", "folder"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "list_images",
+            "title": "Imagens para anotar",
+            "description": "As imagens de um projeto de detecção (YOLO ou `annotate`), na ordem da aba Anotar, com quais já \
+                foram anotadas (têm o .txt, mesmo vazio) e quantas caixas cada uma tem. Para anotar: list_images com \
+                filter unseen, olhe cada imagem e grave com set_annotations.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "filter": { "type": "string", "enum": ["all", "unseen", "seen"], "description": "Todas (padrão), só as não anotadas ou só as anotadas." },
+                    "offset": { "type": "integer", "minimum": 0 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Padrão 100." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "get_annotations",
+            "title": "Ver as anotações de uma imagem",
+            "description": "As formas de uma imagem (a classe e x, y, w, h de 0 a 1, o canto de cima à esquerda, e em pixels; \
+                na segmentação, `polygon` com os vértices [x, y]; nos pontos-chave, `points` com [x, y, v] por ponto, v 2 visível, \
+                1 escondido, 0 fora), o tamanho dela, se já foi anotada, as classes do projeto e, nos pontos-chave, os nomes \
+                dos pontos e o esqueleto.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "image": { "type": "string", "description": "O caminho da imagem, ou o caminho dentro da pasta das imagens (como em list_images)." }
+                },
+                "required": ["project", "image"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "set_annotations",
+            "title": "Gravar as anotações de uma imagem",
+            "description": "Troca todas as formas de uma imagem (grava o .txt do YOLO ou o .json do COCO, como a aba Anotar). \
+                `boxes` vazio marca a imagem como vista e sem objetos. Cada uma: `class` (o nome ou o número) e x, y, w, h (de 0 \
+                a 1, o canto de cima à esquerda, a largura e a altura; com units pixels, em pixels). Na segmentação, `polygon` \
+                ([[x, y], ...], pelo menos 3; a caixa sai dele e x, y, w, h podem faltar). Nos pontos-chave, `points` \
+                ([[x, y, v], ...] na ordem dos pontos do projeto; v 2 visível, 1 escondido, 0 fora). A tela mostra na hora.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "image": { "type": "string", "description": "O caminho da imagem, ou o caminho dentro da pasta das imagens." },
+                    "boxes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "class": { "type": ["string", "integer"] },
+                                "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" },
+                                "polygon": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+                                "points": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } }
+                            },
+                            "required": ["class"]
+                        }
+                    },
+                    "units": { "type": "string", "enum": ["normalized", "pixels"], "description": "Padrão normalized (0 a 1)." },
+                    "add_missing_classes": { "type": "boolean", "description": "Uma classe com nome novo vira uma classe do projeto (senão é erro)." }
+                },
+                "required": ["project", "image", "boxes"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
+        },
+        {
+            "name": "edit_classes",
+            "title": "Classes da anotação",
+            "description": "Acrescenta classes (no fim: o número delas é a posição), troca nomes (as caixas guardam o número: \
+                nenhuma muda) e muda a pergunta em inglês de cada classe (para suggest_annotations). Nos pontos-chave, \
+                `point_names` grava os pontos de cada objeto (a lista inteira, na ordem: pontos novos só no fim, os que existem \
+                só mudam de nome) e `skeleton` as ligações ([[1, 2], [2, 3]], contando de 1). Volta as classes, as perguntas \
+                e os pontos.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "add": { "type": "array", "items": { "type": "string" } },
+                    "rename": { "type": "array", "items": { "type": "object", "properties": { "from": { "type": ["string", "integer"] }, "to": { "type": "string" } }, "required": ["from", "to"] } },
+                    "prompts": { "type": "object", "additionalProperties": { "type": "string" }, "description": "A pergunta em inglês de cada classe (o nome da classe → o texto, como {\"carro\": \"car\"}), que o OWLv2 e o Grounding DINO usam em suggest_annotations. Vazio volta a usar o nome." },
+                    "point_names": { "type": "array", "items": { "type": "string" }, "description": "Pontos-chave: os nomes de todos os pontos, na ordem." },
+                    "skeleton": { "type": "array", "items": { "type": "array", "items": { "type": "integer" } }, "description": "Pontos-chave: as ligações, contando os pontos de 1." }
+                },
+                "required": ["project"]
+            },
+            "annotations": writes,
+        },
+        {
+            "name": "suggest_annotations",
+            "title": "Sugerir caixas",
+            "description": "Caixas sugeridas para anotar, como o botão Sugerir da aba Anotar: o modelo do projeto (depois do \
+                primeiro treino) ou um modelo que acha objetos pelo texto em inglês de cada classe, sem treino (OWLv2 ou \
+                Grounding DINO, SAM 3 ou Qwen3-VL, locais; na segmentação o SAM 3 também dá o contorno e nos pontos-chave o ViTPose e o MediaPipe dão os pontos; a primeira vez baixa cerca de 600 MB e pode levar minutos). NÃO grava nada: \
+                confira as caixas (cada uma traz a confiança) e grave as certas com set_annotations, que aceita a mesma \
+                forma (class, x, y, w, h). As perguntas de cada classe mudam em edit_classes (prompts). O padrão da \
+                fonte, da confiança e do limite de caixas está nas opções (list_options, grupo \"Sugestões na anotação\").",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "images": { "type": "array", "items": { "type": "string" }, "description": "As imagens (relativas à pasta das imagens, como em list_images). Sem elas, as primeiras ainda não anotadas." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Sem `images`: quantas não anotadas (padrão 10)." },
+                    "source": { "type": "string", "enum": ["auto", "project", "owlv2", "gdino", "sam3", "qwen3vl", "vitpose", "mediapipe-face", "mediapipe-hand"], "description": "De onde vêm (padrão: a opção suggest_source do projeto). auto: na detecção, o modelo do projeto se já treinou, senão o OWLv2; na segmentação, o SAM 3 (caixa e contorno; repositório fechado: pede o token do Hugging Face); nos pontos-chave, o ViTPose (17 pontos do corpo). qwen3vl: caixas por texto, pesado. mediapipe-face/-hand: 478/21 pontos." },
+                    "threshold": { "type": "number", "minimum": 0.01, "maximum": 0.99, "description": "A confiança mínima (padrão: a opção suggest_threshold)." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "measure_suggestions",
+            "title": "Medir as sugestões",
+            "description": "Mede as fontes de sugestão (como o Medir da aba Anotar): pede sugestões em imagens já anotadas e compara com as caixas delas. Volta, para cada fonte, a precisão (quantas sugestões estão certas), o recall (quantas caixas anotadas foram achadas) e o F1 no limiar das opções, o limiar com o melhor F1 e o recall sem olhar a classe. Uma sugestão acerta se cobre (IoU >= 0,5) uma caixa da mesma classe. Use para escolher a fonte (suggest_source) e a confiança mínima (suggest_threshold) pelo número.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "sources": { "type": "array", "items": { "type": "string", "enum": ["auto", "project", "owlv2", "gdino"] }, "description": "As fontes a medir, uma depois da outra (padrão: a das opções). O modelo do projeto só depois de um treino; ele já viu as imagens do treino, então o número dele sai otimista." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Quantas imagens anotadas (padrão: a opção suggest_measure), espalhadas pela pasta." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "rank_doubtful",
+            "title": "As imagens mais duvidosas",
+            "description": "O aprendizado ativo (como o Duvidosas da aba Anotar): o modelo do projeto olha as imagens ainda não vistas e volta da mais duvidosa para a menos. A dúvida (0 a 1) é maior quando há caixas com a confiança perto de 50%. Anotar primeiro as duvidosas ensina mais por imagem anotada. Só na detecção, depois de um treino. A tela passa a seguir essa ordem no Próxima não anotada.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 2000, "description": "Quantas imagens não vistas olhar (padrão 300), espalhadas pela pasta." },
+                    "top": { "type": "integer", "minimum": 1, "maximum": 2000, "description": "Quantas voltar na lista (padrão 50)." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "import_videos",
+            "title": "Importar vídeos",
+            "description": "Tira imagens de vídeos para o projeto, como o Importar vídeos da aba Galeria: um quadro a cada                 `every` segundos, gravado como <vídeo>__<segundos>s.jpg. Nos projetos com uma pasta por categoria, os quadros                 entram na pasta `category` (criada se preciso); nos outros, na pasta das imagens, para anotar. No treino, os                 quadros de um mesmo vídeo ficam juntos (o vídeo inteiro no treino ou na validação). Precisa das DLLs do FFmpeg                 na pasta runtime do Lerdo. Pode levar minutos com vídeos longos.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "videos": { "type": "array", "items": { "type": "string" }, "description": "Os caminhos completos dos vídeos (mp4, mkv, mov, avi, webm...)." },
+                    "every": { "type": "number", "minimum": 0.1, "maximum": 600, "description": "Um quadro a cada quantos segundos (padrão 1)." },
+                    "max_side": { "type": "integer", "minimum": 0, "maximum": 8192, "description": "O lado maior de cada imagem em pixels, sem cortar nem esticar (padrão 1280; 0: o do vídeo)." },
+                    "category": { "type": "string", "description": "A categoria (pasta) dos quadros, nos projetos com uma pasta por categoria." }
+                },
+                "required": ["project", "videos"]
+            },
+            "annotations": writes,
+        },
+        {
+            "name": "search_datasets",
+            "title": "Buscar datasets prontos",
+            "description": "Procura bases de imagens prontas para treinar, como a página Datasets prontos: no Hugging Face (a API pública, os mais baixados primeiro), numa lista de bases conhecidas (COCO, Open Images, VisA, MVTec...) e, quando há a chave em Chaves de acesso, no Roboflow Universe (id roboflow:espaco/projeto/versao) e no Kaggle (id kaggle:autor/nome). Cada uma traz a licença e `commercial`: yes (pode usar num produto), conditions (pode, com condições como o crédito ou a mesma licença numa base derivada), no (só pesquisa ou não comercial) ou unknown (sem licença declarada: confira na página). A licença é a que o autor declarou; imagens coletadas da internet podem ter direitos próprios. Não baixa nada.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "O que o modelo vai reconhecer (em inglês acha mais: helmet, cat, defect). Vazio: os mais baixados da tarefa." },
+                    "task": { "type": "string", "enum": task_keys(), "description": "Só as bases desta tarefa (sem ela: qualquer uma de imagem)." },
+                    "commercial_only": { "type": "boolean", "description": "Só as que deixam o uso comercial (yes e conditions)." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Quantas voltam (padrão 20)." }
+                }
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "download_dataset",
+            "title": "Baixar dataset e criar projeto",
+            "description": "Baixa um dataset do Hugging Face, do Roboflow Universe ou do Kaggle (o `id` de search_datasets; os dois últimos pedem a chave em Chaves de acesso e vêm num zip inteiro) e cria um projeto do Lerdo com ele, como o Baixar e criar projeto da página Datasets prontos. Converte o parquet do Hugging Face (imagem com ClassLabel vira uma pasta por classe; objetos com bbox viram YOLO; lista de rótulos vira o CSV de vários rótulos) e os arquivos soltos (COCO, YOLO, pastas por classe). Com `plan: true`, só diz o que tem (a tarefa, as classes, o tamanho) sem baixar. Com `max_images`, baixa uma amostra (na classificação, um pouco de cada classe). Grava a página e a licença no FONTE.txt da pasta. Pode levar minutos com datasets grandes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "O dataset no Hugging Face (autor/nome)." },
+                    "task": { "type": "string", "enum": task_keys(), "description": "A tarefa pedida (sem ela: a que os dados permitem)." },
+                    "max_images": { "type": "integer", "minimum": 0, "description": "No máximo quantas imagens (padrão 1000; 0: todas)." },
+                    "name": { "type": "string", "description": "O nome do projeto (padrão: o do dataset)." },
+                    "plan": { "type": "boolean", "description": "Só dizer o que o dataset tem, sem baixar." }
+                },
+                "required": ["id"]
+            },
+            "annotations": writes,
+        },
+        {
+            "name": "watch_video",
+            "title": "Analisar um vídeo (alertas)",
+            "description": "Como o Analisar da aba Câmera, num vídeo gravado: roda o modelo do projeto (detecção, segmentação ou pontos-chave; e a cadeia da aba Testar, se houver) a cada `every` segundos, segue cada objeto entre os quadros e gera um alerta quando um objeto da regra fica `min_seconds` seguidos em cena (um por objeto; `cooldown` segundos sem outro da mesma classe). Cada alerta volta com o tempo no vídeo, o objeto seguido, a classe, a confiança, a resposta da cadeia, a caixa (0 a 1) e a foto com a caixa; fica na lista da aba Câmera para uma pessoa revisar. Sem os campos da regra, vale a configuração da aba Câmera (nada dela muda). Volta também os alertas por hora, útil para medir os alarmes falsos. A câmera ao vivo (RTSP) roda só pela tela. Pode levar minutos.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "video": { "type": "string", "description": "O caminho completo do vídeo (mp4, mkv, mov, avi, webm...)." },
+                    "classes": { "type": "array", "items": { "type": "string" }, "description": "As classes que viram alerta (vazio: qualquer uma)." },
+                    "chain_labels": { "type": "array", "items": { "type": "string" }, "description": "Com a cadeia: as respostas do segundo modelo que viram alerta (vazio: qualquer uma)." },
+                    "min_seconds": { "type": "number", "minimum": 0, "maximum": 3600, "description": "Os segundos seguidos em cena antes do alerta." },
+                    "cooldown": { "type": "number", "minimum": 0, "maximum": 86400, "description": "Os segundos sem outro alerta da mesma classe." },
+                    "every": { "type": "number", "minimum": 0.04, "maximum": 60, "description": "Os segundos de vídeo entre os quadros analisados." },
+                    "threshold": { "type": "number", "minimum": 0.01, "maximum": 0.99, "description": "A confiança mínima das caixas." }
+                },
+                "required": ["project", "video"]
+            },
+            "annotations": writes,
+        },
+        {
+            "name": "list_alerts",
+            "title": "Os alertas da câmera",
+            "description": "Os alertas da aba Câmera do projeto (do vídeo e da câmera ao vivo), do mais novo para o mais velho, com a revisão de cada um (`verdict`: confirmado, descartado ou vazio, falta revisar) e a conta da revisão. A `key` de cada alerta serve no review_alert.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 5000, "description": "Quantos voltar (padrão 100)." },
+                    "pending": { "type": "boolean", "description": "Só os que faltam revisar." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "review_alert",
+            "title": "Revisar um alerta",
+            "description": "Marca a revisão de um alerta da câmera, como o Confirmar e o Descartar da aba Câmera: `confirmado` (o alerta está certo), `descartado` (alarme falso) ou vazio (desfaz). Um alerta é um pedido de olhar: a revisão é de uma pessoa; marque só o que o usuário decidiu.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "key": { "type": "string", "description": "A `key` do alerta (do list_alerts ou do watch_video)." },
+                    "verdict": { "type": "string", "enum": ["confirmado", "descartado", ""], "description": "A revisão." }
+                },
+                "required": ["project", "key", "verdict"]
+            },
+            "annotations": writes,
+        },
+        {
+            "name": "list_segments",
+            "title": "Trechos dos vídeos (movimento)",
+            "description": "Num projeto de movimento: os vídeos da pasta, os trechos marcados em cada um (o começo e o fim em segundos, a classe e se é uma referência para a comparação pelo DTW), quais foram revistos (o tempo fora dos trechos conta como \"nada\") e o resumo dos dados.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "project": project_arg() },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "edit_segments",
+            "title": "Marcar trechos (movimento)",
+            "description": "Num projeto de movimento, como a aba Trechos: `add` junta um trecho (`video`, `start`, `end` em segundos, `class`, `reference` opcional; a classe nova é criada), `remove` apaga o trecho de número `index` (de 0, na ordem do list_segments) e `seen` marca o vídeo como revisto sem movimento (tudo vira \"nada\"). Marque só o que se vê no vídeo.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "action": { "type": "string", "enum": ["add", "remove", "seen"] },
+                    "video": { "type": "string", "description": "O vídeo, pelo caminho dentro da pasta (como o list_segments mostra)." },
+                    "start": { "type": "number" },
+                    "end": { "type": "number" },
+                    "class": { "type": "string" },
+                    "reference": { "type": "boolean" },
+                    "index": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["project", "action", "video"]
+            },
+            "annotations": writes,
         },
         {
             "name": "environment",
@@ -405,14 +822,212 @@ fn call(name: &str, args: &Value, poster: &Poster) -> Result<Value, String> {
     match name {
         "list_projects" => Ok(list_projects()),
         "get_project" => get_project(&find_project(args)?),
+        "list_options" => {
+            let project = find_project(args)?;
+            Ok(json!({ "project": project.name, "task": project.task.key(), "options": options::docs(project.task, &project.train.advanced) }))
+        }
+        "field_help" => Ok(json!({ "fields": crate::help::fields_json() })),
+        "create_project" => create_project(args, poster),
+        "update_project" => update_project(args, poster),
         "list_runs" => Ok(list_runs(&find_project(args)?)),
         "train" => train(args, poster),
         "training_status" => training_status(&find_project(args)?, poster),
         "stop_training" => on_ui(poster, |ui| crate::generated::principal::agent_stop(ui)),
         "predict" => predict(args),
+        "suggest_labeling" => suggest_labeling(args),
+        "list_images" => list_images(args),
+        "get_annotations" => get_annotations(args),
+        "set_annotations" => set_annotations(args, poster),
+        "edit_classes" => edit_classes(args, poster),
+        "suggest_annotations" => suggest_annotations(args, poster),
+        "measure_suggestions" => measure_suggestions(args, poster),
+        "rank_doubtful" => rank_doubtful(args, poster),
+        "import_videos" => import_videos(args, poster),
+        "search_datasets" => search_datasets(args),
+        "download_dataset" => download_dataset(args, poster),
         "environment" => Ok(environment()),
+        "watch_video" => watch_video(args),
+        "list_alerts" => list_alerts(args),
+        "review_alert" => review_alert(args),
+        "list_segments" => list_segments(args),
+        "edit_segments" => edit_segments(args, poster),
         _ => Err(format!("Ferramenta desconhecida: {name}")),
     }
+}
+
+fn alert_json(alert: &crate::watch::Alert) -> Value {
+    let mut v = serde_json::to_value(alert).unwrap_or(Value::Null);
+    v["key"] = json!(alert.key());
+    v["verdict"] = json!(alert.verdict);
+    v
+}
+
+/// O `watch` num vídeo gravado, até o fim: os alertas ficam na lista da aba Câmera.
+fn watch_video(args: &Value) -> Result<Value, String> {
+    let mut project = find_project(args)?;
+    if crate::session::training() {
+        return Err("Há um treino rodando: espere ele terminar (o vídeo usa o mesmo computador).".into());
+    }
+    let video = args.get("video").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    if video.is_empty() || crate::watch::is_live(video) {
+        return Err("Diga o caminho de um vídeo gravado (`video`); a câmera ao vivo roda pela aba Câmera.".into());
+    }
+    let list = |key: &str| args.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+    let w = &mut project.watch;
+    w.source = video.to_string();
+    if let Some(classes) = list("classes") {
+        w.classes = classes;
+    }
+    if let Some(labels) = list("chain_labels") {
+        w.chain_labels = labels;
+    }
+    for (key, field) in [("min_seconds", &mut w.min_seconds), ("cooldown", &mut w.cooldown), ("every", &mut w.every), ("threshold", &mut w.threshold)] {
+        if let Some(n) = args.get(key).and_then(Value::as_f64) {
+            *field = n;
+        }
+    }
+    let (process, rx, run) = crate::watch::start(&project)?;
+    let (mut alerts, mut summary, mut opened, mut error, mut last_line) = (Vec::new(), Value::Null, Value::Null, None, String::new());
+    let deadline = Instant::now() + Duration::from_secs(3 * 3600);
+    loop {
+        let Ok(out) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) else {
+            process.kill();
+            return Err("O vídeo passou de 3 horas de análise: parado.".into());
+        };
+        match out {
+            Output::Event(v) => match crate::watch::parse(&v, &run) {
+                Some(crate::watch::Event::Alert(alert)) => {
+                    crate::watch::record(&project, &alert)?;
+                    alerts.push(alert);
+                }
+                Some(crate::watch::Event::Opened { .. }) => opened = v,
+                Some(crate::watch::Event::Done { .. }) => summary = v,
+                Some(crate::watch::Event::Error(e)) => error = Some(e),
+                _ => {}
+            },
+            Output::Line(line) => last_line = line,
+            Output::Exit(code) => {
+                if error.is_none() && code != Some(0) {
+                    error = Some(if last_line.is_empty() { format!("O Python saiu com o código {code:?}.") } else { last_line });
+                }
+                break;
+            }
+        }
+    }
+    if let Some(e) = error {
+        return Err(format!("A análise falhou: {e}"));
+    }
+    let field = |v: &Value, key: &str| v.get(key).cloned().unwrap_or(Value::Null);
+    Ok(json!({
+        "project": project.name,
+        "video": video,
+        "width": field(&opened, "width"),
+        "height": field(&opened, "height"),
+        "fps": field(&opened, "fps"),
+        "seconds": field(&summary, "seconds"),
+        "frames": field(&summary, "frames"),
+        "objects": field(&summary, "objects"),
+        "alerts_per_hour": field(&summary, "alerts_per_hour"),
+        "avg_ms": field(&summary, "avg_ms"),
+        "rule": {
+            "classes": crate::watch::split_list(&project.watch.classes),
+            "chain_labels": crate::watch::split_list(&project.watch.chain_labels),
+            "min_seconds": project.watch.min_seconds,
+            "cooldown": project.watch.cooldown,
+            "every": project.watch.every,
+            "threshold": project.watch.threshold,
+            "chain": chain_json(&project),
+        },
+        "alerts": alerts.iter().map(alert_json).collect::<Vec<_>>(),
+        "note": "Cada alerta está na aba Câmera para uma pessoa revisar (Confirmar ou Descartar).",
+    }))
+}
+
+fn list_alerts(args: &Value) -> Result<Value, String> {
+    let project = find_project(args)?;
+    let all = crate::watch::alerts(&project);
+    let (confirmed, discarded, pending) = crate::watch::review_counts(&all);
+    let only_pending = args.get("pending").and_then(Value::as_bool) == Some(true);
+    let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(100).clamp(1, 5000) as usize;
+    let list: Vec<Value> = all.iter().filter(|a| !only_pending || a.verdict.is_empty()).take(limit).map(alert_json).collect();
+    Ok(json!({
+        "project": project.name,
+        "total": all.len(),
+        "confirmed": confirmed,
+        "discarded": discarded,
+        "pending": pending,
+        "alerts": list,
+    }))
+}
+
+fn review_alert(args: &Value) -> Result<Value, String> {
+    let project = find_project(args)?;
+    let key = args.get("key").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    let verdict = args.get("verdict").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    let alert = crate::watch::alerts(&project).into_iter().find(|a| a.key() == key).ok_or_else(|| format!("Alerta não encontrado: {key}"))?;
+    crate::watch::review(&project, key, verdict)?;
+    Ok(json!({ "project": project.name, "key": key, "label": alert.label, "verdict": verdict }))
+}
+
+fn motion_project(args: &Value) -> Result<Project, String> {
+    let project = find_project(args)?;
+    if project.task != Task::Motion {
+        return Err(format!("{} não é de movimento.", project.name));
+    }
+    Ok(project)
+}
+
+fn list_segments(args: &Value) -> Result<Value, String> {
+    let project = motion_project(args)?;
+    let marks = crate::motion::Segments::load(&project);
+    let videos: Vec<Value> = crate::motion::videos(std::path::Path::new(&project.data.dir))
+        .into_iter()
+        .map(|v| {
+            let seen = marks.videos.get(&v);
+            json!({ "video": v, "seen": seen.is_some(), "segments": seen.map(|m| m.segments.clone()).unwrap_or_default() })
+        })
+        .collect();
+    let (ok, summary) = crate::motion::summary(&project);
+    Ok(json!({
+        "project": project.name,
+        "classes": marks.classes,
+        "file": project.data.segments_path(),
+        "videos": videos,
+        "ready": ok,
+        "summary": summary,
+    }))
+}
+
+fn edit_segments(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = motion_project(args)?;
+    let video = args.get("video").and_then(Value::as_str).map(str::trim).unwrap_or_default().replace('\\', "/");
+    if !crate::motion::videos(std::path::Path::new(&project.data.dir)).contains(&video) {
+        return Err(format!("Vídeo não encontrado na pasta do projeto: {video} (veja o list_segments)."));
+    }
+    let mut marks = crate::motion::Segments::load(&project);
+    let num = |key: &str| args.get(key).and_then(Value::as_f64).ok_or_else(|| format!("Falta `{key}` (segundos)."));
+    match args.get("action").and_then(Value::as_str).unwrap_or_default() {
+        "add" => {
+            let class = args.get("class").and_then(Value::as_str).unwrap_or_default();
+            let reference = args.get("reference").and_then(Value::as_bool).unwrap_or(false);
+            marks.add(&video, num("start")?, num("end")?, class, reference)?;
+        }
+        "remove" => {
+            let index = args.get("index").and_then(Value::as_u64).ok_or("Falta `index` (o número do trecho, de 0).")? as usize;
+            marks.remove(&video, index)?;
+        }
+        "seen" => marks.mark_seen(&video),
+        other => return Err(format!("Ação desconhecida: {other} (add, remove ou seen).")),
+    }
+    marks.save(&project)?;
+    // A aba Trechos e o resumo dos dados, se o projeto estiver aberto.
+    let id = project.id.clone();
+    let _ = on_ui(poster, move |ui| {
+        crate::generated::principal::agent_project_changed(ui, &id);
+        Ok(Value::Null)
+    });
+    let segments = marks.videos.get(&video).map(|m| m.segments.clone()).unwrap_or_default();
+    Ok(json!({ "project": project.name, "video": video, "segments": segments, "classes": marks.classes }))
 }
 
 /// Roda `job` na thread da tela e espera a resposta.
@@ -469,6 +1084,7 @@ fn get_project(project: &Project) -> Result<Value, String> {
         "models": store::models(project.task).iter().map(|m| json!({ "key": m.key, "label": m.label })).collect::<Vec<_>>(),
         "copies": { "enabled": project.copies.enabled, "active": copies },
         "last_run": last_run_json(project),
+        "chain": chain_json(project),
         "data_check": { "ok": check.ok, "text": check.text },
         "project_dir": project.dir().display().to_string(),
     }))
@@ -501,28 +1117,34 @@ fn list_runs(project: &Project) -> Value {
     json!({ "project": project.name, "metric": headline.key, "runs": list })
 }
 
-fn train(args: &Value, poster: &Poster) -> Result<Value, String> {
-    let mut project = find_project(args)?;
+/// Os parâmetros de treino e as opções avançadas de `args` no projeto. Devolve o que mudou.
+fn apply_settings(project: &mut Project, args: &Value) -> Result<Vec<String>, String> {
+    let mut changed = Vec::new();
+    let task = project.task;
     let t = &mut project.train;
     if let Some(model) = args.get("model").and_then(Value::as_str) {
-        let choice = store::models(project.task)
+        let choice = store::models(task)
             .iter()
             .find(|m| m.key.eq_ignore_ascii_case(model) || m.label.eq_ignore_ascii_case(model))
             .ok_or_else(|| {
-                let keys: Vec<&str> = store::models(project.task).iter().map(|m| m.key).collect();
+                let keys: Vec<&str> = store::models(task).iter().map(|m| m.key).collect();
                 format!("Modelo desconhecido: {model}. Os modelos: {}", keys.join(", "))
             })?;
         t.model = choice.key.to_string();
+        changed.push("model".into());
     }
     if let Some(epochs) = args.get("epochs").and_then(Value::as_u64) {
         t.epochs = epochs.clamp(1, 1000) as u32;
+        changed.push("epochs".into());
     }
     if let Some(batch) = args.get("batch_size").and_then(Value::as_u64) {
         t.batch_size = batch.clamp(1, 512) as u32;
         t.auto = false; // o lote pedido vale; o resto fica automático (0)
+        changed.push("batch_size".into());
     }
     if let Some(auto) = args.get("auto").and_then(Value::as_bool) {
         t.auto = auto;
+        changed.push("auto".into());
     }
     if let Some(size) = args.get("image_size").and_then(Value::as_u64) {
         t.image_size = store::IMAGE_SIZES
@@ -530,25 +1152,145 @@ fn train(args: &Value, poster: &Poster) -> Result<Value, String> {
             .copied()
             .find(|s| u64::from(*s) == size)
             .ok_or_else(|| format!("Tamanho da imagem desconhecido: {size}. Os tamanhos: {:?}", store::IMAGE_SIZES))?;
+        changed.push("image_size".into());
     }
     if let Some(patience) = args.get("patience").and_then(Value::as_u64) {
         t.patience = patience.min(1000) as u32;
+        changed.push("patience".into());
     }
     if let Some(every) = args.get("validate_every").and_then(Value::as_u64) {
         t.validate_every = every.clamp(1, 100) as u32;
+        changed.push("validate_every".into());
     }
     if let Some(lr) = args.get("lr").and_then(Value::as_f64) {
         if lr <= 0.0 {
             return Err("A taxa (`lr`) precisa ser maior que zero.".into());
         }
         t.lr = lr;
+        changed.push("lr".into());
     }
     if let Some(device) = args.get("device").and_then(Value::as_str) {
         if !store::DEVICES.contains(&device) {
             return Err(format!("Dispositivo desconhecido: {device} (auto, gpu ou cpu)."));
         }
         t.device = device.to_string();
+        changed.push("device".into());
     }
+    if args.get("reset_options").and_then(Value::as_bool) == Some(true) {
+        t.advanced = store::Advanced::defaults(task);
+        changed.push("reset_options".into());
+    }
+    if let Some(changes) = args.get("options").and_then(Value::as_object) {
+        changed.extend(options::apply(&mut t.advanced, task, changes)?.into_iter().map(|k| format!("options.{k}")));
+    }
+    Ok(changed)
+}
+
+/// Os dados (pastas e arquivos) de `args` no projeto, conferidos. Devolve o que mudou.
+fn apply_data(project: &mut Project, args: &Value) -> Result<Vec<String>, String> {
+    let mut changed = Vec::new();
+    let text = |key: &str| args.get(key).and_then(Value::as_str).map(|s| s.trim().trim_matches('"').to_string());
+    let d = &mut project.data;
+    for (key, field) in [("dir", &mut d.dir), ("images", &mut d.images), ("labels", &mut d.labels), ("classes", &mut d.classes), ("annotations", &mut d.annotations)] {
+        if let Some(value) = text(key) {
+            *field = value;
+            changed.push(key.to_string());
+        }
+    }
+    if let Some(skip) = args.get("skip_unseen").and_then(Value::as_bool) {
+        d.skip_unseen = skip;
+        changed.push("skip_unseen".into());
+    }
+    if let Some(format) = text("format") {
+        match format.to_ascii_lowercase().as_str() {
+            "yolo" => d.format = store::AnnFormat::Yolo,
+            "coco" => d.format = store::AnnFormat::Coco,
+            "annotate" => {
+                if annotate::kind_of(project.task).is_none() {
+                    return Err("`annotate` (anotar dentro do Lerdo) vale para detection, segmentation e keypoints.".into());
+                }
+                annotate::prepare_new(project)?;
+            }
+            _ => return Err(format!("Formato desconhecido: {format} (yolo, coco ou annotate).")),
+        }
+        changed.push("format".into());
+    }
+    if let Some(dir) = text("onnx_dir") {
+        if !dir.is_empty() {
+            std::fs::create_dir_all(&dir).map_err(|e| format!("Não foi possível usar a pasta do ONNX {dir}: {e}"))?;
+        }
+        project.onnx_dir = dir;
+        changed.push("onnx_dir".into());
+    }
+    project.data.check(project.task)?;
+    Ok(changed)
+}
+
+fn create_project(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let name = args.get("name").and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
+    if name.is_empty() {
+        return Err("Dê um nome ao projeto (`name`).".into());
+    }
+    let wanted = args.get("task").and_then(Value::as_str).unwrap_or_default();
+    let task = Task::parse(wanted).ok_or_else(|| format!("Tarefa desconhecida: {wanted}. As tarefas: {}", task_keys().join(", ")))?;
+    if store::list().iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
+        return Err(format!("Já há um projeto chamado {name}."));
+    }
+    let mut project = Project::new(name, task, store::DataSource::default());
+    apply_data(&mut project, args)?;
+    apply_settings(&mut project, args)?;
+    project.save()?;
+    let id = project.id.clone();
+    let _ = on_ui(poster, move |ui| {
+        crate::generated::principal::agent_project_changed(ui, &id);
+        Ok(Value::Null)
+    });
+    get_project(&project)
+}
+
+fn update_project(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let mut project = find_project(args)?;
+    let mut changed = Vec::new();
+    if let Some(name) = args.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()) {
+        project.name = name.to_string();
+        changed.push("name".to_string());
+    }
+    changed.extend(apply_data(&mut project, args)?);
+    changed.extend(apply_settings(&mut project, args)?);
+    if let Some(enabled) = args.get("copies_enabled").and_then(Value::as_bool) {
+        project.copies.enabled = enabled;
+        changed.push("copies_enabled".into());
+    }
+    if let Some(recipes) = args.get("copies") {
+        project.copies.recipes = serde_json::from_value(recipes.clone()).map_err(|e| format!("Receitas de cópias inválidas: {e}"))?;
+        changed.push("copies".into());
+    }
+    if let Some(chain) = args.get("chain") {
+        project.chain = chain_arg(&project, chain)?;
+        changed.push("chain".into());
+    }
+    if changed.is_empty() {
+        return Err("Nada a mudar: passe o que muda (veja o inputSchema).".into());
+    }
+    // Na thread da tela: o treino em andamento e o projeto aberto (que se recarrega) estão lá.
+    let id = project.id.clone();
+    let saved = project.clone();
+    on_ui(poster, move |ui| {
+        if crate::session::running_project().as_deref() == Some(id.as_str()) {
+            return Err("O projeto está treinando: espere terminar (ou stop_training) para mudar.".into());
+        }
+        saved.save()?;
+        crate::generated::principal::agent_project_changed(ui, &id);
+        Ok(Value::Null)
+    })?;
+    let mut out = get_project(&project)?;
+    out["changed"] = json!(changed);
+    Ok(out)
+}
+
+fn train(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let mut project = find_project(args)?;
+    apply_settings(&mut project, args)?;
     let train = project.train.clone();
     let id = project.id.clone();
     let started = on_ui(poster, move |ui| crate::generated::principal::agent_train(ui, &id, train))?;
@@ -571,8 +1313,11 @@ fn training_status(project: &Project, poster: &Poster) -> Result<Value, String> 
         .lines()
         .filter_map(|l| serde_json::from_str(l).ok())
         .collect();
-    let job: Value = std::fs::read_to_string(dir.join("job.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let end: Value = std::fs::read_to_string(dir.join("run.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let read = |name: &str| -> Value { std::fs::read_to_string(dir.join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() };
+    let (job, end, mut per_class) = (read("job.json"), read("run.json"), read(runs::PER_CLASS_FILE));
+    if let Some(obj) = per_class.as_object_mut() {
+        obj.remove("type");
+    }
     let id = project.id.clone();
     // A etapa e o log vêm da tela (só do projeto aberto nela).
     let live = on_ui(poster, move |ui| Ok(crate::generated::principal::agent_progress(ui, &id))).unwrap_or(Value::Null);
@@ -585,55 +1330,91 @@ fn training_status(project: &Project, poster: &Poster) -> Result<Value, String> 
         "summary": run.summary,
         "onnx": if run.status == "done" { Value::from(run.onnx.clone()) } else { Value::Null },
         "speed": end.get("speed").cloned().unwrap_or(Value::Null),
+        "per_class": per_class,
         "live": live,
     }))
 }
 
-fn predict(args: &Value) -> Result<Value, String> {
-    let project = find_project(args)?;
+/// O ONNX do último treino concluído.
+fn trained_onnx(project: &Project) -> Result<String, String> {
     let run = project.last_run.as_ref().filter(|r| r.status == "done" && Path::new(&r.onnx).is_file());
     let onnx = run.map(|r| r.onnx.clone()).ok_or("O projeto ainda não tem um ONNX: treine antes.")?;
     if !pyenv::python_exe().is_file() {
         return Err("O ambiente de treino não está pronto (página Ambiente).".into());
     }
-    let mut expected = std::collections::HashMap::new();
-    let images: Vec<String> = match args.get("images").and_then(Value::as_array) {
-        Some(list) if !list.is_empty() => {
-            let paths: Vec<String> = list.iter().filter_map(Value::as_str).map(str::to_string).collect();
-            if let Some(missing) = paths.iter().find(|p| !Path::new(p).is_file()) {
-                return Err(format!("Imagem não encontrada: {missing}"));
-            }
-            paths.into_iter().take(MAX_PREDICT).collect()
-        }
-        _ => {
-            let n = args.get("sample").and_then(Value::as_u64).unwrap_or(12).clamp(1, MAX_PREDICT as u64) as usize;
-            let listing = gallery::list(&project)?;
-            let step = (listing.samples.len() / n).max(1);
-            listing
-                .samples
+    Ok(onnx)
+}
+
+/// Roda o `predict` do worker: um resultado por imagem (sem os campos de andamento) e o fim.
+/// A cadeia de `update_project` e do `predict`: o projeto pelo nome ou pelo id, conferida.
+fn chain_arg(project: &Project, v: &Value) -> Result<store::Chain, String> {
+    let mut chain = project.chain.clone();
+    if let Some(wanted) = v.get("project").and_then(Value::as_str).map(str::trim) {
+        chain.project = if wanted.is_empty() {
+            String::new()
+        } else {
+            let all = store::list();
+            let found = all
                 .iter()
-                .step_by(step)
-                .take(n)
-                .map(|s| {
-                    let path = s.path.display().to_string();
-                    if project.task == Task::Classification {
-                        expected.insert(path.clone(), s.label.clone());
-                    }
-                    path
-                })
-                .collect()
-        }
-    };
-    let threshold = args.get("threshold").and_then(Value::as_f64).unwrap_or(0.5);
-    let job_path = std::env::temp_dir().join(format!("lerdo_mcp_predict_{}.json", store::now()));
-    let job = json!({ "onnx": onnx, "images": images, "threshold": threshold });
+                .find(|p| p.id == wanted)
+                .or_else(|| all.iter().find(|p| p.name.eq_ignore_ascii_case(wanted)))
+                .ok_or_else(|| format!("Projeto da cadeia não encontrado: {wanted}"))?;
+            found.id.clone()
+        };
+    }
+    if let Some(align) = v.get("align").and_then(Value::as_str) {
+        chain.align = align.trim().to_string();
+    }
+    if let Some(margin) = v.get("margin").and_then(Value::as_f64) {
+        chain.margin = margin.clamp(0.0, 1.0);
+    }
+    if !chain.project.is_empty() && !crate::chain::starts(project) {
+        return Err(format!("A cadeia começa num modelo que acha caixas; {} é de {}.", project.name, project.task.label()));
+    }
+    crate::chain::job(project, &chain)?;
+    Ok(chain)
+}
+
+fn chain_json(project: &Project) -> Value {
+    if project.chain.project.is_empty() {
+        return Value::Null;
+    }
+    let name = store::list().into_iter().find(|p| p.id == project.chain.project).map(|p| p.name);
+    json!({ "project": project.chain.project, "name": name, "align": project.chain.align, "margin": project.chain.margin })
+}
+
+fn run_predict(project: &Project, onnx: &str, images: &[String], threshold: f64, limit: Duration) -> Result<(Vec<Value>, Value), String> {
+    run_predict_chain(project, onnx, images, threshold, None, limit)
+}
+
+fn run_predict_chain(
+    project: &Project,
+    onnx: &str,
+    images: &[String],
+    threshold: f64,
+    chain: Option<Value>,
+    limit: Duration,
+) -> Result<(Vec<Value>, Value), String> {
+    let stamp = store::now();
+    let job_path = std::env::temp_dir().join(format!("lerdo_mcp_predict_{stamp}.json"));
+    let mut job = json!({ "onnx": onnx, "images": images, "threshold": threshold });
+    if let Some(chain) = chain {
+        job["chain"] = chain;
+    }
+    let advanced = &project.train.advanced;
+    if project.task.boxes() && advanced.tiles {
+        job["tiles"] = json!({ "size": advanced.tile_size, "overlap": advanced.tile_overlap });
+    }
+    if project.task == Task::Anomaly {
+        job["heatmaps_dir"] = json!(project.dir().join("mcp_heatmaps").join(stamp.to_string()));
+    }
     std::fs::write(&job_path, job.to_string()).map_err(|e| e.to_string())?;
     crate::trainer::install()?;
     let mut cmd = pyenv::python();
     cmd.args(["-m", crate::trainer::PACKAGE, "predict", "--job"]).arg(&job_path);
     let (_process, rx) = worker::spawn(cmd).map_err(|e| format!("Não foi possível iniciar o Python: {e}"))?;
     let (mut results, mut summary, mut error) = (Vec::new(), Value::Null, None);
-    let deadline = Instant::now() + Duration::from_secs(600);
+    let deadline = Instant::now() + limit;
     while let Ok(out) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         match out {
             Output::Event(mut v) => match v.get("type").and_then(Value::as_str).unwrap_or_default() {
@@ -641,12 +1422,6 @@ fn predict(args: &Value) -> Result<Value, String> {
                     if let Some(obj) = v.as_object_mut() {
                         for key in ["type", "index", "total"] {
                             obj.remove(key);
-                        }
-                        let path = obj.get("image").and_then(Value::as_str).unwrap_or_default().to_string();
-                        if let Some(label) = expected.get(&path) {
-                            let top = obj.get("top").and_then(|t| t.pointer("/0/label")).and_then(Value::as_str).unwrap_or_default().to_string();
-                            obj.insert("expected".into(), json!(label));
-                            obj.insert("correct".into(), json!(&top == label));
                         }
                     }
                     results.push(v);
@@ -660,13 +1435,94 @@ fn predict(args: &Value) -> Result<Value, String> {
         }
     }
     let _ = std::fs::remove_file(&job_path);
-    if let Some(e) = error {
-        return Err(format!("O teste falhou: {e}"));
+    match error {
+        Some(e) => Err(format!("O teste falhou: {e}")),
+        None => Ok((results, summary)),
+    }
+}
+
+/// A resposta do modelo comparada com a esperada (a pasta ou o CSV da imagem).
+fn correct(task: Task, result: &Value, expected: &str) -> bool {
+    let first = || result.pointer("/top/0/label").and_then(Value::as_str).unwrap_or_default().to_string();
+    match task {
+        Task::Anomaly => result.get("anomalous").and_then(Value::as_bool) == Some(!scan::is_normal(expected)),
+        Task::MultiLabel => {
+            let mut labels: Vec<&str> = result.get("labels").and_then(Value::as_array).into_iter().flatten().filter_map(|l| l.get("label")?.as_str()).collect();
+            labels.sort_unstable();
+            let answer = if labels.is_empty() { "nenhum rótulo".to_string() } else { labels.join(", ") };
+            answer == expected
+        }
+        _ => first() == expected,
+    }
+}
+
+fn uncertainty(v: &Value) -> f64 {
+    v.get("uncertainty").and_then(Value::as_f64).unwrap_or(-1.0)
+}
+
+fn predict(args: &Value) -> Result<Value, String> {
+    let project = find_project(args)?;
+    let onnx = trained_onnx(&project)?;
+    let mut expected = std::collections::HashMap::new();
+    let folder = args.get("folder").and_then(Value::as_str).map(str::trim).filter(|f| !f.is_empty());
+    let images: Vec<String> = match (args.get("images").and_then(Value::as_array), folder) {
+        (Some(list), _) if !list.is_empty() => {
+            let paths: Vec<String> = list.iter().filter_map(Value::as_str).map(str::to_string).collect();
+            if let Some(missing) = paths.iter().find(|p| !Path::new(p).is_file()) {
+                return Err(format!("Imagem não encontrada: {missing}"));
+            }
+            paths.into_iter().take(MAX_PREDICT).collect()
+        }
+        (_, Some(folder)) => {
+            let found = scan::image_files(Path::new(folder), MAX_PREDICT);
+            if found.is_empty() {
+                return Err(format!("Não há imagens em {folder}."));
+            }
+            found.iter().map(|p| p.display().to_string()).collect()
+        }
+        _ => {
+            let n = args.get("sample").and_then(Value::as_u64).unwrap_or(12).clamp(1, MAX_PREDICT as u64) as usize;
+            let listing = gallery::list(&project)?;
+            let step = (listing.samples.len() / n).max(1);
+            listing
+                .samples
+                .iter()
+                .step_by(step)
+                .take(n)
+                .map(|s| {
+                    let path = s.path.display().to_string();
+                    // Com caixas, o esperado não é uma resposta só.
+                    if !project.task.boxes() {
+                        expected.insert(path.clone(), s.label.clone());
+                    }
+                    path
+                })
+                .collect()
+        }
+    };
+    let threshold = args.get("threshold").and_then(Value::as_f64).unwrap_or(0.5);
+    let chain = match args.get("chain") {
+        Some(v) => chain_arg(&project, v)?,
+        None => project.chain.clone(),
+    };
+    let chain_job = crate::chain::job(&project, &chain)?;
+    let (mut results, summary) = run_predict_chain(&project, &onnx, &images, threshold, chain_job, Duration::from_secs(600))?;
+    for v in &mut results {
+        let path = v.get("image").and_then(Value::as_str).unwrap_or_default().to_string();
+        if let Some(label) = expected.get(&path) {
+            let right = correct(project.task, v, label);
+            v["expected"] = json!(label);
+            v["correct"] = json!(right);
+        }
+    }
+    if args.get("sort_by_uncertainty").and_then(Value::as_bool) == Some(true) {
+        results.sort_by(|a, b| uncertainty(b).total_cmp(&uncertainty(a)));
     }
     let checked: Vec<&Value> = results.iter().filter(|r| r.get("correct").is_some()).collect();
     let right = checked.iter().filter(|r| r.get("correct") == Some(&json!(true))).count();
     Ok(json!({
         "project": project.name,
+        "task": project.task.key(),
         "onnx": onnx,
         "images": results.len(),
         "correct": if checked.is_empty() { Value::Null } else { json!({ "right": right, "of": checked.len() }) },
@@ -675,6 +1531,581 @@ fn predict(args: &Value) -> Result<Value, String> {
         "device": "CPU",
         "results": results,
     }))
+}
+
+/// As imagens de uma pasta em que o modelo tem mais dúvida (o aprendizado ativo).
+fn suggest_labeling(args: &Value) -> Result<Value, String> {
+    let project = find_project(args)?;
+    let onnx = trained_onnx(&project)?;
+    let folder = args.get("folder").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    let found = scan::image_files(Path::new(folder), SUGGEST_LIMIT);
+    if found.is_empty() {
+        return Err(format!("Não há imagens em {folder}."));
+    }
+    let count = args.get("count").and_then(Value::as_u64).unwrap_or(20).clamp(1, 500) as usize;
+    let images: Vec<String> = found.iter().map(|p| p.display().to_string()).collect();
+    let (mut results, _) = run_predict(&project, &onnx, &images, 0.5, Duration::from_secs(3600))?;
+    results.sort_by(|a, b| uncertainty(b).total_cmp(&uncertainty(a)));
+    let tested = results.len();
+    let suggestions: Vec<Value> = results
+        .into_iter()
+        .take(count)
+        .map(|v| {
+            let mut answer = serde_json::Map::new();
+            for key in ["top", "labels", "boxes", "score", "anomalous", "neighbors", "heatmap"] {
+                if let Some(x) = v.get(key) {
+                    answer.insert(key.to_string(), x.clone());
+                }
+            }
+            json!({ "image": v.get("image"), "uncertainty": v.get("uncertainty"), "model_answer": answer })
+        })
+        .collect();
+    Ok(json!({
+        "project": project.name,
+        "tested": tested,
+        "limit_note": if found.len() >= SUGGEST_LIMIT { json!(format!("Só as primeiras {SUGGEST_LIMIT} imagens da pasta.")) } else { Value::Null },
+        "suggestions": suggestions,
+        "note": "Rotule estas primeiro (as de maior dúvida) e ponha nos dados do projeto; depois treine de novo.",
+    }))
+}
+
+// ---- A anotação (a aba Anotar) ----
+
+/// O máximo de imagens que o list_images devolve de uma vez.
+const MAX_LIST: usize = 500;
+
+/// O projeto de `args`, se dá para anotar nele.
+fn annotation_project(args: &Value) -> Result<Project, String> {
+    let project = find_project(args)?;
+    annotate::check(&project)?;
+    Ok(project)
+}
+
+/// A imagem de `args["image"]`: o caminho inteiro, ou relativo à pasta das imagens (ou só o nome).
+fn annotation_image(project: &Project, args: &Value) -> Result<PathBuf, String> {
+    let wanted = args.get("image").and_then(Value::as_str).map(|s| s.trim().trim_matches('"')).unwrap_or_default();
+    if wanted.is_empty() {
+        return Err("Diga a imagem (`image`: o caminho, ou o caminho dentro da pasta das imagens).".into());
+    }
+    let images = Path::new(&project.data.images);
+    let direct = PathBuf::from(wanted);
+    let path = if direct.is_absolute() { direct } else { images.join(wanted) };
+    if !path.is_file() || !scan::is_image(&path) {
+        return Err(format!("A imagem não existe: {}", path.display()));
+    }
+    if !path.starts_with(images) {
+        return Err(format!("A imagem precisa estar na pasta das imagens do projeto ({}).", images.display()));
+    }
+    Ok(path)
+}
+
+/// As caixas como o MCP mostra: a classe (o nome e o número) e x, y, w, h de 0 a 1 (o canto de
+/// cima à esquerda, a largura e a altura) e em pixels.
+fn boxes_json(boxes: &[gallery::NormBox], size: Option<(u32, u32)>) -> Value {
+    let list: Vec<Value> = boxes
+        .iter()
+        .map(|b| {
+            let mut v = json!({ "class": b.label, "class_index": b.class, "x": b.x, "y": b.y, "w": b.w, "h": b.h });
+            if !b.polygon.is_empty() {
+                v["polygon"] = json!(b.polygon.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>());
+            }
+            if !b.points.is_empty() {
+                v["points"] = json!(b.points.iter().map(|(x, y, k)| [*x, *y, *k]).collect::<Vec<_>>());
+            }
+            if let Some((w, h)) = size {
+                let (fw, fh) = (w as f32, h as f32);
+                v["pixels"] = json!([(b.x * fw).round(), (b.y * fh).round(), (b.w * fw).round(), (b.h * fh).round()]);
+            }
+            v
+        })
+        .collect();
+    Value::Array(list)
+}
+
+fn annotation_of(project: &Project, image: &Path) -> Value {
+    let classes = annotate::classes(project);
+    let boxes = annotate::read(project, image, &classes);
+    let size = gallery::image_size(image);
+    let rel = image.strip_prefix(&project.data.images).unwrap_or(image);
+    let mut out = json!({
+        "image": image.display().to_string(),
+        "relative": rel.display().to_string(),
+        "width": size.map(|s| s.0),
+        "height": size.map(|s| s.1),
+        "seen": boxes.is_some(),
+        "boxes": boxes_json(boxes.as_deref().unwrap_or_default(), size),
+        "label_file": annotate::storage_path(project, image).display().to_string(),
+    });
+    if annotate::kind(project) == annotate::Kind::Points {
+        let schema = annotate::schema(project);
+        out["point_names"] = json!(schema.names);
+        out["skeleton"] = json!(schema.skeleton.iter().map(|(a, b)| [a + 1, b + 1]).collect::<Vec<_>>());
+    }
+    out
+}
+
+fn list_images(args: &Value) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let filter = args.get("filter").and_then(Value::as_str).unwrap_or("all");
+    if !["all", "seen", "unseen"].contains(&filter) {
+        return Err(format!("Filtro desconhecido: {filter} (all, seen ou unseen)."));
+    }
+    let offset = args.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let limit = (args.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize).clamp(1, MAX_LIST);
+    let mut files = scan::images_in(Path::new(&project.data.images));
+    files.sort();
+    let total = files.len();
+    let seen = annotate::seen_all(&project, &files);
+    let done = seen.iter().filter(|s| **s).count();
+    let classes = annotate::classes(&project);
+    let chosen: Vec<(PathBuf, bool)> =
+        files.into_iter().zip(seen).filter(|(_, s)| filter == "all" || (filter == "seen") == *s).collect();
+    let matching = chosen.len();
+    let items: Vec<Value> = chosen
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .map(|(path, seen)| {
+            let count = if seen { annotate::read(&project, &path, &classes).map_or(0, |b| b.len()) } else { 0 };
+            let rel = path.strip_prefix(&project.data.images).unwrap_or(&path).display().to_string();
+            json!({ "image": rel, "seen": seen, "boxes": count })
+        })
+        .collect();
+    Ok(json!({
+        "project": project.name,
+        "images_dir": project.data.images,
+        "total": total,
+        "annotated": done,
+        "matching": matching,
+        "offset": offset,
+        "items": items,
+        "classes": classes,
+        "note": "`image` é relativo à pasta das imagens; use-o em get_annotations e set_annotations.",
+    }))
+}
+
+fn get_annotations(args: &Value) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let image = annotation_image(&project, args)?;
+    let mut out = annotation_of(&project, &image);
+    out["classes"] = json!(annotate::classes(&project));
+    Ok(out)
+}
+
+/// O número da classe de uma caixa do MCP: o nome (ou o número). Com `add`, um nome novo vira
+/// uma classe nova.
+fn box_class(project: &Project, classes: &mut Vec<String>, value: Option<&Value>, add: bool) -> Result<usize, String> {
+    match value {
+        Some(Value::Number(n)) => {
+            let i = n.as_u64().ok_or("O número da classe é um inteiro a partir de 0.")? as usize;
+            if i >= classes.len() {
+                return Err(format!("Não há a classe {i} (há {}).", classes.len()));
+            }
+            Ok(i)
+        }
+        Some(Value::String(name)) => {
+            if let Some(i) = classes.iter().position(|c| c.eq_ignore_ascii_case(name.trim())) {
+                return Ok(i);
+            }
+            if !add {
+                return Err(format!(
+                    "Classe desconhecida: {name}. As classes: {}. Crie com edit_classes ou passe add_missing_classes.",
+                    if classes.is_empty() { "nenhuma".to_string() } else { classes.join(", ") }
+                ));
+            }
+            let i = annotate::add_class(project, name)?;
+            *classes = annotate::classes(project);
+            Ok(i)
+        }
+        _ => Err("Cada caixa precisa da `class` (o nome ou o número).".into()),
+    }
+}
+
+fn set_annotations(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let image = annotation_image(&project, args)?;
+    let list = args.get("boxes").and_then(Value::as_array).ok_or("Passe `boxes` (uma lista; vazia: a imagem sem objetos).")?;
+    let add = args.get("add_missing_classes").and_then(Value::as_bool).unwrap_or(false);
+    let pixels = args.get("units").and_then(Value::as_str) == Some("pixels");
+    let size = gallery::image_size(&image);
+    if pixels && size.is_none() {
+        return Err("Não foi possível ler o tamanho da imagem para converter os pixels.".into());
+    }
+    let mut classes = annotate::classes(&project);
+    let mut boxes = Vec::with_capacity(list.len());
+    for (n, item) in list.iter().enumerate() {
+        let class = box_class(&project, &mut classes, item.get("class"), add).map_err(|e| format!("Caixa {}: {e}", n + 1))?;
+        let num = |k: &str| item.get(k).and_then(Value::as_f64).map(|v| v as f32);
+        let (iw, ih) = match (pixels, size) {
+            (true, Some((w, h))) => (w as f32, h as f32),
+            _ => (1.0, 1.0),
+        };
+        let pairs = |k: &str| -> Vec<Vec<f32>> {
+            item.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.as_array().map(|c| c.iter().filter_map(|v| v.as_f64().map(|f| f as f32)).collect())).collect()).unwrap_or_default()
+        };
+        let polygon: Vec<(f32, f32)> = pairs("polygon").iter().filter(|c| c.len() >= 2).map(|c| ((c[0] / iw).clamp(0.0, 1.0), (c[1] / ih).clamp(0.0, 1.0))).collect();
+        let points: Vec<(f32, f32, f32)> = pairs("points")
+            .iter()
+            .map(|c| {
+                let v = c.get(2).copied().unwrap_or(2.0).clamp(0.0, 2.0).round();
+                if c.len() < 2 || v <= 0.0 { (0.0, 0.0, 0.0) } else { ((c[0] / iw).clamp(0.0, 1.0), (c[1] / ih).clamp(0.0, 1.0), v) }
+            })
+            .collect();
+        if !polygon.is_empty() && polygon.len() < 3 {
+            return Err(format!("Caixa {}: o contorno precisa de pelo menos 3 vértices.", n + 1));
+        }
+        if polygon.len() >= 3 && num("w").is_none() {
+            let label = annotate::class_name(&classes, class);
+            let mut b = gallery::NormBox { label, class, polygon, points, ..Default::default() };
+            annotate::fit_polygon(&mut b);
+            boxes.push(b);
+            continue;
+        }
+        let (Some(mut x), Some(mut y), Some(mut w), Some(mut h)) = (num("x"), num("y"), num("w"), num("h")) else {
+            return Err(format!("Caixa {}: faltam x, y, w e h (ou o polygon, na segmentação).", n + 1));
+        };
+        if let (true, Some((iw, ih))) = (pixels, size) {
+            (x, y, w, h) = (x / iw as f32, y / ih as f32, w / iw as f32, h / ih as f32);
+        }
+        if w <= 0.0 || h <= 0.0 {
+            return Err(format!("Caixa {}: a largura e a altura precisam ser maiores que 0.", n + 1));
+        }
+        let (x, y, w, h) = annotate::from_corners((x, y), (x + w, y + h));
+        if w <= 0.0 || h <= 0.0 {
+            return Err(format!("Caixa {}: fica fora da imagem (x, y, w, h vão de 0 a 1, ou use units: pixels).", n + 1));
+        }
+        let label = annotate::class_name(&classes, class);
+        boxes.push(gallery::NormBox { label, class, x, y, w, h, polygon, points, ..Default::default() });
+    }
+    annotate::write(&project, &image, &boxes)?;
+    notify_annotations(poster, &project);
+    let mut out = annotation_of(&project, &image);
+    out["classes"] = json!(classes);
+    Ok(out)
+}
+
+fn edit_classes(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let mut changed = Vec::new();
+    if let Some(list) = args.get("rename").and_then(Value::as_array) {
+        for item in list {
+            let classes = annotate::classes(&project);
+            let to = item.get("to").and_then(Value::as_str).ok_or("Cada `rename` precisa do `to` (o nome novo).")?;
+            let index = match item.get("from") {
+                Some(Value::Number(n)) => n.as_u64().map(|n| n as usize),
+                Some(Value::String(name)) => classes.iter().position(|c| c.eq_ignore_ascii_case(name.trim())),
+                _ => None,
+            }
+            .ok_or("Cada `rename` precisa do `from`: o nome ou o número de uma classe que existe.")?;
+            annotate::rename_class(&project, index, to)?;
+            changed.push(format!("{index} → {to}"));
+        }
+    }
+    if let Some(list) = args.get("add").and_then(Value::as_array) {
+        for name in list.iter().filter_map(Value::as_str) {
+            let index = annotate::add_class(&project, name)?;
+            changed.push(format!("+{index} {name}"));
+        }
+    }
+    if let Some(map) = args.get("prompts").and_then(Value::as_object) {
+        let classes = annotate::classes(&project);
+        for (class, text) in map {
+            let name = classes
+                .iter()
+                .find(|c| c.eq_ignore_ascii_case(class.trim()))
+                .or_else(|| class.trim().parse::<usize>().ok().and_then(|i| classes.get(i)))
+                .ok_or_else(|| format!("Não há a classe {class}."))?;
+            let text = text.as_str().ok_or("Cada pergunta em `prompts` é um texto.")?;
+            annotate::set_prompt(&project, name, text)?;
+            changed.push(format!("{name}: \"{}\"", text.trim()));
+        }
+    }
+    let names = args.get("point_names").and_then(Value::as_array);
+    let skeleton = args.get("skeleton").and_then(Value::as_array);
+    if names.is_some() || skeleton.is_some() {
+        if annotate::kind(&project) != annotate::Kind::Points {
+            return Err("`point_names` e `skeleton` são dos projetos de pontos-chave.".into());
+        }
+        let mut schema = annotate::schema(&project);
+        if let Some(list) = names {
+            schema.names = list.iter().map(|v| v.as_str().map(str::to_string).ok_or("Cada ponto em `point_names` é um texto.")).collect::<Result<_, _>>()?;
+        }
+        if let Some(list) = skeleton {
+            schema.skeleton = list
+                .iter()
+                .map(|pair| {
+                    let p = pair.as_array().filter(|p| p.len() == 2).ok_or("Cada ligação do `skeleton` é um par [a, b].")?;
+                    let a = p[0].as_u64().filter(|a| *a >= 1).ok_or("Os pontos do `skeleton` contam de 1.")?;
+                    let b = p[1].as_u64().filter(|b| *b >= 1).ok_or("Os pontos do `skeleton` contam de 1.")?;
+                    Ok::<_, &str>((a as usize - 1, b as usize - 1))
+                })
+                .collect::<Result<_, _>>()?;
+        }
+        annotate::set_schema(&project, &schema)?;
+        changed.push(format!("pontos: {}", schema.names.join(", ")));
+    }
+    if !changed.is_empty() {
+        notify_annotations(poster, &project);
+    }
+    let classes = annotate::classes(&project);
+    let prompts = annotate::prompt_list(&project, &classes);
+    let mut out = json!({ "project": project.name, "changed": changed, "classes": classes, "prompts": prompts, "file": annotate::classes_path(&project).display().to_string() });
+    if annotate::kind(&project) == annotate::Kind::Points {
+        let schema = annotate::schema(&project);
+        out["point_names"] = json!(schema.names);
+        out["skeleton"] = json!(schema.skeleton.iter().map(|(a, b)| [a + 1, b + 1]).collect::<Vec<_>>());
+    }
+    Ok(out)
+}
+
+/// O tempo máximo de suggest_annotations (a primeira vez baixa o modelo).
+const SUGGEST_TIMEOUT: Duration = Duration::from_secs(900);
+
+fn suggest_annotations(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let images: Vec<PathBuf> = match args.get("images").and_then(Value::as_array).filter(|l| !l.is_empty()) {
+        Some(list) => list
+            .iter()
+            .take(MAX_PREDICT)
+            .map(|v| annotation_image(&project, &json!({ "image": v.as_str().unwrap_or_default() })))
+            .collect::<Result<_, _>>()?,
+        None => {
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 100) as usize;
+            let mut files = scan::images_in(Path::new(&project.data.images));
+            files.sort();
+            let unseen: Vec<PathBuf> = files.into_iter().filter(|f| !annotate::seen(&project, f)).take(limit).collect();
+            if unseen.is_empty() {
+                return Err("Todas as imagens já foram anotadas: passe `images` para sugerir nelas.".into());
+            }
+            unseen
+        }
+    };
+    let busy = on_ui(poster, |_| Ok(json!(crate::session::training())))?.as_bool().unwrap_or(false);
+    let source = args.get("source").and_then(Value::as_str).unwrap_or_default();
+    let threshold = args.get("threshold").and_then(Value::as_f64);
+    let req = suggest::Request { images: &images, source, threshold, busy };
+    let (found, summary, used) = suggest::run(&project, &req, SUGGEST_TIMEOUT)?;
+    let items: Vec<Value> = found
+        .iter()
+        .map(|f| {
+            let rel = f.path.strip_prefix(&project.data.images).unwrap_or(&f.path).display().to_string();
+            let mut boxes = boxes_json(&f.boxes, None);
+            for (v, b) in boxes.as_array_mut().into_iter().flatten().zip(&f.boxes) {
+                v["score"] = json!(b.score.map(|s| (s * 1000.0).round() / 1000.0));
+            }
+            let mut item = json!({ "image": rel, "seen": annotate::seen(&project, &f.path), "boxes": boxes });
+            if let Some(e) = &f.error {
+                item["error"] = json!(e);
+            }
+            item
+        })
+        .collect();
+    let classes = annotate::classes(&project);
+    Ok(json!({
+        "project": project.name,
+        "source": used,
+        "source_label": suggest::label(used),
+        "model": summary.get("model"),
+        "device": summary.get("device"),
+        "avg_ms": summary.get("avg_ms"),
+        "timed_out": summary.get("timeout").is_some(),
+        "classes": classes,
+        "prompts": annotate::prompt_list(&project, &classes),
+        "items": items,
+        "note": "Sugestões: nada foi gravado. Grave as certas com set_annotations (as caixas já estão na forma dele).",
+    }))
+}
+
+fn measure_suggestions(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    let limit = args.get("limit").and_then(Value::as_u64).map_or(project.train.advanced.suggest_measure as usize, |n| n.clamp(1, 500) as usize);
+    let images = suggest::measure_images(&project, limit);
+    if images.is_empty() {
+        return Err("Ainda não há imagens anotadas para medir: anote algumas antes.".into());
+    }
+    let names = annotate::classes(&project);
+    let truth: Vec<Vec<gallery::NormBox>> = images.iter().map(|p| annotate::read(&project, p, &names).unwrap_or_default()).collect();
+    let wanted: Vec<String> = match args.get("sources").and_then(Value::as_array).filter(|l| !l.is_empty()) {
+        Some(list) => list.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+        None => vec![String::new()],
+    };
+    let busy = on_ui(poster, |_| Ok(json!(crate::session::training())))?.as_bool().unwrap_or(false);
+    let current = project.train.advanced.suggest_threshold;
+    let mut results = Vec::new();
+    for source in &wanted {
+        let req = suggest::Request { images: &images, source, threshold: Some(suggest::MEASURE_THRESHOLD), busy };
+        let item = match suggest::run(&project, &req, SUGGEST_TIMEOUT) {
+            Ok((found, summary, used)) => {
+                let pairs: Vec<_> = images
+                    .iter()
+                    .zip(&truth)
+                    .map(|(path, t)| (t.clone(), found.iter().find(|f| &f.path == path).map(|f| f.boxes.clone()).unwrap_or_default()))
+                    .collect();
+                let mut v = suggest::measure_json(&suggest::measure(&pairs, current), used);
+                v["avg_ms"] = summary.get("avg_ms").cloned().unwrap_or(Value::Null);
+                v["device"] = summary.get("device").cloned().unwrap_or(Value::Null);
+                v
+            }
+            Err(e) => json!({ "source": source, "error": e }),
+        };
+        results.push(item);
+    }
+    Ok(json!({ "project": project.name, "images": images.len(), "threshold": current, "results": results }))
+}
+
+fn rank_doubtful(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = annotation_project(args)?;
+    if suggest::project_onnx(&project).is_none() {
+        return Err("As duvidosas pedem o modelo do projeto: treine antes (só na detecção).".into());
+    }
+    let limit = args.get("limit").and_then(Value::as_u64).map_or(suggest::DOUBT_POOL, |n| n.clamp(1, 2000) as usize);
+    let top = args.get("top").and_then(Value::as_u64).map_or(50, |n| n.clamp(1, 2000) as usize);
+    let images = suggest::unseen_images(&project, limit);
+    if images.is_empty() {
+        return Err("Todas as imagens já foram vistas.".into());
+    }
+    let busy = on_ui(poster, |_| Ok(json!(crate::session::training())))?.as_bool().unwrap_or(false);
+    let req = suggest::Request { images: &images, source: "project", threshold: Some(suggest::MEASURE_THRESHOLD), busy };
+    let (found, summary, _) = suggest::run(&project, &req, SUGGEST_TIMEOUT)?;
+    let pairs: Vec<(PathBuf, Vec<gallery::NormBox>)> = found.into_iter().map(|f| (f.path, f.boxes)).collect();
+    let ranked = suggest::rank_by_doubt(&pairs);
+    let order: Vec<PathBuf> = ranked.iter().map(|(p, _)| p.clone()).collect();
+    let id = project.id.clone();
+    let _ = on_ui(poster, move |ui| {
+        crate::generated::principal::agent_doubt_order(ui, &id, order);
+        Ok(Value::Null)
+    });
+    let items: Vec<Value> = ranked
+        .iter()
+        .take(top)
+        .map(|(path, d)| {
+            let boxes = pairs.iter().find(|(p, _)| p == path).map_or(0, |(_, b)| b.len());
+            json!({ "image": path, "doubt": (d * 1000.0).round() / 1000.0, "boxes": boxes })
+        })
+        .collect();
+    Ok(json!({
+        "project": project.name, "looked": images.len(), "timeout": summary.get("timeout").is_some(), "images": items
+    }))
+}
+
+fn search_datasets(args: &Value) -> Result<Value, String> {
+    let task = match args.get("task").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+        Some(key) => Some(Task::ALL.iter().copied().find(|t| t.key() == key).ok_or_else(|| format!("Tarefa desconhecida: {key}"))?),
+        None => None,
+    };
+    let query = crate::datasets::Query {
+        text: args.get("query").and_then(Value::as_str).unwrap_or_default().trim().to_string(),
+        task,
+        commercial_only: args.get("commercial_only").and_then(Value::as_bool).unwrap_or(false),
+    };
+    let limit = args.get("limit").and_then(Value::as_u64).map_or(20, |n| n.clamp(1, 100) as usize);
+    let (found, error) = crate::datasets::search(&query);
+    let total = found.len();
+    let items: Vec<Value> = found.iter().take(limit).map(crate::datasets::Dataset::to_json).collect();
+    let mut out = json!({ "total": total, "datasets": items });
+    if let Some(e) = error {
+        out["hugging_face_error"] = json!(e);
+    }
+    Ok(out)
+}
+
+fn download_dataset(args: &Value, poster: &Poster) -> Result<Value, String> {
+    use crate::datasets;
+    let repo = args.get("id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).ok_or("Diga o dataset em `id` (autor/nome).")?;
+    let task = match args.get("task").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+        Some(key) => Some(Task::ALL.iter().copied().find(|t| t.key() == key).ok_or_else(|| format!("Tarefa desconhecida: {key}"))?),
+        None => None,
+    };
+    let source_text = format!("Dataset: {repo}
+Página: https://huggingface.co/datasets/{repo}
+Confira a licença na página.
+Baixado pelo Lerdo.
+");
+    let download = datasets::Download {
+        repo: repo.to_string(),
+        dest: datasets::default_dest(repo),
+        task,
+        max_images: args.get("max_images").and_then(Value::as_u64).map_or(1000, |n| n as usize),
+        source_text,
+    };
+    let stop = AtomicBool::new(false);
+    if args.get("plan").and_then(Value::as_bool).unwrap_or(false) {
+        let v = datasets::run_worker(&download, true, &stop, &mut |_, _| {})?;
+        let plan = datasets::parse_plan(&v).ok_or("Resposta inesperada do conversor.")?;
+        return Ok(json!({
+            "id": repo,
+            "task": plan.task.key(),
+            "source": plan.source,
+            "images": plan.images,
+            "bytes": plan.bytes,
+            "bytes_with_limit": plan.bytes_for(download.max_images),
+            "classes": plan.classes,
+            "class_count": plan.class_count,
+            "notes": plan.notes,
+            "summary": plan.describe(),
+        }));
+    }
+    let done = datasets::run_worker(&download, false, &stop, &mut |_, _| {})?;
+    let name = args.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map_or_else(|| datasets::project_name(repo), str::to_string);
+    let project = datasets::create_project(&name, &done)?;
+    let shown = project.clone();
+    let _ = on_ui(poster, move |ui| {
+        crate::generated::principal::open_new_project(ui, shown);
+        Ok(Value::Null)
+    });
+    Ok(json!({
+        "project": project.name,
+        "project_id": project.id,
+        "task": project.task.key(),
+        "folder": download.dest.display().to_string(),
+        "images": done.get("images"),
+        "class_count": done.get("class_count"),
+        "classes": done.get("classes"),
+        "notes": done.get("notes"),
+    }))
+}
+
+fn import_videos(args: &Value, poster: &Poster) -> Result<Value, String> {
+    let project = find_project(args)?;
+    crate::video::available()?;
+    let videos: Vec<PathBuf> = args
+        .get("videos")
+        .and_then(Value::as_array)
+        .map(|l| l.iter().filter_map(Value::as_str).map(PathBuf::from).collect())
+        .unwrap_or_default();
+    if videos.is_empty() {
+        return Err("Diga os vídeos em `videos`.".into());
+    }
+    let category = args.get("category").and_then(Value::as_str).unwrap_or_default();
+    let dest = crate::video::destination(&project, category)?;
+    let defaults = crate::video::Options::default();
+    let options = crate::video::Options {
+        every: args.get("every").and_then(Value::as_f64).map_or(defaults.every, |v| v.clamp(0.1, 600.0)),
+        max_side: args.get("max_side").and_then(Value::as_u64).map_or(defaults.max_side, |v| v.min(8192) as u32),
+        ..defaults
+    };
+    let done = crate::video::import(&videos, &dest, &options, &mut |_, _, _| true);
+    if done.frames() > 0 {
+        notify_annotations(poster, &project);
+    }
+    let items: Vec<Value> = done
+        .videos
+        .iter()
+        .map(|(video, result)| match result {
+            Ok(frames) => json!({ "video": video, "frames": frames }),
+            Err(e) => json!({ "video": video, "error": e }),
+        })
+        .collect();
+    Ok(json!({ "project": project.name, "folder": done.dest, "frames": done.frames(), "videos": items, "summary": done.describe() }))
+}
+
+/// A tela relê as anotações do projeto, se ele está aberto.
+fn notify_annotations(poster: &Poster, project: &Project) {
+    let id = project.id.clone();
+    let _ = on_ui(poster, move |ui| {
+        crate::generated::principal::agent_annotations_changed(ui, &id);
+        Ok(Value::Null)
+    });
 }
 
 fn environment() -> Value {

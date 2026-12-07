@@ -112,19 +112,72 @@ pub fn decimal(value: f64, places: usize) -> String {
     format!("{value:.places$}").replace('.', ",")
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Task {
     #[default]
     Classification,
     Detection,
+    #[serde(rename = "multilabel")]
+    MultiLabel,
+    Segmentation,
+    Keypoints,
+    Anomaly,
+    Similarity,
+    /// A sequência dos pontos do corpo nos vídeos vira uma classe de movimento.
+    Motion,
+}
+
+/// De onde vêm os dados de cada tarefa.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DataKind {
+    /// Uma pasta com uma subpasta por categoria (classificação, anomalia, semelhança).
+    Folders,
+    /// A pasta das imagens e as anotações em YOLO ou COCO (detecção, segmentação, pontos-chave).
+    Annotated,
+    /// A pasta das imagens e um CSV com os rótulos de cada uma (vários rótulos).
+    Csv,
+    /// Uma pasta de vídeos e os trechos marcados em cada um (o movimento).
+    Videos,
 }
 
 impl Task {
+    /// Na ordem da tela (Novo projeto).
+    pub const ALL: [Task; 8] = [
+        Task::Classification,
+        Task::MultiLabel,
+        Task::Detection,
+        Task::Segmentation,
+        Task::Keypoints,
+        Task::Anomaly,
+        Task::Similarity,
+        Task::Motion,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Task::Classification => "Classificação",
+            Task::MultiLabel => "Vários rótulos",
             Task::Detection => "Detecção",
+            Task::Segmentation => "Segmentação",
+            Task::Keypoints => "Pontos-chave",
+            Task::Anomaly => "Anomalia",
+            Task::Similarity => "Semelhança",
+            Task::Motion => "Movimento",
+        }
+    }
+
+    /// O que a tarefa faz, numa linha (o Novo projeto e o MCP).
+    pub fn describe(self) -> &'static str {
+        match self {
+            Task::Classification => "Uma categoria por imagem (gato ou cachorro).",
+            Task::MultiLabel => "Vários rótulos por imagem (tem gato e tem cachorro), de um CSV.",
+            Task::Detection => "Retângulos em volta de cada objeto.",
+            Task::Segmentation => "O contorno (a máscara) de cada objeto.",
+            Task::Keypoints => "Pontos de cada objeto (as juntas de uma pessoa, os cantos de uma peça).",
+            Task::Anomaly => "Treina só com peças boas e aponta o que foge do normal.",
+            Task::Similarity => "Imagens parecidas ficam perto: \"essa parece com quais?\".",
+            Task::Motion => "O movimento de uma pessoa nos vídeos (pegar, cair, acenar), pelos pontos do corpo.",
         }
     }
 
@@ -132,8 +185,81 @@ impl Task {
     pub fn key(self) -> &'static str {
         match self {
             Task::Classification => "classification",
+            Task::MultiLabel => "multilabel",
             Task::Detection => "detection",
+            Task::Segmentation => "segmentation",
+            Task::Keypoints => "keypoints",
+            Task::Anomaly => "anomaly",
+            Task::Similarity => "similarity",
+            Task::Motion => "motion",
         }
+    }
+
+    /// A tarefa pelo nome do job (`classification`) ou da tela (`Classificação`).
+    pub fn parse(text: &str) -> Option<Task> {
+        let text = text.trim();
+        Task::ALL.into_iter().find(|t| t.key().eq_ignore_ascii_case(text) || t.label().eq_ignore_ascii_case(text))
+    }
+
+    pub fn data(self) -> DataKind {
+        match self {
+            Task::Classification | Task::Anomaly | Task::Similarity => DataKind::Folders,
+            Task::Detection | Task::Segmentation | Task::Keypoints => DataKind::Annotated,
+            Task::MultiLabel => DataKind::Csv,
+            Task::Motion => DataKind::Videos,
+        }
+    }
+
+    /// O modelo acha objetos com caixas (o RF-DETR).
+    pub fn boxes(self) -> bool {
+        self.data() == DataKind::Annotated
+    }
+
+    /// O treino é o do timm (as opções de classificação valem).
+    pub fn timm(self) -> bool {
+        matches!(self, Task::Classification | Task::MultiLabel | Task::Similarity)
+    }
+
+    /// O texto da pasta base e a dica embaixo dela, para as tarefas de uma pasta por categoria.
+    pub fn folder_texts(self) -> (&'static str, &'static str) {
+        match self {
+            Task::Anomaly => (
+                "Pasta base: as peças boas numa subpasta \"boa\" (ou normal, ok, good)",
+                "O modelo aprende só com as boas. Outras subpastas (com defeitos), se houver, servem só para \
+                 medir o acerto e escolher o limiar: não precisa de nenhuma para treinar.",
+            ),
+            Task::Motion => (
+                "Pasta dos vídeos: os vídeos com os movimentos (mp4, mkv, mov, avi, webm)",
+                "Os trechos de cada movimento são marcados na aba Trechos (o começo, o fim e a classe) e ficam \
+                 no trechos.json da pasta. O tempo fora dos trechos, nos vídeos revistos, vira \"nada\".",
+            ),
+            Task::Similarity => (
+                "Pasta base: uma subpasta por item (produto, pessoa, peça), com as fotos dele",
+                "Fotos do mesmo item ficam perto. Depois do treino, itens novos entram só pondo as fotos \
+                 no índice, sem treinar de novo. Com train\\ e val\\, essa divisão é usada.",
+            ),
+            _ => (
+                "Pasta base: uma subpasta por categoria, com as imagens dentro",
+                "Se a pasta tiver train\\ e val\\ (ou valid\\), essa divisão é usada; senão, 20% das imagens \
+                 de cada categoria ficam para a validação.",
+            ),
+        }
+    }
+
+    /// O texto e o exemplo do campo das anotações (o CSV dos rótulos, o .json do COCO ou os .txt do YOLO).
+    pub fn annotation_texts(self, coco: bool) -> (&'static str, &'static str) {
+        if self.data() == DataKind::Csv {
+            return ("Arquivo CSV: arquivo,rotulos (os rótulos separados por ; ou |)", "C:\\dados\\rotulos.csv");
+        }
+        if !coco {
+            return ("Pasta dos .txt (vazio: junto das imagens ou na pasta labels ao lado)", "Opcional");
+        }
+        let label = match self {
+            Task::Segmentation => "Arquivo COCO (.json) com os contornos (segmentation)",
+            Task::Keypoints => "Arquivo COCO (.json) com os pontos (keypoints)",
+            _ => "Arquivo COCO (.json) com os retângulos",
+        };
+        (label, "C:\\dados\\anotacoes.json")
     }
 }
 
@@ -146,21 +272,100 @@ pub enum AnnFormat {
     Coco,
 }
 
-/// De onde vêm os dados. Na classificação só `dir`; na detecção, o resto.
+/// De onde vêm os dados (veja [`DataKind`]): numa pasta de categorias só `dir`; com anotações,
+/// o resto; com CSV, `images` e `annotations` (o CSV).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct DataSource {
-    /// Classificação: a pasta com uma subpasta por categoria.
+    /// Classificação, anomalia e semelhança: a pasta com uma subpasta por categoria.
     pub dir: String,
     pub format: AnnFormat,
-    /// Detecção: a pasta das imagens.
+    /// Detecção, segmentação, pontos-chave e vários rótulos: a pasta das imagens.
     pub images: String,
     /// YOLO: a pasta dos `.txt` (vazio: procura junto das imagens ou em `labels`).
     pub labels: String,
-    /// COCO: o arquivo `.json`.
+    /// COCO: o arquivo `.json`. Vários rótulos: o CSV (`arquivo,rotulos`).
     pub annotations: String,
     /// YOLO: o arquivo com os nomes das classes (vazio: procura sozinho).
     pub classes: String,
+    /// YOLO: só as imagens com `.txt` entram no treino (as outras ainda não foram vistas na aba
+    /// Anotar). Desligado, uma imagem sem `.txt` conta como "sem objetos".
+    pub skip_unseen: bool,
+}
+
+impl DataSource {
+    /// Confere os caminhos que a tarefa pede (o resto fica como está).
+    pub fn check(&self, task: Task) -> Result<(), String> {
+        let dir = |p: &str| std::path::Path::new(p).is_dir();
+        let file = |p: &str| std::path::Path::new(p).is_file();
+        match task.data() {
+            DataKind::Folders => {
+                if !dir(&self.dir) {
+                    return Err(format!("A pasta base não existe: {}", self.dir));
+                }
+            }
+            DataKind::Csv => {
+                if !dir(&self.images) {
+                    return Err(format!("A pasta das imagens não existe: {}", self.images));
+                }
+                if !file(&self.annotations) {
+                    return Err("Escolha o arquivo CSV com os rótulos de cada imagem.".into());
+                }
+            }
+            DataKind::Annotated => {
+                if !dir(&self.images) {
+                    return Err(format!("A pasta das imagens não existe: {}", self.images));
+                }
+                match self.format {
+                    AnnFormat::Coco if !file(&self.annotations) => return Err("Escolha o arquivo COCO (.json).".into()),
+                    AnnFormat::Yolo if !self.labels.is_empty() && !dir(&self.labels) => {
+                        return Err(format!("A pasta dos labels não existe: {}", self.labels));
+                    }
+                    AnnFormat::Yolo if !self.classes.is_empty() && !file(&self.classes) => {
+                        return Err(format!("O arquivo dos nomes das classes não existe: {}", self.classes));
+                    }
+                    _ => {}
+                }
+            }
+            DataKind::Videos => {
+                if !dir(&self.dir) {
+                    return Err(format!("A pasta dos vídeos não existe: {}", self.dir));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Os dados como o worker Python lê (`job["data"]`).
+    /// A pasta das imagens (a base, nas tarefas de uma pasta por categoria).
+    pub fn folder(&self, task: Task) -> &str {
+        if matches!(task.data(), DataKind::Folders | DataKind::Videos) { &self.dir } else { &self.images }
+    }
+
+    pub fn job(&self, task: Task) -> serde_json::Value {
+        use serde_json::json;
+        match task.data() {
+            DataKind::Folders => json!({ "dir": self.dir, "val_fraction": 0.2 }),
+            DataKind::Csv => json!({ "images": self.images, "labels_csv": self.annotations, "val_fraction": 0.2 }),
+            DataKind::Annotated => match self.format {
+                AnnFormat::Yolo => json!({
+                    "format": "yolo", "images": self.images, "labels": self.labels, "classes": self.classes, "val_fraction": 0.2,
+                    "skip_unseen": self.skip_unseen,
+                }),
+                AnnFormat::Coco => json!({ "format": "coco", "images": self.images, "annotations": self.annotations, "val_fraction": 0.2 }),
+            },
+            DataKind::Videos => json!({ "dir": self.dir, "segments": self.segments_path() }),
+        }
+    }
+
+    /// Movimento: o arquivo dos trechos (`annotations`; vazio: `trechos.json` na pasta dos vídeos).
+    pub fn segments_path(&self) -> PathBuf {
+        if self.annotations.trim().is_empty() {
+            Path::new(&self.dir).join("trechos.json")
+        } else {
+            PathBuf::from(&self.annotations)
+        }
+    }
 }
 
 /// Um modelo que dá para escolher na tela.
@@ -185,10 +390,39 @@ pub const DETECTION_MODELS: &[ModelChoice] = &[
     ModelChoice { key: "large", label: "RF-DETR Large (mais preciso)" },
 ];
 
+/// Segmentação: o RF-DETR-Seg (todos os tamanhos Apache 2.0).
+pub const SEGMENTATION_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "nano", label: "RF-DETR-Seg Nano (rápido)" },
+    ModelChoice { key: "small", label: "RF-DETR-Seg Small" },
+    ModelChoice { key: "medium", label: "RF-DETR-Seg Medium (equilibrado)" },
+    ModelChoice { key: "large", label: "RF-DETR-Seg Large (mais preciso)" },
+    ModelChoice { key: "xlarge", label: "RF-DETR-Seg XLarge (pesado)" },
+    ModelChoice { key: "2xlarge", label: "RF-DETR-Seg 2XLarge (o mais pesado)" },
+];
+
+/// Pontos-chave: o RF-DETR Keypoint (prévia, Apache 2.0).
+pub const KEYPOINT_MODELS: &[ModelChoice] = &[ModelChoice { key: "preview", label: "RF-DETR Keypoint (prévia)" }];
+
+/// Movimento: a rede sobre a sequência dos pontos do corpo (`motion.py`).
+pub const MOTION_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "tcn", label: "Esqueleto (rede temporal, rápida)" },
+];
+
+/// Anomalia: a rede que descreve as imagens no PatchCore (`anomaly.py`).
+pub const ANOMALY_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "wide_resnet50_2.tv_in1k", label: "Wide ResNet-50 (o do artigo: mais preciso, mais pesado)" },
+    ModelChoice { key: "efficientnet_b0.ra_in1k", label: "EfficientNet-B0 (leve e rápido)" },
+    ModelChoice { key: "mobilenetv4_conv_small.e2400_r224_in1k", label: "MobileNetV4 Small (o mais leve)" },
+];
+
 pub fn models(task: Task) -> &'static [ModelChoice] {
     match task {
-        Task::Classification => CLASSIFICATION_MODELS,
+        Task::Classification | Task::MultiLabel | Task::Similarity => CLASSIFICATION_MODELS,
         Task::Detection => DETECTION_MODELS,
+        Task::Segmentation => SEGMENTATION_MODELS,
+        Task::Keypoints => KEYPOINT_MODELS,
+        Task::Anomaly => ANOMALY_MODELS,
+        Task::Motion => MOTION_MODELS,
     }
 }
 
@@ -226,6 +460,171 @@ pub struct TrainSettings {
     /// Só nos projetos de antes das cópias prontas: a antiga variação padrão do treino, que o
     /// [`Project::convert_default_augment`] troca por cópias (faltando no arquivo, estava ligada).
     pub default_augment: bool,
+    /// As opções da aba Avançado (veja `options.rs`: o nome, a dica e a faixa de cada uma).
+    #[serde(flatten)]
+    pub advanced: Advanced,
+}
+
+/// As opções da aba Avançado. Cada tarefa usa as suas (`options::SPECS`); o padrão de cada uma
+/// é o de [`Advanced::defaults`], e a tela mostra o padrão ao lado do nome.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Advanced {
+    /// O grupo que fica inteiro no treino ou na validação: `video`, `folder` ou `prefix`.
+    pub split_group: String,
+    pub ema: bool,
+    pub ema_decay: f64,
+    pub mixup: f64,
+    pub cutmix: f64,
+    pub mix_prob: f64,
+    /// `auto`, `none`, `loss` ou `sampler`.
+    pub balance: String,
+    pub freeze_epochs: u32,
+    pub layer_decay: f64,
+    pub weight_decay: f64,
+    pub label_smoothing: f64,
+    pub warmup_epochs: f64,
+    pub calibrate: bool,
+    pub tta: bool,
+    /// O treino professor da destilação (o início dele, a pasta em `runs`); vazio: sem destilação.
+    pub distill_run: String,
+    pub distill_alpha: f64,
+    pub distill_temperature: f64,
+    /// A pasta das imagens sem rótulo (os pseudo-rótulos); vazio: sem.
+    pub unlabeled_dir: String,
+    pub pseudo_threshold: f64,
+    pub pseudo_epochs: u32,
+    /// Vários rótulos: afinar o limiar de cada rótulo na validação; senão vale `threshold`.
+    pub tune_thresholds: bool,
+    pub threshold: f64,
+    /// `fp32`, `fp16` ou `int8`.
+    pub onnx_precision: String,
+    /// O teste em ladrilhos (detecção, segmentação e pontos-chave).
+    pub tiles: bool,
+    pub tile_size: u32,
+    pub tile_overlap: f64,
+    // Anomalia (o PatchCore).
+    pub coreset_ratio: f64,
+    pub feature_dim: u32,
+    /// `average` ou `random`.
+    pub reduction: String,
+    pub max_bank: u32,
+    pub neighbors: u32,
+    pub threshold_percentile: f64,
+    pub blur_sigma: f64,
+    /// As camadas da rede, como "2,3".
+    pub layers: String,
+    // Semelhança.
+    pub embedding_dim: u32,
+    /// `arcface` ou `cosface`.
+    pub metric_loss: String,
+    pub margin: f64,
+    pub scale: f64,
+    // A aba Anotar.
+    /// O menor lado (em pixels da imagem) de uma caixa nova.
+    pub annotate_min_px: u32,
+    /// Depois de "sem objetos", vai para a próxima não vista.
+    pub annotate_next: bool,
+    /// O SAM da anotação assistida: `sam-base`, `slimsam` ou `sam-large`.
+    pub assist_model: String,
+    // O movimento.
+    /// De onde vêm os pontos do corpo (`motion::POSE_SOURCES`).
+    pub motion_pose: String,
+    /// Os quadros por segundo lidos dos vídeos.
+    pub motion_fps: f64,
+    /// Os segundos de cada janela (a sequência que a rede vê).
+    pub motion_window: f64,
+    /// Os segundos entre o começo de uma janela e o da próxima.
+    pub motion_stride: f64,
+    /// Espelhar as janelas no treino (a esquerda troca com a direita).
+    pub motion_mirror: bool,
+    /// Treinar também o modelo de clipe (os recortes da pessoa).
+    pub motion_clip: bool,
+    pub motion_clip_epochs: u32,
+    /// A confiança mínima de um movimento no teste (aba Câmera).
+    pub motion_threshold: f64,
+    /// A distância DTW máxima para uma janela parecer com uma referência.
+    pub motion_dtw: f64,
+    // As sugestões da aba Anotar.
+    /// De onde vêm as caixas sugeridas: `auto`, `project`, `owlv2` ou `gdino`.
+    pub suggest_source: String,
+    /// A confiança mínima de uma caixa sugerida.
+    pub suggest_threshold: f64,
+    /// Quantas imagens ainda não vistas o "Sugerir" adianta, além da que está na tela.
+    pub suggest_batch: u32,
+    /// No máximo quantas caixas sugeridas por imagem.
+    pub suggest_max: u32,
+    /// Quantas imagens já anotadas entram no Medir.
+    pub suggest_measure: u32,
+}
+
+impl Default for Advanced {
+    fn default() -> Self {
+        Self::defaults(Task::Classification)
+    }
+}
+
+impl Advanced {
+    /// Os padrões (os mesmos `DEFAULTS` do Python), que mudam pouco de uma tarefa para outra.
+    pub fn defaults(task: Task) -> Self {
+        Self {
+            split_group: "video".into(),
+            ema: true,
+            ema_decay: 0.9998,
+            mixup: 0.0,
+            cutmix: 0.0,
+            mix_prob: 0.5,
+            balance: "auto".into(),
+            freeze_epochs: 0,
+            layer_decay: 1.0,
+            weight_decay: 0.05,
+            label_smoothing: if task == Task::MultiLabel { 0.0 } else { 0.1 },
+            warmup_epochs: 1.0,
+            calibrate: true,
+            tta: false,
+            distill_run: String::new(),
+            distill_alpha: 0.5,
+            distill_temperature: 2.0,
+            unlabeled_dir: String::new(),
+            pseudo_threshold: 0.9,
+            pseudo_epochs: 0,
+            tune_thresholds: true,
+            threshold: 0.5,
+            onnx_precision: "fp32".into(),
+            tiles: false,
+            tile_size: 640,
+            tile_overlap: 0.2,
+            coreset_ratio: 0.1,
+            feature_dim: 1024,
+            reduction: "average".into(),
+            max_bank: 0,
+            neighbors: 1,
+            threshold_percentile: 99.0,
+            blur_sigma: 4.0,
+            layers: "2,3".into(),
+            embedding_dim: 256,
+            metric_loss: "arcface".into(),
+            margin: 0.3,
+            scale: 30.0,
+            annotate_min_px: 4,
+            annotate_next: true,
+            assist_model: "sam-base".into(),
+            motion_pose: "vitpose-base".into(),
+            motion_fps: 10.0,
+            motion_window: 2.0,
+            motion_stride: 0.5,
+            motion_mirror: true,
+            motion_clip: false,
+            motion_clip_epochs: 8,
+            motion_threshold: 0.6,
+            motion_dtw: 0.25,
+            suggest_source: "auto".into(),
+            suggest_threshold: 0.2,
+            suggest_batch: 10,
+            suggest_max: 50,
+            suggest_measure: 30,
+        }
+    }
 }
 
 /// Onde as imagens do treino ficam, na ordem do ComboBox.
@@ -237,41 +636,34 @@ pub const IMAGE_SIZES: &[u32] = &[0, 160, 192, 224, 256, 288, 320, 384, 448, 512
 impl TrainSettings {
     /// Valores de partida que funcionam na maioria dos dados.
     pub fn defaults(task: Task) -> Self {
+        let base = Self {
+            model: CLASSIFICATION_MODELS[1].key.into(),
+            epochs: 30,
+            batch_size: 32,
+            lr: 5e-4,
+            device: "auto".into(),
+            auto: true,
+            workers: 0,
+            cache: "auto".into(),
+            image_size: 0,
+            patience: 0,
+            validate_every: 1,
+            full_precision: false,
+            accumulate: 4,
+            save_memory: false,
+            default_augment: false,
+            advanced: Advanced::defaults(task),
+        };
         match task {
-            Task::Classification => Self {
-                model: CLASSIFICATION_MODELS[1].key.into(),
-                epochs: 30,
-                batch_size: 32,
-                lr: 5e-4,
-                device: "auto".into(),
-                auto: true,
-                workers: 0,
-                cache: "auto".into(),
-                image_size: 0,
-                patience: 0,
-                validate_every: 1,
-                full_precision: false,
-                accumulate: 4,
-                save_memory: false,
-                default_augment: false,
-            },
-            Task::Detection => Self {
-                model: "medium".into(),
-                epochs: 50,
-                batch_size: 4,
-                lr: 1e-4,
-                device: "auto".into(),
-                auto: true,
-                workers: 0,
-                cache: "auto".into(),
-                image_size: 0,
-                patience: 0,
-                validate_every: 1,
-                full_precision: false,
-                accumulate: 4,
-                save_memory: false,
-                default_augment: false,
-            },
+            Task::Classification | Task::MultiLabel | Task::Similarity => base,
+            Task::Detection | Task::Segmentation => {
+                Self { model: if task == Task::Detection { "medium" } else { "small" }.into(), epochs: 50, batch_size: 4, lr: 1e-4, ..base }
+            }
+            Task::Keypoints => Self { model: KEYPOINT_MODELS[0].key.into(), epochs: 50, batch_size: 4, lr: 1e-4, ..base },
+            // O PatchCore não tem épocas: passa uma vez pelas imagens boas.
+            Task::Anomaly => Self { model: ANOMALY_MODELS[0].key.into(), epochs: 1, batch_size: 16, ..base },
+            // A rede do movimento é pequena: o lote grande e a taxa maior.
+            Task::Motion => Self { model: MOTION_MODELS[0].key.into(), epochs: 40, batch_size: 64, lr: 1e-3, ..base },
         }
     }
 }
@@ -498,8 +890,11 @@ impl Copies {
         let colors = |v: f64| Recipe { brightness: v, contrast: v, saturation: v, ..Recipe::default() };
         let mut recipes = vec![Recipe { flip: "h".into(), ..Recipe::default() }];
         match task {
-            Task::Classification => recipes.extend([colors(20.0), colors(-20.0)]),
-            Task::Detection => recipes.push(Recipe { size_min: 60.0, ..Recipe::default() }),
+            Task::Classification | Task::MultiLabel | Task::Similarity => recipes.extend([colors(20.0), colors(-20.0)]),
+            Task::Detection | Task::Segmentation | Task::Keypoints => recipes.push(Recipe { size_min: 60.0, ..Recipe::default() }),
+            // Na anomalia, uma cópia com filtro pode parecer defeito: só o espelho. O movimento
+            // espelha as janelas no treino (a opção dele), sem cópias de imagens.
+            Task::Anomaly | Task::Motion => {}
         }
         Self { enabled: true, recipes }
     }
@@ -559,6 +954,74 @@ pub struct Project {
     pub last_run: Option<LastRun>,
     /// A pasta onde o ONNX é salvo (vazio: a pasta `onnx` do projeto).
     pub onnx_dir: String,
+    /// A cadeia no teste: o modelo de outro projeto que recebe o recorte de cada caixa.
+    pub chain: Chain,
+    /// A aba Câmera: o vídeo ou a câmera ao vivo e a regra dos alertas.
+    pub watch: Watch,
+    /// Movimento: de onde vêm os pontos do corpo.
+    pub motion: MotionSource,
+}
+
+/// Movimento: o projeto de pontos-chave que dá os pontos do corpo, quando a opção
+/// `motion_pose` é "projeto" (vazio: o ViTPose).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct MotionSource {
+    pub pose_project: String,
+}
+
+/// A aba Câmera (veja `watch.rs`): a fonte e a regra dos alertas.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Watch {
+    /// O arquivo de vídeo, o endereço (`rtsp://`, `http://`) ou o número da webcam.
+    pub source: String,
+    /// Os segundos de vídeo entre os quadros analisados.
+    pub every: f64,
+    /// A confiança mínima das caixas.
+    pub threshold: f64,
+    /// As classes que viram alerta, separadas por vírgula (vazio: qualquer uma).
+    pub classes: String,
+    /// As respostas da cadeia que viram alerta, separadas por vírgula (vazio: qualquer uma).
+    pub chain_labels: String,
+    /// Os segundos seguidos em cena antes do alerta.
+    pub min_seconds: f64,
+    /// Os segundos sem outro alerta da mesma classe.
+    pub cooldown: f64,
+}
+
+impl Default for Watch {
+    fn default() -> Self {
+        Self {
+            source: String::new(),
+            every: 0.5,
+            threshold: 0.5,
+            classes: String::new(),
+            chain_labels: String::new(),
+            min_seconds: 1.0,
+            cooldown: 30.0,
+        }
+    }
+}
+
+/// A cadeia de modelos no teste: cada caixa achada vai, recortada, para o modelo de outro
+/// projeto (veja `chain.rs`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Chain {
+    /// O id do projeto que recebe os recortes (vazio: sem cadeia).
+    pub project: String,
+    /// Os dois pontos-chave (contados a partir de 1) que ficam na horizontal, como "1-2"
+    /// (vazio: o recorte não gira).
+    pub align: String,
+    /// A folga em volta da caixa, em fração do lado (0,1: 10% de cada lado).
+    pub margin: f64,
+}
+
+impl Default for Chain {
+    fn default() -> Self {
+        Self { project: String::new(), align: String::new(), margin: 0.1 }
+    }
 }
 
 impl Project {
@@ -574,6 +1037,9 @@ impl Project {
             copies: Copies::defaults(task),
             last_run: None,
             onnx_dir: String::new(),
+            chain: Chain::default(),
+            watch: Watch::default(),
+            motion: MotionSource::default(),
         }
     }
 

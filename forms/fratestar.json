@@ -43,10 +43,11 @@
             "text": "Testar também as cópias",
             "left": 8,
             "top": 8,
-            "width": 215,
+            "width": 195,
             "align": "left",
             "margins": [0, 2, 16, 2],
-            "hint": "Cada imagem é testada também em cada cópia da aba Cópias (giradas, espelhadas, com filtros)."
+            "hint": "Cada imagem é testada também em cada cópia da aba Cópias (giradas, espelhadas, com filtros).",
+            "tag_string": "test.copies"
           },
           {
             "class": "Layout",
@@ -59,7 +60,9 @@
                 "name": "lblLimiar",
                 "text": "Confiança mínima",
                 "width": 130,
-                "align": "left"
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "test.threshold"
               },
               {
                 "class": "NumberBox",
@@ -71,9 +74,58 @@
                 "decimals": 2,
                 "text": "0,99",
                 "align": "client",
-                "margins": [0, 2]
+                "margins": [0, 2],
+                "tag_string": "test.threshold"
               }
             ]
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyTesteOpcoes",
+        "left": 8,
+        "top": 8,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnTestarPasta",
+            "text": "Testar uma pasta...",
+            "icon": "fluent:folder-search",
+            "left": 8,
+            "top": 8,
+            "width": 190,
+            "align": "left",
+            "margins": [0, 0, 16, 0],
+            "style": "outline",
+            "hint": "Testa todas as imagens de uma pasta (e das subpastas). Com \"Mais duvidosas primeiro\", as que o modelo mais hesita aparecem no começo: são as que mais ensinam se você rotular e pôr no treino.",
+            "on_click": "btnTestarPasta_click"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkOrdenarDuvida",
+            "text": "Mais duvidosas primeiro",
+            "on_change": "chkOrdenarDuvida_change",
+            "left": 8,
+            "top": 8,
+            "width": 230,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Ordena os testes pela dúvida do modelo (de 0 a 100%): perto do limite entre duas categorias, ou com caixas de confiança no meio do caminho. Rotular primeiro as mais duvidosas melhora o modelo com menos trabalho (aprendizado ativo).",
+            "tag_string": "test.uncertainty"
+          },
+          {
+            "class": "Label",
+            "name": "lblTesteOpcoes",
+            "left": 8,
+            "top": 8,
+            "width": 420,
+            "align": "right",
+            "margins": [12, 0, 0, 0],
+            "style": "muted"
           },
           {
             "class": "Label",
@@ -82,6 +134,61 @@
             "align": "client",
             "margins": [12, 0, 0, 0],
             "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyCadeia",
+        "left": 8,
+        "top": 8,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "visible": false,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCadeia",
+            "text": "Depois, cada caixa vai para",
+            "left": 8,
+            "top": 8,
+            "width": 200,
+            "align": "left",
+            "margins": [0, 0, 8, 0],
+            "hint": "A cadeia: cada caixa achada é recortada (com uma folga em volta) e o recorte vai para o modelo de outro projeto (classificação, vários rótulos, semelhança ou anomalia). Por exemplo: achar o rosto e dizer quem é. A escolha fica gravada no projeto."
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbCadeia",
+            "on_change": "cbCadeia_change",
+            "left": 8,
+            "top": 8,
+            "width": 300,
+            "align": "left",
+            "margins": [0, 0, 16, 0],
+            "hint": "O projeto que recebe os recortes (precisa de um treino pronto). Nenhum: só este modelo."
+          },
+          {
+            "class": "Label",
+            "name": "lblAlinhar",
+            "text": "Endireitar pelos pontos",
+            "left": 8,
+            "top": 8,
+            "width": 170,
+            "align": "left",
+            "margins": [0, 0, 8, 0]
+          },
+          {
+            "class": "Edit",
+            "name": "edtAlinhar",
+            "placeholder": "ex.: 1-2",
+            "on_change": "edtAlinhar_change",
+            "left": 8,
+            "top": 8,
+            "width": 110,
+            "align": "left",
+            "hint": "Pontos-chave: os dois pontos (contados a partir de 1) que ficam na horizontal antes do recorte, como os olhos de um rosto. O recorte é girado para que a linha entre eles fique reta. Vazio: sem girar."
           }
         ]
       },
@@ -141,6 +248,13 @@
         "filter": "Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.webp|Todos os arquivos|*.*",
         "multiple": true,
         "on_select": "dlgTeste_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgPastaTeste",
+        "title": "Pasta para testar",
+        "kind": "folder",
+        "on_select": "dlgPastaTeste_select"
       }
     ]
   }

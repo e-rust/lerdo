@@ -87,7 +87,8 @@ impl FrmAmbiente {
 
     fn show_log(&mut self, ui: &mut Ui) {
         let text: Vec<&str> = self.data.log.iter().map(String::as_str).collect();
-        self.memLog.set_text(ui, text.join("\n"));
+        self.memLog.set_text(ui, text.join("
+"));
         // O fim do log à vista: o `go_to_line` rola mesmo sem o foco (o `caret_line` não rola).
         let last = self.data.log.len().saturating_sub(1);
         if let Some(memo) = ui.get_mut::<aylis::prelude::Memo>(self.memLog.id) {
@@ -114,6 +115,8 @@ impl FrmAmbiente {
         self.data.stop = None;
         PREPARING.store(false, Ordering::Relaxed);
         self.btnPreparar.set_text(ui, "Preparar");
+        self.btnPreparar.set_icon(ui, "fluent:arrow-download");
+        self.btnPreparar.set_enabled(ui, true);
         self.cbAcelerador.set_enabled(ui, true);
         match result {
             Ok(status) => {
@@ -122,7 +125,9 @@ impl FrmAmbiente {
                 if status.device != "gpu" && status.accel != Accel::Cpu {
                     let _ = message_dlg(
                         ui,
-                        &format!("O ambiente ficou pronto, mas o PyTorch não usa a GPU: o treino vai na CPU.\n\n{}", status.gpu_error),
+                        &format!("O ambiente ficou pronto, mas o PyTorch não usa a GPU: o treino vai na CPU.
+
+{}", status.gpu_error),
                         DlgKind::Warning,
                         &[ModalResult::Ok],
                         |_, _| {},
@@ -149,12 +154,21 @@ impl FrmAmbiente {
         Ok(())
     }
 
-    /// Preparar, ou Parar com a preparação em andamento.
+    /// Preparar, ou Parar com a preparação em andamento (com a pergunta: um segundo clique sem
+    /// querer não joga fora o download).
     pub fn btnPreparar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
         if let Some(stop) = &self.data.stop {
-            stop.store(true, Ordering::Relaxed);
-            self.lblEstado.set_text(ui, "Parando...");
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            let form = self.form.id;
+            let question = "A preparação está baixando e instalando o ambiente.\n\nParar agora? O que já terminou fica pronto; a etapa interrompida recomeça no próximo Preparar.";
+            let _ = message_dlg(ui, question, DlgKind::Confirmation, &[ModalResult::Yes, ModalResult::No], move |ui, answer| {
+                if answer == ModalResult::Yes {
+                    ui.with_form(form, |f: &mut FrmAmbiente, ui| f.stop_preparing(ui));
+                }
+            });
             return;
         }
         let accel = Accel::from_index(self.cbAcelerador.item_index(ui));
@@ -163,6 +177,7 @@ impl FrmAmbiente {
         PREPARING.store(true, Ordering::Relaxed);
         self.data.log.clear();
         self.btnPreparar.set_text(ui, "Parar");
+        self.btnPreparar.set_icon(ui, "fluent:stop");
         self.cbAcelerador.set_enabled(ui, false);
         self.pbAmbiente.set_value(ui, 0.0);
         let poster = ui.poster();
@@ -178,6 +193,16 @@ impl FrmAmbiente {
                 ui.with_form(form, move |f: &mut FrmAmbiente, ui| f.on_done(ui, result));
             });
         });
+    }
+
+    /// Pede para parar (a resposta chega no `on_done`); o botão fica desligado até lá.
+    fn stop_preparing(&mut self, ui: &mut Ui) {
+        if let Some(stop) = &self.data.stop {
+            stop.store(true, Ordering::Relaxed);
+            self.lblEstado.set_text(ui, "Parando...");
+            self.btnPreparar.set_text(ui, "Parando...");
+            self.btnPreparar.set_enabled(ui, false);
+        }
     }
 
     // ---- O servidor MCP ----
@@ -208,11 +233,14 @@ impl FrmAmbiente {
             (None, Some(port)) if mcp::running_external() => {
                 let ip = mcp::local_ip().map_or_else(|| "<IP desta máquina>".to_string(), |ip| ip.to_string());
                 format!(
-                    "Ligado em http://127.0.0.1:{port}/mcp e, de outras máquinas da rede, em http://{ip}:{port}/mcp.{desktop}\nNo Claude Code da outra máquina: {command}\nSe o Windows perguntar, permita o Lerdo no firewall."
+                    "Ligado em http://127.0.0.1:{port}/mcp e, de outras máquinas da rede, em http://{ip}:{port}/mcp.{desktop}
+No Claude Code da outra máquina: {command}
+Se o Windows perguntar, permita o Lerdo no firewall."
                 )
             }
             (None, Some(port)) => format!(
-                "Ligado em http://127.0.0.1:{port}/mcp (só esta máquina conecta).{desktop}\nNo Claude Code: {command}"
+                "Ligado em http://127.0.0.1:{port}/mcp (só esta máquina conecta).{desktop}
+No Claude Code: {command}"
             ),
             (None, None) => format!("Desligado. \"Adicionar ao Claude Desktop\" liga o servidor e grava o Lerdo na configuração dele.{desktop}"),
         };
@@ -259,7 +287,9 @@ impl FrmAmbiente {
         let list: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
         self.update_mcp_status(ui, None);
         let text = format!(
-            "O Lerdo foi adicionado ao Claude Desktop ({}).\n\nFeche o Claude Desktop (também pelo ícone da bandeja) e abra de novo para ele carregar o servidor. Com o Lerdo fechado, o Claude abre o Lerdo quando precisar.",
+            "O Lerdo foi adicionado ao Claude Desktop ({}).
+
+Feche o Claude Desktop (também pelo ícone da bandeja) e abra de novo para ele carregar o servidor. Com o Lerdo fechado, o Claude abre o Lerdo quando precisar.",
             list.join("; ")
         );
         let _ = message_dlg(ui, &text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
@@ -278,6 +308,8 @@ impl FrmAmbiente {
         let _ = sender;
         let command = mcp::claude_code_command(&mcp::settings());
         aylis::core::clipboard::set_text(ui, &command);
-        let _ = message_dlg(ui, &format!("Copiado:\n\n{command}"), DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+        let _ = message_dlg(ui, &format!("Copiado:
+
+{command}"), DlgKind::Information, &[ModalResult::Ok], |_, _| {});
     }
 }

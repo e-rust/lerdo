@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use crate::generated::{FraDados, FrmPrincipal, FrmProjeto};
 use crate::session;
-use crate::store::{self, AnnFormat, Task};
+use crate::store::{self, AnnFormat, DataKind};
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -44,8 +44,10 @@ impl FraDados {
         self.edtImagens.set_text(ui, p.data.images.clone());
         let coco = p.data.format == AnnFormat::Coco;
         self.rgFormato.set_item_index(ui, i64::from(coco));
-        self.edtAnotacoes.set_text(ui, if coco { p.data.annotations.clone() } else { p.data.labels.clone() });
+        let file = coco || p.task.data() == DataKind::Csv;
+        self.edtAnotacoes.set_text(ui, if file { p.data.annotations.clone() } else { p.data.labels.clone() });
         self.edtClasses.set_text(ui, p.data.classes.clone());
+        self.chkSoAnotadas.set_checked(ui, p.data.skip_unseen);
         self.edtOnnxDir.set_text(ui, p.onnx_dir.clone());
         self.show_rows(ui);
     }
@@ -57,15 +59,21 @@ impl FraDados {
     /// Classificação: a pasta base. Detecção: as imagens e os labels (YOLO: a pasta dos .txt e os
     /// nomes; COCO: o .json).
     fn show_rows(&mut self, ui: &mut Ui) {
-        let detection = session::task() == Task::Detection;
+        let task = session::task();
+        let kind = task.data();
+        let annotated = kind == DataKind::Annotated;
         let coco = self.format(ui) == AnnFormat::Coco;
-        self.lyBaseProj.set_visible(ui, !detection);
-        self.rgFormato.set_visible(ui, detection);
-        self.lyImagensProj.set_visible(ui, detection);
-        self.lyAnotacoesProj.set_visible(ui, detection);
-        self.lyClassesProj.set_visible(ui, detection && !coco);
-        self.lblAnotacoes.set_text(ui, if coco { "Arquivo COCO (.json) com os retângulos" } else { "Pasta dos .txt (os labels)" });
-        self.edtAnotacoes.set_placeholder(ui, if coco { "C:\\dados\\anotacoes.json" } else { "Vazio: junto das imagens ou na pasta labels ao lado" });
+        let folder = matches!(kind, DataKind::Folders | DataKind::Videos);
+        self.lyBaseProj.set_visible(ui, folder);
+        self.lblPastaBase.set_text(ui, task.folder_texts().0);
+        self.rgFormato.set_visible(ui, annotated);
+        self.lyImagensProj.set_visible(ui, !folder);
+        self.lyAnotacoesProj.set_visible(ui, !folder);
+        self.lyClassesProj.set_visible(ui, annotated && !coco);
+        self.chkSoAnotadas.set_visible(ui, annotated && !coco);
+        let (label, placeholder) = task.annotation_texts(coco);
+        self.lblAnotacoes.set_text(ui, label);
+        self.edtAnotacoes.set_placeholder(ui, placeholder);
         self.update_onnx_target(ui);
     }
 
@@ -84,14 +92,28 @@ impl FraDados {
         }
         let text = |e: crate::generated::Edit| e.text(ui).trim().trim_matches('"').to_string();
         let mut data = store::DataSource::default();
-        match session::task() {
-            Task::Classification => {
+        let task = session::task();
+        match task.data() {
+            DataKind::Folders => {
                 data.dir = text(self.edtPastaBase);
                 if !std::path::Path::new(&data.dir).is_dir() {
                     return Err(format!("A pasta base não existe: {}", data.dir));
                 }
             }
-            Task::Detection => {
+            DataKind::Videos => {
+                data.dir = text(self.edtPastaBase);
+                if !std::path::Path::new(&data.dir).is_dir() {
+                    return Err(format!("A pasta dos vídeos não existe: {}", data.dir));
+                }
+                // O arquivo dos trechos não aparece aqui: fica o que era.
+                data.annotations = session::project().data.annotations.clone();
+            }
+            DataKind::Csv => {
+                data.images = text(self.edtImagens);
+                data.annotations = text(self.edtAnotacoes);
+                data.check(task)?;
+            }
+            DataKind::Annotated => {
                 data.format = self.format(ui);
                 data.images = text(self.edtImagens);
                 if !std::path::Path::new(&data.images).is_dir() {
@@ -111,6 +133,7 @@ impl FraDados {
                         }
                         data.labels = annotations;
                         data.classes = text(self.edtClasses);
+                        data.skip_unseen = self.chkSoAnotadas.checked(ui);
                         if !data.classes.is_empty() && !std::path::Path::new(&data.classes).is_file() {
                             return Err(format!("O arquivo dos nomes das classes não existe: {}", data.classes));
                         }

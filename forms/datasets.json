@@ -1,0 +1,719 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmDatasets",
+    "caption": "Datasets prontos",
+    "on_show": "form_show",
+    "width": 980,
+    "height": 700,
+    "padding": 20,
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTitulo",
+        "text": "Datasets prontos",
+        "height": 30,
+        "align": "top",
+        "style": "title"
+      },
+      {
+        "class": "Label",
+        "name": "lblExplica",
+        "text": "Procure bases de imagens já anotadas para começar um modelo: no Hugging Face (milhares de bases) e em bases conhecidas. Cada uma mostra a licença e se pode ser usada num produto comercial. Em inglês a busca acha mais (helmet, cat, defect).",
+        "wrap": true,
+        "height": 44,
+        "align": "top",
+        "style": "muted"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBusca",
+        "height": 36,
+        "align": "top",
+        "margins": [0, 8, 0, 0],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnBuscar",
+            "text": "Buscar",
+            "icon": "fluent:search",
+            "default_button": true,
+            "width": 120,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "style": "accent",
+            "on_click": "btnBuscar_click"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbTarefa",
+            "items": "Qualquer tarefa;Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança",
+            "item_index": 0,
+            "on_change": "cbTarefa_change",
+            "width": 200,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "tag_string": "datasets.task"
+          },
+          {
+            "class": "Edit",
+            "name": "edtBusca",
+            "placeholder": "O que o modelo vai reconhecer (helmet, cat, defect...)",
+            "clear_button": true,
+            "align": "client",
+            "tag_string": "datasets.text",
+            "on_key_down": "edtBusca_key_down"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyFiltros",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 6],
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkComercial",
+            "text": "Só os que permitem uso comercial",
+            "on_change": "chkComercial_change",
+            "width": 300,
+            "align": "left",
+            "margins": [0, 4, 16, 4],
+            "tag_string": "datasets.commercial"
+          },
+          {
+            "class": "Label",
+            "name": "lblResultado",
+            "align": "client",
+            "style": "muted"
+          },
+          {
+            "class": "Button",
+            "name": "btnChaves",
+            "text": "Chaves de acesso",
+            "icon": "fluent:key",
+            "left": 8,
+            "top": 8,
+            "width": 180,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "style": "outline",
+            "hint": "As chaves do Hugging Face (datasets e modelos fechados), do Roboflow e do Kaggle: com elas, a busca também procura no Roboflow Universe e no Kaggle.",
+            "on_click": "btnChaves_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlDetalhe",
+        "width": 420,
+        "align": "right",
+        "margins": [12, 0, 0, 0],
+        "padding": 16,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDetNome",
+            "text": "Escolha um dataset na lista",
+            "bold": true,
+            "height": 28,
+            "align": "top",
+            "font_size": 16
+          },
+          {
+            "class": "Label",
+            "name": "lblDetFonte",
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyDetSelo",
+            "height": 26,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "children": [
+              {
+                "class": "Badge",
+                "name": "bdgComercial",
+                "text": "Comercial: confira",
+                "width": 190,
+                "align": "left",
+                "visible": false
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblDetLicenca",
+            "bold": true,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 6, 0, 0]
+          },
+          {
+            "class": "Label",
+            "name": "lblDetLicencaNota",
+            "wrap": true,
+            "height": 60,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblDetAviso",
+            "wrap": true,
+            "height": 44,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Label",
+            "name": "lblDetInfo",
+            "wrap": true,
+            "height": 84,
+            "align": "top",
+            "margins": [0, 8, 0, 0]
+          },
+          {
+            "class": "Layout",
+            "name": "lyDetPrevia",
+            "height": 150,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblDetPrevia",
+                "text": "Prévia",
+                "height": 22,
+                "align": "top",
+                "style": "muted"
+              },
+              {
+                "class": "GridLayout",
+                "name": "grdDetPrevia",
+                "columns": 3,
+                "gap": 6,
+                "fill_rows": true,
+                "align": "client",
+                "children": [
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia1",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  },
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia2",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  },
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia3",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  },
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia4",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  },
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia5",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  },
+                  {
+                    "class": "Image",
+                    "name": "imgPrevia6",
+                    "radius": 4,
+                    "visible": false,
+                    "fill": "text_muted/10"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Button",
+            "name": "btnAbrir",
+            "text": "Abrir a página do dataset",
+            "icon": "fluent:window-new",
+            "height": 36,
+            "align": "bottom",
+            "enabled": false,
+            "style": "outline",
+            "on_click": "btnAbrir_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnBaixar",
+            "text": "Baixar e criar projeto",
+            "icon": "fluent:arrow-download",
+            "left": 8,
+            "top": 8,
+            "height": 36,
+            "align": "bottom",
+            "margins": [0, 0, 0, 8],
+            "enabled": false,
+            "style": "accent",
+            "hint": "Baixa o dataset (ou uma amostra) e cria um projeto do Lerdo com ele.",
+            "on_click": "btnBaixar_click"
+          },
+          {
+            "class": "Layout",
+            "name": "lyBaixar",
+            "left": 8,
+            "top": 8,
+            "height": 58,
+            "align": "bottom",
+            "margins": [0, 0, 0, 8],
+            "visible": false,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblBaixar",
+                "left": 8,
+                "top": 8,
+                "height": 22,
+                "align": "top"
+              },
+              {
+                "class": "Layout",
+                "name": "lyBaixarLinha",
+                "left": 8,
+                "top": 8,
+                "height": 32,
+                "align": "top",
+                "margins": [0, 4, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnPararBaixar",
+                    "text": "Parar",
+                    "icon": "fluent:stop",
+                    "left": 8,
+                    "top": 8,
+                    "align": "right",
+                    "style": "outline",
+                    "on_click": "btnPararBaixar_click"
+                  },
+                  {
+                    "class": "ProgressBar",
+                    "name": "pbBaixar",
+                    "max": 1,
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "margins": [0, 12, 10, 12]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblDetDescricao",
+            "wrap": true,
+            "trimming": "word",
+            "align": "client",
+            "margins": [0, 8],
+            "clip_children": true,
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "ListView",
+        "name": "lvDatasets",
+        "on_item_click": "lvDatasets_item_click",
+        "align": "client"
+      },
+      {
+        "class": "Popover",
+        "name": "popBaixar",
+        "left": 8,
+        "top": 8,
+        "width": 470,
+        "height": 400,
+        "padding": 16,
+        "visible": true,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyBaixarTituloTopo",
+            "height": 28,
+            "align": "top",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnBaixarAjuda",
+                "icon": "fluent:question-circle",
+                "checkable": true,
+                "width": 32,
+                "align": "right",
+                "style": "icon",
+                "hint": "Ajuda: mostra embaixo de cada campo o que ele faz",
+                "on_click": "btnBaixarAjuda_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblBaixarTitulo",
+                "text": "Baixar",
+                "bold": true,
+                "left": 8,
+                "top": 8,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblPlano",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 44,
+            "align": "top"
+          },
+          {
+            "class": "Layout",
+            "name": "lyLimite",
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "margins": [0, 8, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblLimite",
+                "text": "Imagens no máximo",
+                "left": 8,
+                "top": 8,
+                "width": 150,
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "datasets.max_images"
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbLimite",
+                "value": 1000,
+                "max": 10000000,
+                "increment": 500,
+                "on_change": "nbLimite_change",
+                "text": "1000",
+                "left": 8,
+                "top": 8,
+                "align": "left",
+                "tag_string": "datasets.max_images"
+              },
+              {
+                "class": "Label",
+                "name": "lblLimiteNota",
+                "text": "0: o dataset inteiro",
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "margins": [10, 0, 0, 0],
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblLimiteAjuda",
+            "wrap": true,
+            "height": 92,
+            "align": "top",
+            "margins": [0, 4, 0, 0],
+            "visible": false,
+            "style": "muted",
+            "tag_string": "datasets.max_images"
+          },
+          {
+            "class": "Label",
+            "name": "lblBaixarTamanho",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 40,
+            "align": "top",
+            "margins": [0, 6, 0, 0]
+          },
+          {
+            "class": "Label",
+            "name": "lblPlanoNotas",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 44,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Label",
+            "name": "lblBaixarLicenca",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 60,
+            "align": "top"
+          },
+          {
+            "class": "Layout",
+            "name": "lyBaixarBotoes",
+            "left": 8,
+            "top": 8,
+            "height": 36,
+            "align": "bottom",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnBaixarOk",
+                "text": "Baixar e criar",
+                "icon": "fluent:arrow-download",
+                "left": 8,
+                "top": 8,
+                "width": 170,
+                "align": "left",
+                "style": "accent",
+                "on_click": "btnBaixarOk_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnBaixarCancelar",
+                "text": "Cancelar",
+                "left": 8,
+                "top": 8,
+                "width": 120,
+                "align": "left",
+                "margins": [8, 0, 0, 0],
+                "style": "outline",
+                "on_click": "btnBaixarCancelar_click"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Popover",
+        "name": "popChaves",
+        "left": 8,
+        "top": 8,
+        "width": 540,
+        "height": 470,
+        "padding": 16,
+        "visible": true,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyChavesTituloTopo",
+            "height": 28,
+            "align": "top",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnChavesAjuda",
+                "icon": "fluent:question-circle",
+                "checkable": true,
+                "width": 32,
+                "align": "right",
+                "style": "icon",
+                "hint": "Ajuda: mostra embaixo de cada campo o que ele faz",
+                "on_click": "btnChavesAjuda_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblChavesTitulo",
+                "text": "Chaves de acesso",
+                "bold": true,
+                "left": 8,
+                "top": 8,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblChavesExplica",
+            "text": "Ficam só neste computador, na pasta do Lerdo. Um campo em branco fica como está; escreva - (um traço) para tirar a chave.",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 44,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveHf",
+            "text": "Token do Hugging Face (hf_...)",
+            "left": 8,
+            "top": 8,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 8, 0, 2],
+            "hit_test": true,
+            "hint": "Crie em huggingface.co → Settings → Access Tokens (o tipo Read basta). Serve aos datasets e modelos fechados (como o SAM 3): aceite os termos de cada um na página dele, com a mesma conta.",
+            "tag_string": "datasets.hf_token"
+          },
+          {
+            "class": "Edit",
+            "name": "edtChaveHf",
+            "text": "Edit1",
+            "placeholder": "hf_...",
+            "password": true,
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "tag_string": "datasets.hf_token"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveHfAjuda",
+            "wrap": true,
+            "height": 74,
+            "align": "top",
+            "margins": [0, 4, 0, 0],
+            "visible": false,
+            "style": "muted",
+            "tag_string": "datasets.hf_token"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveRoboflow",
+            "text": "Chave da API do Roboflow",
+            "left": 8,
+            "top": 8,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 8, 0, 2],
+            "hit_test": true,
+            "hint": "Em app.roboflow.com → Settings → API Keys (a Private API Key). Com ela a busca procura no Roboflow Universe e baixa a versão do dataset.",
+            "tag_string": "datasets.roboflow_key"
+          },
+          {
+            "class": "Edit",
+            "name": "edtChaveRoboflow",
+            "text": "Edit1",
+            "placeholder": "a chave privada da API",
+            "password": true,
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "tag_string": "datasets.roboflow_key"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveRoboflowAjuda",
+            "wrap": true,
+            "height": 56,
+            "align": "top",
+            "margins": [0, 4, 0, 0],
+            "visible": false,
+            "style": "muted",
+            "tag_string": "datasets.roboflow_key"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveKaggle",
+            "text": "Kaggle: usuário:chave (do kaggle.json) ou o token KGAT_...",
+            "left": 8,
+            "top": 8,
+            "height": 22,
+            "align": "top",
+            "margins": [0, 8, 0, 2],
+            "hit_test": true,
+            "hint": "Em kaggle.com → Settings → API: Create New Token. O kaggle.json tem o username e a key: escreva usuario:chave. O token novo (KGAT_...) também vale. Sem nada aqui, o Lerdo procura o %USERPROFILE%\\.kaggle\\kaggle.json.",
+            "tag_string": "datasets.kaggle"
+          },
+          {
+            "class": "Edit",
+            "name": "edtChaveKaggle",
+            "text": "Edit1",
+            "placeholder": "usuario:chave ou KGAT_...",
+            "password": true,
+            "left": 8,
+            "top": 8,
+            "height": 34,
+            "align": "top",
+            "tag_string": "datasets.kaggle"
+          },
+          {
+            "class": "Label",
+            "name": "lblChaveKaggleAjuda",
+            "wrap": true,
+            "height": 56,
+            "align": "top",
+            "margins": [0, 4, 0, 0],
+            "visible": false,
+            "style": "muted",
+            "tag_string": "datasets.kaggle"
+          },
+          {
+            "class": "Label",
+            "name": "lblChavesStatus",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "height": 70,
+            "align": "top",
+            "margins": [0, 10, 0, 0],
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyChavesBotoes",
+            "left": 8,
+            "top": 8,
+            "height": 36,
+            "align": "bottom",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnChavesGravar",
+                "text": "Gravar",
+                "icon": "fluent:save",
+                "left": 8,
+                "top": 8,
+                "width": 130,
+                "align": "left",
+                "style": "accent",
+                "on_click": "btnChavesGravar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnChavesFechar",
+                "text": "Fechar",
+                "left": 8,
+                "top": 8,
+                "width": 110,
+                "align": "left",
+                "margins": [8, 0, 0, 0],
+                "style": "outline",
+                "on_click": "btnChavesFechar_click"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

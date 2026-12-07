@@ -1,16 +1,47 @@
 //! Lerdo: o aplicativo. Criado pela IDE do Aylis (o código é seu; o que a IDE refaz fica
 //! em `generated/`).
 
+// A lista das ferramentas do MCP é um `json!` grande.
+#![recursion_limit = "256"]
+
 /// O que a IDE gera: as structs dos forms, o acesso tipado e o registro (e os arquivos
 /// dos forms, em `src/forms/`).
 #[rustfmt::skip]
 #[path = "../generated/mod.rs"]
 pub mod generated;
 
+/// A anotação (a aba Anotar e o MCP): caixas, contornos e pontos em YOLO ou COCO, e a conta do desenho.
+pub mod annotate;
+/// A cadeia de modelos: o recorte de cada caixa vai para o modelo de outro projeto.
+pub mod chain;
+/// A anotação assistida: o SAM contorna o objeto clicado (o worker `segment`).
+pub mod assist;
+/// Rotular pela Galeria: mover entre as categorias e trocar os rótulos do CSV.
+pub mod labeling;
+/// Os datasets prontos: a busca no Hugging Face e nas bases conhecidas, com a licença de cada um.
+pub mod datasets;
 /// O tempo restante do treino.
 pub mod eta;
+/// As DLLs do FFmpeg (copiado do NoOBS), carregadas sob demanda.
+pub mod ffi;
+/// A ajuda de cada campo (o modo de ajuda e o cartão com o que subir e baixar o valor fazem).
+pub mod help;
 /// As imagens do projeto (galeria e testes) e o desenho das miniaturas e das caixas.
 pub mod gallery;
+/// As chaves de acesso (Hugging Face, Roboflow, Kaggle).
+pub mod keys;
+/// A busca no Roboflow Universe e no Kaggle.
+pub mod extsets;
+/// A prévia de um dataset (as imagens de amostra na ficha).
+pub mod preview;
+/// A tarefa Movimento: os vídeos e os trechos marcados.
+pub mod motion;
+/// As opções avançadas do treino: o padrão, a faixa e a dica de cada uma.
+pub mod options;
+/// Os contornos e os pontos pintados na imagem.
+pub mod overlay;
+/// As caixas sugeridas para anotar (o modelo do projeto, OWLv2, Grounding DINO).
+pub mod suggest;
 /// O servidor MCP (para o Claude e outros agentes) e a ponte stdio.
 pub mod mcp;
 /// O ambiente Python de treino (o Python portátil, o PyTorch, as bibliotecas).
@@ -25,6 +56,10 @@ pub mod session;
 pub mod store;
 /// O worker Python embutido no executável.
 pub mod trainer;
+/// Os quadros dos vídeos como imagens do projeto (pelo FFmpeg LGPL, carregado como no NoOBS).
+pub mod video;
+/// A aba Câmera: o modelo num vídeo ou numa câmera ao vivo, os alertas e a revisão.
+pub mod watch;
 /// O processo do Python e a leitura dos eventos dele.
 pub mod worker;
 /// O zoom da imagem ampliada.

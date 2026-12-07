@@ -40,7 +40,9 @@
         "text": "Treinar com",
         "height": 22,
         "align": "top",
-        "margins": [0, 8, 0, 0]
+        "margins": [0, 8, 0, 0],
+        "hit_test": true,
+        "tag_string": "env.accel"
       },
       {
         "class": "Layout",
@@ -64,7 +66,8 @@
             "name": "cbAcelerador",
             "items": "GPU AMD (ROCm);GPU NVIDIA (CUDA);Só CPU",
             "item_index": 0,
-            "align": "client"
+            "align": "client",
+            "tag_string": "env.accel"
           }
         ]
       },
@@ -106,14 +109,17 @@
                 "width": 150,
                 "align": "left",
                 "margins": [0, 2, 16, 2],
-                "hint": "Com ele ligado, um agente (o Claude Desktop, o Claude Code...) lista os projetos, treina, acompanha e testa o ONNX."
+                "hint": "Com ele ligado, um agente (o Claude Desktop, o Claude Code...) lista os projetos, treina, acompanha e testa o ONNX.",
+                "tag_string": "env.mcp"
               },
               {
                 "class": "Label",
                 "name": "lblPortaMcp",
                 "text": "Porta",
                 "width": 44,
-                "align": "left"
+                "align": "left",
+                "hit_test": true,
+                "tag_string": "env.mcp_port"
               },
               {
                 "class": "NumberBox",
@@ -124,7 +130,8 @@
                 "on_change": "nbPortaMcp_change",
                 "text": "47811",
                 "align": "left",
-                "margins": [0, 0, 16, 0]
+                "margins": [0, 0, 16, 0],
+                "tag_string": "env.mcp_port"
               },
               {
                 "class": "Button",
@@ -154,7 +161,8 @@
                 "width": 300,
                 "align": "left",
                 "margins": [0, 2, 16, 2],
-                "hint": "Outras máquinas da rede conectam pelo IP desta, sem chave: use numa rede de confiança. Sem a opção, só esta máquina conecta."
+                "hint": "Outras máquinas da rede conectam pelo IP desta, sem chave: use numa rede de confiança. Sem a opção, só esta máquina conecta.",
+                "tag_string": "env.mcp_remote"
               },
               {
                 "class": "Button",
@@ -184,6 +192,7 @@
         "class": "Memo",
         "name": "memLog",
         "read_only": true,
+        "wrap": true,
         "align": "client"
       }
     ]

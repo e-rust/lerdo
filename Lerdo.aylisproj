@@ -68,15 +68,70 @@
       "name": "fraZoom",
       "file": "forms/frazoom.json",
       "auto_create": false
+    },
+    {
+      "name": "fraOpcao",
+      "file": "forms/fraopcao.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraGrupoOpcoes",
+      "file": "forms/fragrupoopcoes.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraAvancado",
+      "file": "forms/fraavancado.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraAnotar",
+      "file": "forms/fraanotar.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmDatasets",
+      "file": "forms/datasets.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraForma",
+      "file": "forms/fraforma.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraPonto",
+      "file": "forms/fraponto.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraCamera",
+      "file": "forms/fracamera.json",
+      "auto_create": false
+    },
+    {
+      "name": "fraTrechos",
+      "file": "forms/fratrechos.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/lerdo.json",
   "font": "Inter",
+  "output": {
+    "dir": "runtime",
+    "name": "Lerdo"
+  },
   "locale": "pt-BR",
   "publish": {
     "app_name": "Lerdo",
-    "version": "0.5.0",
-    "icon": "assets/images/lerdo_icone.png"
+    "version": "0.6.0",
+    "icon": "assets/images/lerdo_icone.png",
+    "windows": {
+      "files": [
+        "runtime/*.dll",
+        "runtime/FFMPEG-LICENSE.txt"
+      ]
+    }
   },
   "render": {
     "windows": "d2d",
@@ -92,5 +147,6 @@
     "android": "core",
     "ios": "core",
     "web": "layout"
-  }
+  },
+  "sdk": "C:\\Users\\Eduar\\OneDrive\\Documentos\\git\\e-rust\\aylis"
 }

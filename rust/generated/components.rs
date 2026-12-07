@@ -9,6 +9,31 @@ use aylis::prelude::{ComponentId, PropValue, Ui};
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BadgeStyle {
+    #[default]
+    Default,
+    Counter,
+    Danger,
+    Info,
+    Live,
+    Outline,
+    Primary,
+    Success,
+    Warning,
+}
+
+impl aylis::prelude::PropEnum for BadgeStyle {
+    const NAMES: &'static [&'static str] = &["", "counter", "danger", "info", "live", "outline", "primary", "success", "warning"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Counter, Self::Danger, Self::Info, Self::Live, Self::Outline, Self::Primary, Self::Success, Self::Warning].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ButtonStyle {
     #[default]
     Default,
@@ -233,6 +258,23 @@ impl aylis::prelude::PropEnum for EditStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum EllipseStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for EllipseStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum EmptyStateStyle {
     #[default]
     Default,
@@ -283,12 +325,21 @@ pub enum FormName {
     FraTestar,
     FraComparar,
     FraZoom,
+    FraOpcao,
+    FraGrupoOpcoes,
+    FraAvancado,
+    FraAnotar,
+    FrmDatasets,
+    FraForma,
+    FraPonto,
+    FraCamera,
+    FraTrechos,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom", "fraOpcao", "fraGrupoOpcoes", "fraAvancado", "fraAnotar", "frmDatasets", "fraForma", "fraPonto", "fraCamera", "fraTrechos"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom, Self::FraOpcao, Self::FraGrupoOpcoes, Self::FraAvancado, Self::FraAnotar, Self::FrmDatasets, Self::FraForma, Self::FraPonto, Self::FraCamera, Self::FraTrechos].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -320,6 +371,23 @@ pub enum FrameStyle {
 }
 
 impl aylis::prelude::PropEnum for FrameStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum GridLayoutStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for GridLayoutStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
@@ -428,6 +496,24 @@ impl aylis::prelude::PropEnum for LayoutStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListBoxStyle {
+    #[default]
+    Default,
+    Flat,
+}
+
+impl aylis::prelude::PropEnum for ListBoxStyle {
+    const NAMES: &'static [&'static str] = &["", "flat"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Flat].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ListViewStyle {
     #[default]
     Default,
@@ -524,6 +610,40 @@ impl aylis::prelude::PropEnum for PanelStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PathStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for PathStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PopoverStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for PopoverStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ProgressBarStyle {
     #[default]
     Default,
@@ -589,6 +709,23 @@ impl aylis::prelude::PropEnum for ScrollBoxStyle {
     const NAMES: &'static [&'static str] = &["", "horizontal", "refresh"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::Horizontal, Self::Refresh].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SeekBarStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for SeekBarStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -676,6 +813,23 @@ impl aylis::prelude::PropEnum for ThemeName {
     const NAMES: &'static [&'static str] = &["", "Aylis Light", "Aylis Dark", "Material 3 Light", "Material 3 Dark", "Material 2 Light", "Material 2 Dark", "Android 7 Light", "Android 7 Dark", "iOS 26 Light", "iOS 26 Dark", "iOS 13 Light", "iOS 13 Dark", "iOS 7 Light", "WinUI 3 Light", "WinUI 3 Dark", "Windows 11 Light", "Windows 11 Dark", "Windows 10 Light", "Windows 10 Dark", "Win32", "Windows 7", "Windows Phone Dark", "Windows Phone Light", "Vuetify 3 Light", "Vuetify 3 Dark", "Bootstrap 5 Light", "Bootstrap 5 Dark", "shadcn/ui Light", "shadcn/ui Dark", "Ant Design 5 Light", "Ant Design 5 Dark", "Chakra UI Light", "Chakra UI Dark", "Quasar 2 Light", "Quasar 2 Dark", "Lerdo"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::AylisLight, Self::AylisDark, Self::Material3Light, Self::Material3Dark, Self::Material2Light, Self::Material2Dark, Self::Android7Light, Self::Android7Dark, Self::IOS26Light, Self::IOS26Dark, Self::IOS13Light, Self::IOS13Dark, Self::IOS7Light, Self::WinUI3Light, Self::WinUI3Dark, Self::Windows11Light, Self::Windows11Dark, Self::Windows10Light, Self::Windows10Dark, Self::Win32, Self::Windows7, Self::WindowsPhoneDark, Self::WindowsPhoneLight, Self::Vuetify3Light, Self::Vuetify3Dark, Self::Bootstrap5Light, Self::Bootstrap5Dark, Self::ShadcnUiLight, Self::ShadcnUiDark, Self::AntDesign5Light, Self::AntDesign5Dark, Self::ChakraUILight, Self::ChakraUIDark, Self::Quasar2Light, Self::Quasar2Dark, Self::Lerdo].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum VideoPlayerStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for VideoPlayerStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -1032,6 +1186,50 @@ impl Default for MasterField {
 
 /// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
 #[derive(Clone, Debug, PartialEq)]
+pub struct OutputSpec {
+    pub name: String,
+    pub volume: f64,
+    pub delay_ms: f64,
+}
+
+impl OutputSpec {
+    /// O registro lido do JSON.
+    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
+        Self {
+            name: v.get("name").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            volume: v.get("volume").and_then(|x| x.as_f64()).unwrap_or_default(),
+            delay_ms: v.get("delay_ms").and_then(|x| x.as_f64()).unwrap_or_default(),
+        }
+    }
+
+    /// O registro em JSON.
+    pub fn to_json(&self) -> aylis::json::serde_json::Value {
+        let mut m = aylis::json::serde_json::Map::new();
+        m.insert("name".into(), aylis::json::serde_json::Value::from(self.name.clone()));
+        m.insert("volume".into(), aylis::json::serde_json::Value::from(self.volume));
+        m.insert("delay_ms".into(), aylis::json::serde_json::Value::from(self.delay_ms));
+        aylis::json::serde_json::Value::Object(m)
+    }
+
+    /// A lista em JSON, como a tela grava.
+    pub fn list_text(items: &[Self]) -> String {
+        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
+    }
+
+    /// A lista do texto com o JSON (vazia se não é uma lista).
+    pub fn list_from_text(text: &str) -> Vec<Self> {
+        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
+    }
+}
+
+impl Default for OutputSpec {
+    fn default() -> Self {
+        Self::from_json(&aylis::json::serde_json::Value::Null)
+    }
+}
+
+/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Suggestion {
     pub label: String,
     pub detail: String,
@@ -1166,6 +1364,7 @@ impl Default for TextRange {
         Self::from_json(&aylis::json::serde_json::Value::Null)
     }
 }
+include!("components/classes/Badge.rs");
 include!("components/classes/Button.rs");
 include!("components/classes/Chart.rs");
 include!("components/classes/CheckBox.rs");
@@ -1174,27 +1373,34 @@ include!("components/classes/ComboBox.rs");
 include!("components/classes/DataGrid.rs");
 include!("components/classes/DataSource.rs");
 include!("components/classes/Edit.rs");
+include!("components/classes/Ellipse.rs");
 include!("components/classes/EmptyState.rs");
 include!("components/classes/FlowLayout.rs");
 include!("components/classes/Form.rs");
 include!("components/classes/Frame.rs");
+include!("components/classes/GridLayout.rs");
 include!("components/classes/GroupBox.rs");
 include!("components/classes/Image.rs");
 include!("components/classes/Label.rs");
 include!("components/classes/Layout.rs");
+include!("components/classes/ListBox.rs");
 include!("components/classes/ListView.rs");
 include!("components/classes/Memo.rs");
 include!("components/classes/NumberBox.rs");
 include!("components/classes/OpenDialog.rs");
 include!("components/classes/Pagination.rs");
 include!("components/classes/Panel.rs");
+include!("components/classes/Path.rs");
+include!("components/classes/Popover.rs");
 include!("components/classes/ProgressBar.rs");
 include!("components/classes/RadioGroup.rs");
 include!("components/classes/Rectangle.rs");
 include!("components/classes/ScrollBox.rs");
+include!("components/classes/SeekBar.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/Timer.rs");
+include!("components/classes/VideoPlayer.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/novo_projeto.rs");
 include!("components/forms/projeto.rs");
@@ -1208,3 +1414,12 @@ include!("components/forms/fratreino.rs");
 include!("components/forms/fratestar.rs");
 include!("components/forms/fracomparar.rs");
 include!("components/forms/frazoom.rs");
+include!("components/forms/fraopcao.rs");
+include!("components/forms/fragrupoopcoes.rs");
+include!("components/forms/fraavancado.rs");
+include!("components/forms/fraanotar.rs");
+include!("components/forms/datasets.rs");
+include!("components/forms/fraforma.rs");
+include!("components/forms/fraponto.rs");
+include!("components/forms/fracamera.rs");
+include!("components/forms/fratrechos.rs");

@@ -114,13 +114,26 @@
                 "class": "RadioGroup",
                 "name": "rgTipo",
                 "caption": "Tipo",
-                "items": "Classificação;Detecção",
+                "items": "Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Movimento",
                 "item_index": 0,
-                "columns": 2,
+                "columns": 4,
                 "on_change": "rgTipo_change",
-                "height": 64,
+                "height": 92,
                 "align": "top",
-                "margins": [0, 12, 0, 0]
+                "margins": [0, 12, 0, 0],
+                "tag_string": "data.task"
+              },
+              {
+                "class": "Label",
+                "name": "lblTipoDescricao",
+                "text": "Uma categoria por imagem (gato ou cachorro).",
+                "wrap": true,
+                "left": 8,
+                "top": 8,
+                "height": 22,
+                "align": "top",
+                "margins": [0, 4, 0, 0],
+                "style": "muted"
               },
               {
                 "class": "Layout",
@@ -134,7 +147,9 @@
                     "name": "lblPastaBase",
                     "text": "Pasta base: uma subpasta por categoria, com as imagens dentro",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.base_dir"
                   },
                   {
                     "class": "Layout",
@@ -156,7 +171,8 @@
                         "class": "Edit",
                         "name": "edtPastaBase",
                         "placeholder": "C:\\dados\\categorias",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.base_dir"
                       }
                     ]
                   },
@@ -183,12 +199,13 @@
                     "class": "RadioGroup",
                     "name": "rgFormato",
                     "caption": "Formato dos retângulos",
-                    "items": "YOLO (um .txt por imagem);COCO (um .json)",
+                    "items": "YOLO (.txt por imagem);COCO (.json);Anotar no Lerdo",
                     "item_index": 0,
-                    "columns": 2,
+                    "columns": 3,
                     "on_change": "rgFormato_change",
                     "height": 64,
-                    "align": "top"
+                    "align": "top",
+                    "tag_string": "data.format"
                   },
                   {
                     "class": "Label",
@@ -196,7 +213,9 @@
                     "text": "Pasta das imagens",
                     "height": 22,
                     "align": "top",
-                    "margins": [0, 10, 0, 0]
+                    "margins": [0, 10, 0, 0],
+                    "hit_test": true,
+                    "tag_string": "data.images"
                   },
                   {
                     "class": "Layout",
@@ -218,7 +237,8 @@
                         "class": "Edit",
                         "name": "edtImagens",
                         "placeholder": "C:\\dados\\imagens",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.images"
                       }
                     ]
                   },
@@ -228,7 +248,9 @@
                     "text": "Pasta dos .txt (vazio: junto das imagens ou na pasta labels ao lado)",
                     "height": 22,
                     "align": "top",
-                    "margins": [0, 10, 0, 0]
+                    "margins": [0, 10, 0, 0],
+                    "hit_test": true,
+                    "tag_string": "data.annotations"
                   },
                   {
                     "class": "Layout",
@@ -250,7 +272,8 @@
                         "class": "Edit",
                         "name": "edtAnotacoes",
                         "placeholder": "Opcional",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.annotations"
                       }
                     ]
                   },
@@ -260,7 +283,9 @@
                     "text": "Nomes das classes (opcional: classes.txt, obj.names ou data.yaml)",
                     "height": 22,
                     "align": "top",
-                    "margins": [0, 10, 0, 0]
+                    "margins": [0, 10, 0, 0],
+                    "hit_test": true,
+                    "tag_string": "data.classes"
                   },
                   {
                     "class": "Layout",
@@ -282,7 +307,8 @@
                         "class": "Edit",
                         "name": "edtClasses",
                         "placeholder": "Procurado sozinho se ficar vazio",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.classes"
                       }
                     ]
                   }

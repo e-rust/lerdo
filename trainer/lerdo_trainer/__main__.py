@@ -1,7 +1,8 @@
-"""Entrada: `python -I -m lerdo_trainer env`, `... train --job job.json`, `... predict` ou `... preview`."""
+"""Entrada: `python -I -m lerdo_trainer env`, `... train --job job.json`, `... predict`, `... preview`, `... suggest`, `... segment`, `... watch` ou `... dataset`."""
 
 import argparse
 import json
+import os
 import sys
 import traceback
 
@@ -18,6 +19,14 @@ def main() -> int:
     predict.add_argument("--job", required=True, help="o JSON com o onnx, as imagens e o limiar")
     preview = sub.add_parser("preview", help="a prévia das cópias com filtros de uma imagem")
     preview.add_argument("--job", required=True, help="o JSON com a imagem, as caixas e as receitas")
+    suggest = sub.add_parser("suggest", help="caixas sugeridas para anotar (o modelo do projeto, OWLv2, Grounding DINO)")
+    suggest.add_argument("--job", required=True, help="o JSON com a fonte, as imagens, as classes e as perguntas")
+    segment = sub.add_parser("segment", help="o SAM contorna o objeto clicado (os pedidos chegam pela entrada)")
+    segment.add_argument("--job", required=True, help="o JSON com o modelo e o dispositivo")
+    watch = sub.add_parser("watch", help="o modelo num vídeo ou numa câmera ao vivo, com o rastreamento e os alertas")
+    watch.add_argument("--job", required=True, help="o JSON com o onnx, a fonte, a regra dos alertas e a pasta das fotos")
+    dataset = sub.add_parser("dataset", help="baixa um dataset do Hugging Face no formato de um projeto")
+    dataset.add_argument("--job", required=True, help="o JSON com o dataset, a pasta, a tarefa e o limite")
     args = parser.parse_args()
 
     try:
@@ -39,11 +48,40 @@ def main() -> int:
 
             predict_run(job)
             return 0
+        if args.command == "dataset":
+            from .hubdata import run as dataset_run
+
+            dataset_run(job)
+            return 0
+        if args.command == "watch":
+            from .watch import run as watch_run
+
+            watch_run(job)
+            return 0
+        if args.command == "segment":
+            from .segment import run as segment_run
+
+            segment_run(job)
+            return 0
+        if args.command == "suggest":
+            from .suggest import run as suggest_run
+
+            suggest_run(job)
+            return 0
         task = job.get("task")
-        if task == "classification":
+        from . import groups
+
+        groups.configure((job.get("train") or {}).get("split_group", "video"))
+        if task in ("classification", "multilabel"):
             from .classify import run
-        elif task == "detection":
+        elif task in ("detection", "segmentation", "keypoints"):
             from .detect import run
+        elif task == "anomaly":
+            from .anomaly import run
+        elif task == "similarity":
+            from .similarity import run
+        elif task == "motion":
+            from .motion import run
         else:
             raise ValueError(f"tarefa desconhecida: {task!r}")
         run(job)
@@ -57,4 +95,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    # Sai já: uma thread que ainda espera (a leitura das imagens, por exemplo) não segura o
+    # processo depois de um erro, e o app vê o fim.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)

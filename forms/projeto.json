@@ -51,6 +51,20 @@
           },
           {
             "class": "TabItem",
+            "name": "tabTrechos",
+            "caption": "Trechos",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frTrechos",
+                "form": "fraTrechos",
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
             "name": "tabGaleria",
             "caption": "Galeria",
             "padding": 12,
@@ -65,6 +79,21 @@
           },
           {
             "class": "TabItem",
+            "name": "tabAnotar",
+            "caption": "Anotar",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frAnotar",
+                "form": "fraAnotar",
+                "left": 8,
+                "top": 8,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
             "name": "tabCopias",
             "caption": "Cópias",
             "padding": 12,
@@ -73,6 +102,22 @@
                 "class": "Frame",
                 "name": "frCopias",
                 "form": "fraCopias",
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabAvancado",
+            "caption": "Avançado",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frAvancado",
+                "form": "fraAvancado",
+                "left": 8,
+                "top": 8,
                 "align": "client"
               }
             ]
@@ -115,6 +160,22 @@
                 "class": "Frame",
                 "name": "frComparar",
                 "form": "fraComparar",
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabCamera",
+            "caption": "Câmera",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frCamera",
+                "form": "fraCamera",
+                "left": 8,
+                "top": 8,
                 "align": "client"
               }
             ]

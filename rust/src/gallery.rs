@@ -1,5 +1,7 @@
 //! As imagens de um projeto para a galeria e para os testes: cada uma com a categoria
-//! (classificação) ou as caixas (detecção), lidas das mesmas pastas e arquivos do treino.
+//! (classificação, anomalia, semelhança), os rótulos (vários rótulos) ou as caixas (detecção, com
+//! o contorno na segmentação e os pontos nos pontos-chave), lidas das mesmas pastas e arquivos do
+//! treino.
 //!
 //! Também o desenho de uma grade de miniaturas (`fraMiniatura`) e das caixas (`fraCaixa`)
 //! sobre uma imagem, usado pela galeria, pelos testes e pelas prévias.
@@ -10,11 +12,14 @@ use aylis::prelude::handles::ColorRef;
 use aylis::prelude::*;
 
 use crate::generated::{FlowLayout, FraCaixa, FraMiniatura, Panel};
-use crate::scan::{images_in, names_file, subdirs, VAL_NAMES};
-use crate::store::{AnnFormat, Project, Task};
+use crate::scan::{anomaly_bases, images_in, is_normal, names_file, read_label_csv, subdirs, VAL_NAMES};
+use crate::store::{AnnFormat, DataKind, Project, Task};
+
+/// As ligações entre os pontos-chave (índices a partir de 0), para desenhar o esqueleto.
+pub type Skeleton = std::sync::Arc<Vec<(usize, usize)>>;
 
 /// Uma caixa normalizada (0..1, canto de cima à esquerda, largura e altura).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct NormBox {
     pub label: String,
     /// O índice da classe (a cor da caixa).
@@ -25,6 +30,18 @@ pub struct NormBox {
     pub h: f32,
     /// A confiança, nas caixas que o modelo previu.
     pub score: Option<f32>,
+    /// Segmentação: o contorno do objeto (0..1 na imagem).
+    pub polygon: Vec<(f32, f32)>,
+    /// Pontos-chave: x, y (0..1) e a visibilidade (0: fora; anotado) ou a confiança (previsto).
+    pub points: Vec<(f32, f32, f32)>,
+    pub skeleton: Skeleton,
+}
+
+impl NormBox {
+    /// Tem algo para desenhar além da caixa (um contorno ou pontos).
+    pub fn has_shape(&self) -> bool {
+        !self.polygon.is_empty() || !self.points.is_empty()
+    }
 }
 
 /// Uma imagem do projeto (ou testada).
@@ -45,11 +62,88 @@ pub struct Listing {
 }
 
 pub fn list(project: &Project) -> Result<Listing, String> {
-    match (project.task, project.data.format) {
-        (Task::Classification, _) => classification(Path::new(&project.data.dir)),
-        (Task::Detection, AnnFormat::Yolo) => yolo(project),
-        (Task::Detection, AnnFormat::Coco) => coco(project),
+    match (project.task, project.task.data(), project.data.format) {
+        (Task::Anomaly, ..) => anomaly(Path::new(&project.data.dir)),
+        (_, DataKind::Videos, _) => Err("O movimento usa vídeos: veja e marque na aba Trechos.".into()),
+        (_, DataKind::Folders, _) => classification(Path::new(&project.data.dir)),
+        (_, DataKind::Csv, _) => multilabel(project),
+        (_, DataKind::Annotated, AnnFormat::Yolo) => yolo(project),
+        (_, DataKind::Annotated, AnnFormat::Coco) => coco(project),
     }
+}
+
+/// Anomalia: as boas viram "boa" e cada defeito, o nome da pasta dele.
+fn anomaly(root: &Path) -> Result<Listing, String> {
+    let mut classes = vec!["boa".to_string()];
+    let mut samples = Vec::new();
+    for base in anomaly_bases(root) {
+        for name in subdirs(&base) {
+            let label = if is_normal(&name) { "boa".to_string() } else { name.clone() };
+            if !classes.contains(&label) {
+                classes.push(label.clone());
+            }
+            let mut files = images_in(&base.join(&name));
+            files.sort();
+            samples.extend(files.into_iter().map(|path| Sample { path, label: label.clone(), boxes: Vec::new(), size: None }));
+        }
+    }
+    if samples.is_empty() {
+        return Err("A pasta não tem subpastas com imagens.".into());
+    }
+    Ok(Listing { classes, samples })
+}
+
+/// A legenda de uma imagem sem nenhum rótulo (vários rótulos).
+pub const NO_LABELS: &str = "nenhum rótulo";
+
+/// Vários rótulos: os rótulos de cada imagem, do CSV (a legenda é a lista deles).
+fn multilabel(project: &Project) -> Result<Listing, String> {
+    let images = PathBuf::from(&project.data.images);
+    let rows = read_label_csv(Path::new(&project.data.annotations))?;
+    let mut classes: Vec<String> = rows.iter().flat_map(|(_, l)| l.iter().cloned()).collect();
+    classes.sort();
+    classes.dedup();
+    let samples = rows
+        .into_iter()
+        .map(|(file, labels)| Sample {
+            path: images.join(file),
+            label: if labels.is_empty() { NO_LABELS.into() } else { labels.join(", ") },
+            boxes: Vec::new(),
+            size: None,
+        })
+        .filter(|s| s.path.is_file())
+        .collect();
+    Ok(Listing { classes, samples })
+}
+
+/// `kpt_shape: [K, 3]` e `skeleton` de um `data.yaml` (pontos-chave no YOLO).
+fn yolo_keypoints(yaml: Option<&Path>) -> (Option<usize>, Skeleton) {
+    let Some(text) = yaml.and_then(|p| std::fs::read_to_string(p).ok()) else { return (None, Skeleton::default()) };
+    let numbers = |line: &str| -> Vec<usize> {
+        line.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect()
+    };
+    let mut dims = None;
+    let mut skeleton = Vec::new();
+    let mut in_skeleton = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("kpt_shape:") {
+            dims = numbers(rest).get(1).copied();
+            in_skeleton = false;
+        } else if let Some(rest) = t.strip_prefix("skeleton:") {
+            let n = numbers(rest);
+            skeleton.extend(n.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0], c[1])));
+            in_skeleton = true;
+        } else if in_skeleton && t.starts_with('-') {
+            let n = numbers(t);
+            if n.len() == 2 {
+                skeleton.push((n[0], n[1]));
+            }
+        } else if !t.is_empty() && !line.starts_with([' ', '\t']) {
+            in_skeleton = false;
+        }
+    }
+    (dims, std::sync::Arc::new(skeleton))
 }
 
 fn classification(root: &Path) -> Result<Listing, String> {
@@ -114,14 +208,19 @@ fn yolo(project: &Project) -> Result<Listing, String> {
     } else {
         images.parent().map(|p| p.join("labels")).filter(|p| p.is_dir()).unwrap_or_else(|| images.clone())
     };
-    let mut classes = names_file(project, &images, &labels).map(|p| read_names(&p)).unwrap_or_default();
+    let names = names_file(project, &images, &labels);
+    let mut classes = names.as_deref().map(read_names).unwrap_or_default();
+    let yaml = names.as_deref().filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"));
+    let (dims, skeleton) = yolo_keypoints(yaml);
     let mut files = images_in(&images);
     files.sort();
     let mut samples = Vec::new();
     for path in files {
         let rel = path.strip_prefix(&images).unwrap_or(&path).with_extension("txt");
         let mut boxes = Vec::new();
-        if let Ok(text) = std::fs::read_to_string(labels.join(rel)) {
+        let read = std::fs::read_to_string(labels.join(rel));
+        let seen = read.is_ok();
+        if let Ok(text) = read {
             for line in text.lines() {
                 let v: Vec<f32> = line.split_whitespace().filter_map(|s| s.parse().ok()).collect();
                 if v.len() < 5 {
@@ -131,21 +230,35 @@ fn yolo(project: &Project) -> Result<Listing, String> {
                 while classes.len() <= class {
                     classes.push(format!("classe_{}", classes.len()));
                 }
-                boxes.push(NormBox {
-                    label: classes[class].clone(),
-                    class,
-                    x: v[1] - v[3] / 2.0,
-                    y: v[2] - v[4] / 2.0,
-                    w: v[3],
-                    h: v[4],
-                    score: None,
-                });
+                let mut b = NormBox { label: classes[class].clone(), class, ..NormBox::default() };
+                match project.task {
+                    // O contorno: x1 y1 x2 y2 ...; a caixa sai dele.
+                    Task::Segmentation if v.len() >= 7 => {
+                        b.polygon = v[1..].chunks(2).filter(|c| c.len() == 2).map(|c| (c[0], c[1])).collect();
+                        let (xs, ys): (Vec<f32>, Vec<f32>) = b.polygon.iter().copied().unzip();
+                        let (x0, x1) = (xs.iter().copied().fold(1.0, f32::min), xs.iter().copied().fold(0.0, f32::max));
+                        let (y0, y1) = (ys.iter().copied().fold(1.0, f32::min), ys.iter().copied().fold(0.0, f32::max));
+                        (b.x, b.y, b.w, b.h) = (x0, y0, x1 - x0, y1 - y0);
+                    }
+                    _ => (b.x, b.y, b.w, b.h) = (v[1] - v[3] / 2.0, v[2] - v[4] / 2.0, v[3], v[4]),
+                }
+                if project.task == Task::Keypoints && v.len() > 5 {
+                    let rest = &v[5..];
+                    let dims = dims.unwrap_or(if rest.len() % 3 == 0 { 3 } else { 2 });
+                    b.points = rest.chunks(dims).filter(|c| c.len() >= 2).map(|c| (c[0], c[1], c.get(2).copied().unwrap_or(2.0))).collect();
+                    b.skeleton = skeleton.clone();
+                }
+                boxes.push(b);
             }
         }
-        samples.push(Sample { label: boxes_label(&boxes), path, boxes, size: None });
+        let label = if seen { boxes_label(&boxes) } else { NOT_SEEN.to_string() };
+        samples.push(Sample { label, path, boxes, size: None });
     }
     Ok(Listing { classes, samples })
 }
+
+/// A legenda de uma imagem sem `.txt` (ainda não vista na aba Anotar).
+pub const NOT_SEEN: &str = "não anotada";
 
 fn coco(project: &Project) -> Result<Listing, String> {
     let images = PathBuf::from(&project.data.images);
@@ -159,12 +272,35 @@ fn coco(project: &Project) -> Result<Listing, String> {
     categories.sort();
     let classes: Vec<String> = categories.iter().map(|(_, n)| n.clone()).collect();
     let index = |id: i64| categories.iter().position(|(c, _)| *c == id);
-    let mut by_image: std::collections::HashMap<i64, Vec<(usize, [f64; 4])>> = std::collections::HashMap::new();
+    // O esqueleto da primeira categoria com pontos (o COCO numera os pontos a partir de 1).
+    let skeleton: Skeleton = std::sync::Arc::new(
+        arr("categories")
+            .iter()
+            .find_map(|c| c.get("skeleton")?.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|pair| {
+                let p = pair.as_array()?;
+                Some((p.first()?.as_u64()?.checked_sub(1)? as usize, p.get(1)?.as_u64()?.checked_sub(1)? as usize))
+            })
+            .collect(),
+    );
+    let numbers = |v: Option<&serde_json::Value>| -> Vec<f64> {
+        v.and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default()
+    };
+    let mut by_image: std::collections::HashMap<i64, Vec<(usize, [f64; 4], Vec<f64>, Vec<f64>)>> = std::collections::HashMap::new();
     for ann in arr("annotations") {
-        let (Some(img), Some(cat), Some(b)) = (ann.get("image_id").and_then(|v| v.as_i64()), ann.get("category_id").and_then(|v| v.as_i64()), ann.get("bbox").and_then(|v| v.as_array())) else { continue };
-        let b: Vec<f64> = b.iter().filter_map(|x| x.as_f64()).collect();
+        let (Some(img), Some(cat)) = (ann.get("image_id").and_then(|v| v.as_i64()), ann.get("category_id").and_then(|v| v.as_i64())) else { continue };
+        let b = numbers(ann.get("bbox"));
+        // O maior contorno do objeto (o RLE fica de fora: só a caixa).
+        let polygon = ann
+            .get("segmentation")
+            .and_then(|s| s.as_array())
+            .and_then(|parts| parts.iter().map(|p| numbers(Some(p))).max_by_key(Vec::len))
+            .unwrap_or_default();
+        let points = numbers(ann.get("keypoints"));
         if let (Some(class), 4) = (index(cat), b.len()) {
-            by_image.entry(img).or_default().push((class, [b[0], b[1], b[2], b[3]]));
+            by_image.entry(img).or_default().push((class, [b[0], b[1], b[2], b[3]], polygon, points));
         }
     }
     let mut samples = Vec::new();
@@ -182,14 +318,18 @@ fn coco(project: &Project) -> Result<Listing, String> {
         let boxes: Vec<NormBox> = by_image
             .get(&id)
             .map(|list| {
+                let (fw, fh) = (f64::from(w), f64::from(h));
                 list.iter()
-                    .map(|(class, b)| NormBox {
+                    .map(|(class, b, polygon, points)| NormBox {
                         label: classes[*class].clone(),
                         class: *class,
-                        x: (b[0] / f64::from(w)) as f32,
-                        y: (b[1] / f64::from(h)) as f32,
-                        w: (b[2] / f64::from(w)) as f32,
-                        h: (b[3] / f64::from(h)) as f32,
+                        x: (b[0] / fw) as f32,
+                        y: (b[1] / fh) as f32,
+                        w: (b[2] / fw) as f32,
+                        h: (b[3] / fh) as f32,
+                        polygon: polygon.chunks(2).filter(|c| c.len() == 2).map(|c| ((c[0] / fw) as f32, (c[1] / fh) as f32)).collect(),
+                        points: points.chunks(3).filter(|c| c.len() == 3).map(|c| ((c[0] / fw) as f32, (c[1] / fh) as f32, c[2] as f32)).collect(),
+                        skeleton: if points.is_empty() { Skeleton::default() } else { skeleton.clone() },
                         score: None,
                     })
                     .collect()
@@ -218,7 +358,7 @@ pub fn image_size(path: &Path) -> Option<(u32, u32)> {
 }
 
 /// As cores das caixas, por classe: tokens do tema, não cores fixas.
-const BOX_COLORS: &[&str] = &["primary", "success", "warning", "danger", "info", "accent"];
+pub const BOX_COLORS: &[&str] = &["primary", "success", "warning", "danger", "info", "accent"];
 
 /// Desenha as caixas sobre uma imagem mostrada com `fit: contain` numa área `area` (o
 /// tamanho do componente que tem a imagem e recebe as caixas). Apaga as caixas de antes
@@ -292,8 +432,9 @@ const THUMB_BATCH: usize = 6;
 /// Quantas miniaturas o cache guarda (cerca de 230 KB cada).
 const CACHE_MAX: usize = 400;
 
-/// Uma miniatura pronta e o tamanho da imagem original (para as caixas).
-type Ready = (aylis::core::Image, (u32, u32));
+/// Uma miniatura pronta, o tamanho da imagem original (para as caixas) e os pixels (para pintar
+/// contornos e pontos por cima, sem ler o arquivo de novo).
+type Ready = (aylis::core::Image, (u32, u32), std::sync::Arc<::image::RgbaImage>);
 type CacheKey = (PathBuf, Option<std::time::SystemTime>);
 
 /// As miniaturas já feitas: voltar a uma página não lê os arquivos de novo. A data do
@@ -321,7 +462,8 @@ fn thumbnail(path: &Path) -> Option<Ready> {
     let size = (full.width(), full.height());
     let small = if size.0 > THUMB_PX || size.1 > THUMB_PX { full.thumbnail(THUMB_PX, THUMB_PX) } else { full };
     let rgba = small.to_rgba8();
-    let ready = (aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw()), size);
+    let pixels = std::sync::Arc::new(rgba.clone());
+    let ready = (aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw()), size, pixels);
     if let Ok(mut cache) = CACHE.lock() {
         if cache.len() >= CACHE_MAX {
             cache.clear();
@@ -353,7 +495,12 @@ fn show_thumb(ui: &mut Ui, slot: Slot, ready: Option<Ready>) {
         return;
     }
     let size = match ready {
-        Some((picture, size)) => {
+        Some((mut picture, size, pixels)) => {
+            if slot.boxes.iter().any(NormBox::has_shape) {
+                let mut painted = (*pixels).clone();
+                crate::overlay::draw(&mut painted, &slot.boxes);
+                picture = aylis::core::Image::rgba(painted.width(), painted.height(), painted.into_raw());
+            }
             if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(slot.image) {
                 view.set_picture(Some(picture));
             }

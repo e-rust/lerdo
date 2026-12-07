@@ -391,6 +391,7 @@ impl FraCopias {
                                         w: r[3] as f32,
                                         h: r[4] as f32,
                                         score: None,
+                                        ..NormBox::default()
                                     })
                                 })
                                 .collect()

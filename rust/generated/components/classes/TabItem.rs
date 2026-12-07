@@ -25,6 +25,12 @@ impl TabItem {
     pub fn set_caption(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "caption", Into::<String>::into(value))
     }
+    pub fn tab_visible(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "tab_visible").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_tab_visible(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "tab_visible", value)
+    }
     pub fn on_show(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_show"))
     }

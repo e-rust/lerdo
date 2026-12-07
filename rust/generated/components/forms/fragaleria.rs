@@ -7,14 +7,43 @@ pub struct FraGaleria {
     pub lyGaleriaTopo: Layout,
     pub lblFiltro: Label,
     pub cbFiltro: ComboBox,
+    pub btnImportarVideos: Button,
+    pub btnPararImportacao: Button,
     pub pgGaleria: Pagination,
     pub lblGaleria: Label,
     pub pnlPrevia: Panel,
     pub lblPrevia: Label,
     pub lblPreviaDetalhe: Label,
     pub frPrevia: Frame,
+    pub lyRotular: Layout,
+    pub lblRotular: Label,
+    pub lyRotularLinha: Layout,
+    pub btnRotular: Button,
+    pub cbCategoriaDestino: ComboBox,
+    pub edtCategoriaNova: Edit,
+    pub edtRotulos: Edit,
     pub sbGaleria: ScrollBox,
     pub flowGaleria: FlowLayout,
+    pub dlgVideos: OpenDialog,
+    pub popImportar: Popover,
+    pub lblImportarTitulo: Label,
+    pub lblImportarVideos: Label,
+    pub lyIntervalo: Layout,
+    pub lblIntervalo: Label,
+    pub nbIntervalo: NumberBox,
+    pub lblSegundos: Label,
+    pub lyLadoMax: Layout,
+    pub lblLadoMax: Label,
+    pub nbLadoMax: NumberBox,
+    pub lblLadoMaxNota: Label,
+    pub lyCategoriaVideo: Layout,
+    pub lblCategoriaVideo: Label,
+    pub cbCategoriaVideo: ComboBox,
+    pub edtCategoriaVideo: Edit,
+    pub lblImportarNota: Label,
+    pub lyImportarBotoes: Layout,
+    pub btnImportarOk: Button,
+    pub btnImportarCancelar: Button,
     pub data: super::fragaleria::Data,
 }
 
@@ -26,14 +55,43 @@ pub struct FraGaleriaComponents {
     pub lyGaleriaTopo: Layout,
     pub lblFiltro: Label,
     pub cbFiltro: ComboBox,
+    pub btnImportarVideos: Button,
+    pub btnPararImportacao: Button,
     pub pgGaleria: Pagination,
     pub lblGaleria: Label,
     pub pnlPrevia: Panel,
     pub lblPrevia: Label,
     pub lblPreviaDetalhe: Label,
     pub frPrevia: Frame,
+    pub lyRotular: Layout,
+    pub lblRotular: Label,
+    pub lyRotularLinha: Layout,
+    pub btnRotular: Button,
+    pub cbCategoriaDestino: ComboBox,
+    pub edtCategoriaNova: Edit,
+    pub edtRotulos: Edit,
     pub sbGaleria: ScrollBox,
     pub flowGaleria: FlowLayout,
+    pub dlgVideos: OpenDialog,
+    pub popImportar: Popover,
+    pub lblImportarTitulo: Label,
+    pub lblImportarVideos: Label,
+    pub lyIntervalo: Layout,
+    pub lblIntervalo: Label,
+    pub nbIntervalo: NumberBox,
+    pub lblSegundos: Label,
+    pub lyLadoMax: Layout,
+    pub lblLadoMax: Label,
+    pub nbLadoMax: NumberBox,
+    pub lblLadoMaxNota: Label,
+    pub lyCategoriaVideo: Layout,
+    pub lblCategoriaVideo: Label,
+    pub cbCategoriaVideo: ComboBox,
+    pub edtCategoriaVideo: Edit,
+    pub lblImportarNota: Label,
+    pub lyImportarBotoes: Layout,
+    pub btnImportarOk: Button,
+    pub btnImportarCancelar: Button,
 }
 
 impl std::ops::Deref for FraGaleria {
@@ -54,14 +112,43 @@ impl FraGaleria {
             lyGaleriaTopo: Layout { id: handles::resolve(ui, root, "lyGaleriaTopo", "Layout", &mut problems) },
             lblFiltro: Label { id: handles::resolve(ui, root, "lblFiltro", "Label", &mut problems) },
             cbFiltro: ComboBox { id: handles::resolve(ui, root, "cbFiltro", "ComboBox", &mut problems) },
+            btnImportarVideos: Button { id: handles::resolve(ui, root, "btnImportarVideos", "Button", &mut problems) },
+            btnPararImportacao: Button { id: handles::resolve(ui, root, "btnPararImportacao", "Button", &mut problems) },
             pgGaleria: Pagination { id: handles::resolve(ui, root, "pgGaleria", "Pagination", &mut problems) },
             lblGaleria: Label { id: handles::resolve(ui, root, "lblGaleria", "Label", &mut problems) },
             pnlPrevia: Panel { id: handles::resolve(ui, root, "pnlPrevia", "Panel", &mut problems) },
             lblPrevia: Label { id: handles::resolve(ui, root, "lblPrevia", "Label", &mut problems) },
             lblPreviaDetalhe: Label { id: handles::resolve(ui, root, "lblPreviaDetalhe", "Label", &mut problems) },
             frPrevia: Frame { id: handles::resolve(ui, root, "frPrevia", "Frame", &mut problems) },
+            lyRotular: Layout { id: handles::resolve(ui, root, "lyRotular", "Layout", &mut problems) },
+            lblRotular: Label { id: handles::resolve(ui, root, "lblRotular", "Label", &mut problems) },
+            lyRotularLinha: Layout { id: handles::resolve(ui, root, "lyRotularLinha", "Layout", &mut problems) },
+            btnRotular: Button { id: handles::resolve(ui, root, "btnRotular", "Button", &mut problems) },
+            cbCategoriaDestino: ComboBox { id: handles::resolve(ui, root, "cbCategoriaDestino", "ComboBox", &mut problems) },
+            edtCategoriaNova: Edit { id: handles::resolve(ui, root, "edtCategoriaNova", "Edit", &mut problems) },
+            edtRotulos: Edit { id: handles::resolve(ui, root, "edtRotulos", "Edit", &mut problems) },
             sbGaleria: ScrollBox { id: handles::resolve(ui, root, "sbGaleria", "ScrollBox", &mut problems) },
             flowGaleria: FlowLayout { id: handles::resolve(ui, root, "flowGaleria", "FlowLayout", &mut problems) },
+            dlgVideos: OpenDialog { id: handles::resolve(ui, root, "dlgVideos", "OpenDialog", &mut problems) },
+            popImportar: Popover { id: handles::resolve(ui, root, "popImportar", "Popover", &mut problems) },
+            lblImportarTitulo: Label { id: handles::resolve(ui, root, "lblImportarTitulo", "Label", &mut problems) },
+            lblImportarVideos: Label { id: handles::resolve(ui, root, "lblImportarVideos", "Label", &mut problems) },
+            lyIntervalo: Layout { id: handles::resolve(ui, root, "lyIntervalo", "Layout", &mut problems) },
+            lblIntervalo: Label { id: handles::resolve(ui, root, "lblIntervalo", "Label", &mut problems) },
+            nbIntervalo: NumberBox { id: handles::resolve(ui, root, "nbIntervalo", "NumberBox", &mut problems) },
+            lblSegundos: Label { id: handles::resolve(ui, root, "lblSegundos", "Label", &mut problems) },
+            lyLadoMax: Layout { id: handles::resolve(ui, root, "lyLadoMax", "Layout", &mut problems) },
+            lblLadoMax: Label { id: handles::resolve(ui, root, "lblLadoMax", "Label", &mut problems) },
+            nbLadoMax: NumberBox { id: handles::resolve(ui, root, "nbLadoMax", "NumberBox", &mut problems) },
+            lblLadoMaxNota: Label { id: handles::resolve(ui, root, "lblLadoMaxNota", "Label", &mut problems) },
+            lyCategoriaVideo: Layout { id: handles::resolve(ui, root, "lyCategoriaVideo", "Layout", &mut problems) },
+            lblCategoriaVideo: Label { id: handles::resolve(ui, root, "lblCategoriaVideo", "Label", &mut problems) },
+            cbCategoriaVideo: ComboBox { id: handles::resolve(ui, root, "cbCategoriaVideo", "ComboBox", &mut problems) },
+            edtCategoriaVideo: Edit { id: handles::resolve(ui, root, "edtCategoriaVideo", "Edit", &mut problems) },
+            lblImportarNota: Label { id: handles::resolve(ui, root, "lblImportarNota", "Label", &mut problems) },
+            lyImportarBotoes: Layout { id: handles::resolve(ui, root, "lyImportarBotoes", "Layout", &mut problems) },
+            btnImportarOk: Button { id: handles::resolve(ui, root, "btnImportarOk", "Button", &mut problems) },
+            btnImportarCancelar: Button { id: handles::resolve(ui, root, "btnImportarCancelar", "Button", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -72,14 +159,43 @@ impl FraGaleria {
             lyGaleriaTopo: instance.lyGaleriaTopo,
             lblFiltro: instance.lblFiltro,
             cbFiltro: instance.cbFiltro,
+            btnImportarVideos: instance.btnImportarVideos,
+            btnPararImportacao: instance.btnPararImportacao,
             pgGaleria: instance.pgGaleria,
             lblGaleria: instance.lblGaleria,
             pnlPrevia: instance.pnlPrevia,
             lblPrevia: instance.lblPrevia,
             lblPreviaDetalhe: instance.lblPreviaDetalhe,
             frPrevia: instance.frPrevia,
+            lyRotular: instance.lyRotular,
+            lblRotular: instance.lblRotular,
+            lyRotularLinha: instance.lyRotularLinha,
+            btnRotular: instance.btnRotular,
+            cbCategoriaDestino: instance.cbCategoriaDestino,
+            edtCategoriaNova: instance.edtCategoriaNova,
+            edtRotulos: instance.edtRotulos,
             sbGaleria: instance.sbGaleria,
             flowGaleria: instance.flowGaleria,
+            dlgVideos: instance.dlgVideos,
+            popImportar: instance.popImportar,
+            lblImportarTitulo: instance.lblImportarTitulo,
+            lblImportarVideos: instance.lblImportarVideos,
+            lyIntervalo: instance.lyIntervalo,
+            lblIntervalo: instance.lblIntervalo,
+            nbIntervalo: instance.nbIntervalo,
+            lblSegundos: instance.lblSegundos,
+            lyLadoMax: instance.lyLadoMax,
+            lblLadoMax: instance.lblLadoMax,
+            nbLadoMax: instance.nbLadoMax,
+            lblLadoMaxNota: instance.lblLadoMaxNota,
+            lyCategoriaVideo: instance.lyCategoriaVideo,
+            lblCategoriaVideo: instance.lblCategoriaVideo,
+            cbCategoriaVideo: instance.cbCategoriaVideo,
+            edtCategoriaVideo: instance.edtCategoriaVideo,
+            lblImportarNota: instance.lblImportarNota,
+            lyImportarBotoes: instance.lyImportarBotoes,
+            btnImportarOk: instance.btnImportarOk,
+            btnImportarCancelar: instance.btnImportarCancelar,
         }));
         Ok(Box::new(instance))
     }
@@ -134,10 +250,29 @@ impl FraGaleria {
         ui.form_instance_mut(form)
     }
 
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnImportarVideos" => Some(self.btnImportarVideos),
+            "btnPararImportacao" => Some(self.btnPararImportacao),
+            "btnRotular" => Some(self.btnRotular),
+            "btnImportarOk" => Some(self.btnImportarOk),
+            "btnImportarCancelar" => Some(self.btnImportarCancelar),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
             "cbFiltro" => Some(self.cbFiltro),
+            "cbCategoriaDestino" => Some(self.cbCategoriaDestino),
+            "cbCategoriaVideo" => Some(self.cbCategoriaVideo),
             _ => None,
         }
     }
@@ -145,6 +280,21 @@ impl FraGaleria {
     /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
     pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
         self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtCategoriaNova" => Some(self.edtCategoriaNova),
+            "edtRotulos" => Some(self.edtRotulos),
+            "edtCategoriaVideo" => Some(self.edtCategoriaVideo),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
     }
 
     /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
@@ -180,6 +330,15 @@ impl FraGaleria {
             "lblGaleria" => Some(self.lblGaleria),
             "lblPrevia" => Some(self.lblPrevia),
             "lblPreviaDetalhe" => Some(self.lblPreviaDetalhe),
+            "lblRotular" => Some(self.lblRotular),
+            "lblImportarTitulo" => Some(self.lblImportarTitulo),
+            "lblImportarVideos" => Some(self.lblImportarVideos),
+            "lblIntervalo" => Some(self.lblIntervalo),
+            "lblSegundos" => Some(self.lblSegundos),
+            "lblLadoMax" => Some(self.lblLadoMax),
+            "lblLadoMaxNota" => Some(self.lblLadoMaxNota),
+            "lblCategoriaVideo" => Some(self.lblCategoriaVideo),
+            "lblImportarNota" => Some(self.lblImportarNota),
             _ => None,
         }
     }
@@ -193,6 +352,12 @@ impl FraGaleria {
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
             "lyGaleriaTopo" => Some(self.lyGaleriaTopo),
+            "lyRotular" => Some(self.lyRotular),
+            "lyRotularLinha" => Some(self.lyRotularLinha),
+            "lyIntervalo" => Some(self.lyIntervalo),
+            "lyLadoMax" => Some(self.lyLadoMax),
+            "lyCategoriaVideo" => Some(self.lyCategoriaVideo),
+            "lyImportarBotoes" => Some(self.lyImportarBotoes),
             _ => None,
         }
     }
@@ -200,6 +365,33 @@ impl FraGaleria {
     /// O Layout que disparou o evento (`None` se o `sender` não é um Layout deste form).
     pub fn sender_as_layout(&self, ui: &Ui, sender: ComponentId) -> Option<Layout> {
         self.find_layout(ui.name(sender)?)
+    }
+
+    /// O NumberBox deste form com o nome (`None` se não há um NumberBox com ele).
+    pub fn find_number_box(&self, name: &str) -> Option<NumberBox> {
+        match name {
+            "nbIntervalo" => Some(self.nbIntervalo),
+            "nbLadoMax" => Some(self.nbLadoMax),
+            _ => None,
+        }
+    }
+
+    /// O NumberBox que disparou o evento (`None` se o `sender` não é um NumberBox deste form).
+    pub fn sender_as_number_box(&self, ui: &Ui, sender: ComponentId) -> Option<NumberBox> {
+        self.find_number_box(ui.name(sender)?)
+    }
+
+    /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
+    pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
+        match name {
+            "dlgVideos" => Some(self.dlgVideos),
+            _ => None,
+        }
+    }
+
+    /// O OpenDialog que disparou o evento (`None` se o `sender` não é um OpenDialog deste form).
+    pub fn sender_as_open_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<OpenDialog> {
+        self.find_open_dialog(ui.name(sender)?)
     }
 
     /// O Pagination deste form com o nome (`None` se não há um Pagination com ele).
@@ -226,6 +418,19 @@ impl FraGaleria {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O Popover deste form com o nome (`None` se não há um Popover com ele).
+    pub fn find_popover(&self, name: &str) -> Option<Popover> {
+        match name {
+            "popImportar" => Some(self.popImportar),
+            _ => None,
+        }
+    }
+
+    /// O Popover que disparou o evento (`None` se o `sender` não é um Popover deste form).
+    pub fn sender_as_popover(&self, ui: &Ui, sender: ComponentId) -> Option<Popover> {
+        self.find_popover(ui.name(sender)?)
     }
 
     /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).

@@ -8,6 +8,7 @@ pub const PACKAGE: &str = "lerdo_trainer";
 
 const FILES: &[(&str, &str)] = &[
     ("__init__.py", include_str!("../../trainer/lerdo_trainer/__init__.py")),
+    ("anomaly.py", include_str!("../../trainer/lerdo_trainer/anomaly.py")),
     ("__main__.py", include_str!("../../trainer/lerdo_trainer/__main__.py")),
     ("augment.py", include_str!("../../trainer/lerdo_trainer/augment.py")),
     ("classify.py", include_str!("../../trainer/lerdo_trainer/classify.py")),
@@ -16,11 +17,21 @@ const FILES: &[(&str, &str)] = &[
     ("envinfo.py", include_str!("../../trainer/lerdo_trainer/envinfo.py")),
     ("events.py", include_str!("../../trainer/lerdo_trainer/events.py")),
     ("gpuaug.py", include_str!("../../trainer/lerdo_trainer/gpuaug.py")),
+    ("groups.py", include_str!("../../trainer/lerdo_trainer/groups.py")),
+    ("hubdata.py", include_str!("../../trainer/lerdo_trainer/hubdata.py")),
+    ("extdata.py", include_str!("../../trainer/lerdo_trainer/extdata.py")),
     ("imgcache.py", include_str!("../../trainer/lerdo_trainer/imgcache.py")),
     ("letterbox.py", include_str!("../../trainer/lerdo_trainer/letterbox.py")),
     ("perf.py", include_str!("../../trainer/lerdo_trainer/perf.py")),
     ("onnx_utils.py", include_str!("../../trainer/lerdo_trainer/onnx_utils.py")),
     ("predict.py", include_str!("../../trainer/lerdo_trainer/predict.py")),
+    ("predict_shapes.py", include_str!("../../trainer/lerdo_trainer/predict_shapes.py")),
+    ("segment.py", include_str!("../../trainer/lerdo_trainer/segment.py")),
+    ("similarity.py", include_str!("../../trainer/lerdo_trainer/similarity.py")),
+    ("suggest.py", include_str!("../../trainer/lerdo_trainer/suggest.py")),
+    ("watch.py", include_str!("../../trainer/lerdo_trainer/watch.py")),
+    ("pose.py", include_str!("../../trainer/lerdo_trainer/pose.py")),
+    ("motion.py", include_str!("../../trainer/lerdo_trainer/motion.py")),
     ("weights.py", include_str!("../../trainer/lerdo_trainer/weights.py")),
 ];
 

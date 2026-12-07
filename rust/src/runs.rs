@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 use crate::store::{self, Project, Task};
 
 pub const METRICS_FILE: &str = "metrics.jsonl";
+/// O resultado por classe do fim do treino (a matriz de confusão, a precisão e o recall).
+pub const PER_CLASS_FILE: &str = "per_class.json";
 const END_FILE: &str = "run.json";
 
 /// Um treino.
@@ -44,9 +46,37 @@ pub fn metrics(task: Task) -> &'static [Metric] {
             Metric { key: "val_loss", label: "Perda na validação ↓", higher: false },
             Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
         ],
+        Task::MultiLabel => &[
+            Metric { key: "val_map", label: "mAP ↑", higher: true },
+            Metric { key: "val_f1", label: "F1 ↑", higher: true },
+            Metric { key: "val_loss", label: "Perda na validação ↓", higher: false },
+        ],
         Task::Detection => &[
             Metric { key: "map50_95", label: "mAP 50-95 ↑", higher: true },
             Metric { key: "map50", label: "mAP 50 ↑", higher: true },
+            Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
+        ],
+        Task::Segmentation => &[
+            Metric { key: "mask_map50_95", label: "mAP do contorno 50-95 ↑", higher: true },
+            Metric { key: "mask_map50", label: "mAP do contorno 50 ↑", higher: true },
+            Metric { key: "map50", label: "mAP da caixa 50 ↑", higher: true },
+        ],
+        Task::Keypoints => &[
+            Metric { key: "kp_map50_95", label: "mAP dos pontos 50-95 ↑", higher: true },
+            Metric { key: "kp_map50", label: "mAP dos pontos 50 ↑", higher: true },
+            Metric { key: "map50", label: "mAP da caixa 50 ↑", higher: true },
+        ],
+        Task::Anomaly => &[
+            Metric { key: "auroc", label: "AUROC ↑", higher: true },
+            Metric { key: "f1", label: "F1 ↑", higher: true },
+        ],
+        Task::Similarity => &[
+            Metric { key: "val_recall1", label: "Acerto no 1º vizinho ↑", higher: true },
+            Metric { key: "val_map_r", label: "mAP@R ↑", higher: true },
+            Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
+        ],        Task::Motion => &[
+            Metric { key: "val_f1", label: "F1 dos movimentos ↑", higher: true },
+            Metric { key: "val_acc", label: "Acerto das janelas ↑", higher: true },
             Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
         ],
     }
@@ -213,4 +243,44 @@ pub fn duration(seconds: u64) -> String {
         60..3600 => format!("{} min {:02} s", seconds / 60, seconds % 60),
         _ => format!("{} h {:02} min", seconds / 3600, seconds % 3600 / 60),
     }
+}
+
+/// O resultado por classe (o evento `per_class` do worker) em linhas de texto: a precisão, o
+/// recall e o F1 (ou o AP) de cada classe e, na classificação, a matriz de confusão.
+pub fn per_class_lines(v: &Value) -> Vec<String> {
+    let pct = |x: f64| format!("{}%", store::decimal(x * 100.0, 0));
+    let mut lines = vec!["Resultado por classe (validação):".to_string()];
+    for row in v.get("rows").and_then(Value::as_array).into_iter().flatten() {
+        let mut parts = Vec::new();
+        for (key, name) in [
+            ("precision", "precisão"),
+            ("recall", "recall"),
+            ("f1", "F1"),
+            ("ap", "AP"),
+            ("ap50_95", "AP 50-95"),
+            ("ap50", "AP 50"),
+            ("box_ap50", "AP da caixa 50"),
+        ] {
+            if let Some(x) = row.get(key).and_then(Value::as_f64) {
+                parts.push(format!("{name} {}", pct(x)));
+            }
+        }
+        if let Some(n) = row.get("count").and_then(Value::as_u64) {
+            parts.push(format!("{n} na validação"));
+        }
+        let label = row.get("label").and_then(Value::as_str).unwrap_or("?");
+        lines.push(format!("  {label}: {}", if parts.is_empty() { "sem exemplos".into() } else { parts.join(" · ") }));
+    }
+    let labels: Vec<&str> = v.get("labels").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    if let Some(matrix) = v.get("confusion").and_then(Value::as_array).filter(|m| !m.is_empty() && labels.len() == m.len()) {
+        lines.push("Matriz de confusão (linha: a categoria certa; coluna: a que o modelo disse):".into());
+        let width = labels.iter().map(|l| l.chars().count()).max().unwrap_or(4).clamp(4, 16);
+        let cut = |l: &str| l.chars().take(width).collect::<String>();
+        lines.push(format!("  {:width$} | {}", "", labels.iter().map(|l| format!("{:>width$}", cut(l))).collect::<Vec<_>>().join(" ")));
+        for (label, row) in labels.iter().zip(matrix) {
+            let cells: Vec<String> = row.as_array().into_iter().flatten().map(|n| format!("{:>width$}", n.as_u64().unwrap_or(0))).collect();
+            lines.push(format!("  {:width$} | {}", cut(label), cells.join(" ")));
+        }
+    }
+    lines
 }

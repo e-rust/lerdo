@@ -2,7 +2,7 @@
 //! worker (`trainer/lerdo_trainer/events.py`); o resto é o log das bibliotecas.
 
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -57,11 +57,23 @@ pub fn hide_window(cmd: &mut Command) {
 }
 
 /// Inicia o processo; a saída (as duas) chega pelo canal, e `Exit` por último.
-pub fn spawn(mut cmd: Command) -> std::io::Result<(Process, Receiver<Output>)> {
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+pub fn spawn(cmd: Command) -> std::io::Result<(Process, Receiver<Output>)> {
+    spawn_inner(cmd, false).map(|(p, rx, _)| (p, rx))
+}
+
+/// Como o [`spawn`], com a entrada aberta: o app manda os pedidos, um por linha (o worker que
+/// fica vivo, como o do SAM). Fechar a entrada encerra o worker.
+pub fn spawn_with_input(cmd: Command) -> std::io::Result<(Process, Receiver<Output>, ChildStdin)> {
+    let (process, rx, input) = spawn_inner(cmd, true)?;
+    Ok((process, rx, input.ok_or_else(|| std::io::Error::other("sem a entrada do processo"))?))
+}
+
+fn spawn_inner(mut cmd: Command, input: bool) -> std::io::Result<(Process, Receiver<Output>, Option<ChildStdin>)> {
+    cmd.stdin(if input { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     hide_window(&mut cmd);
     let mut child = cmd.spawn()?;
     let pid = child.id();
+    let stdin = child.stdin.take();
     let (tx, rx) = mpsc::channel();
     let mut readers = Vec::new();
     if let Some(out) = child.stdout.take() {
@@ -79,7 +91,7 @@ pub fn spawn(mut cmd: Command) -> std::io::Result<(Process, Receiver<Output>)> {
         let code = child.wait().ok().and_then(|s| s.code());
         let _ = tx.send(Output::Exit(code));
     });
-    Ok((Process { pid }, rx))
+    Ok((Process { pid }, rx, stdin))
 }
 
 /// Linhas terminadas em `\n` ou `\r`: as barras de progresso (tqdm) reescrevem a linha com `\r`.

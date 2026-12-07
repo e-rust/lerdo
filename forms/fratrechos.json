@@ -1,0 +1,283 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraTrechos",
+    "caption": "fraTrechos",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyTreVideos",
+        "width": 260,
+        "align": "left",
+        "margins": [0, 0, 12, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblTreVideos",
+            "text": "Vídeos da pasta",
+            "height": 22,
+            "align": "top",
+            "margins": [0, 0, 0, 6],
+            "hint": "Os vídeos da pasta do projeto. ✓: revisto (o tempo fora dos trechos conta como \"nada\"). Os vídeos sem ✓ ficam fora do treino."
+          },
+          {
+            "class": "Button",
+            "name": "btnTreRevisto",
+            "text": "Vídeo sem movimento",
+            "icon": "fluent:checkmark",
+            "width": 150,
+            "height": 34,
+            "align": "bottom",
+            "margins": [0, 6, 0, 0],
+            "style": "outline",
+            "hint": "Marca o vídeo como revisto sem nenhum trecho: todo ele vira exemplo de \"nada\".",
+            "on_click": "btnTreRevisto_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblTreResumo",
+            "v_align": "leading",
+            "wrap": true,
+            "height": 64,
+            "align": "bottom",
+            "margins": [0, 6, 0, 0],
+            "style": "muted"
+          },
+          {
+            "class": "ListBox",
+            "name": "lbTreVideos",
+            "on_change": "lbTreVideos_change",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyTreLista",
+        "width": 300,
+        "align": "right",
+        "margins": [12, 0, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblTreTrechos",
+            "text": "Trechos deste vídeo",
+            "height": 22,
+            "align": "top",
+            "margins": [0, 0, 0, 6]
+          },
+          {
+            "class": "Layout",
+            "name": "lyTrePose",
+            "height": 64,
+            "align": "bottom",
+            "margins": [0, 8, 0, 0],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblTrePose",
+                "text": "Pontos do corpo de um projeto (opcional)",
+                "height": 22,
+                "align": "top",
+                "margins": [0, 0, 0, 4],
+                "hit_test": true,
+                "hint": "Com a opção \"Pontos do corpo\" (aba Avançado) em \"Um projeto de pontos-chave do Lerdo\", os pontos vêm do modelo treinado deste projeto, no lugar do ViTPose."
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbTrePose",
+                "on_change": "cbTrePose_change",
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyTreApagar",
+            "height": 36,
+            "align": "bottom",
+            "margins": [0, 6, 0, 0],
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnTreIr",
+                "text": "Ir ao trecho",
+                "icon": "fluent:arrow-right",
+                "width": 130,
+                "align": "left",
+                "margins": [0, 2, 8, 2],
+                "style": "outline",
+                "hint": "Leva o vídeo ao começo do trecho escolhido.",
+                "on_click": "btnTreIr_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnTreApagar",
+                "text": "Apagar",
+                "icon": "fluent:delete",
+                "width": 110,
+                "align": "left",
+                "margins": [0, 2, 8, 2],
+                "style": "outline",
+                "hint": "Apaga o trecho escolhido.",
+                "on_click": "btnTreApagar_click"
+              }
+            ]
+          },
+          {
+            "class": "ListBox",
+            "name": "lbTreTrechos",
+            "align": "client",
+            "on_dbl_click": "btnTreIr_click"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyTreMarcar",
+        "height": 40,
+        "align": "bottom",
+        "margins": [0, 8, 0, 0],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnTreInicio",
+            "text": "Começo",
+            "icon": "fluent:arrow-step-in",
+            "width": 110,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "hint": "Marca o começo do trecho no tempo atual do vídeo (tecla I).",
+            "on_click": "btnTreInicio_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTreFim",
+            "text": "Fim",
+            "icon": "fluent:arrow-step-out",
+            "width": 90,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "hint": "Marca o fim do trecho no tempo atual do vídeo (tecla O).",
+            "on_click": "btnTreFim_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblTreTrecho",
+            "text": "—",
+            "width": 150,
+            "align": "left",
+            "margins": [4, 0, 12, 0]
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbTreClasse",
+            "width": 150,
+            "align": "left",
+            "margins": [0, 4, 8, 4],
+            "hint": "A classe do movimento."
+          },
+          {
+            "class": "Edit",
+            "name": "edtTreClasse",
+            "placeholder": "ou nova classe",
+            "width": 130,
+            "align": "left",
+            "margins": [0, 4, 8, 4],
+            "hint": "Escreva aqui para criar uma classe nova (vale no lugar da escolhida ao lado)."
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkTreReferencia",
+            "text": "Referência",
+            "width": 110,
+            "align": "left",
+            "margins": [0, 4, 8, 4],
+            "hint": "Um exemplo do movimento para a comparação pelo DTW (aba Câmera): sem treino, cada janela é comparada com as referências."
+          },
+          {
+            "class": "Button",
+            "name": "btnTreAdicionar",
+            "text": "Adicionar",
+            "icon": "fluent:add",
+            "width": 120,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "accent",
+            "hint": "Grava o trecho marcado com a classe (Enter).",
+            "on_click": "btnTreAdicionar_click"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyTreTempo",
+        "height": 40,
+        "align": "bottom",
+        "margins": [0, 8, 0, 0],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnTreTocar",
+            "text": "Tocar",
+            "icon": "fluent:play",
+            "width": 100,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "accent",
+            "hint": "Toca ou pausa o vídeo (espaço).",
+            "on_click": "btnTreTocar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTreVoltar",
+            "text": "-1 s",
+            "icon": "fluent:rewind",
+            "width": 80,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "hint": "Volta um segundo (seta para a esquerda).",
+            "on_click": "btnTreVoltar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTreAvancar",
+            "text": "+1 s",
+            "icon": "fluent:fast-forward",
+            "width": 80,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "hint": "Avança um segundo (seta para a direita).",
+            "on_click": "btnTreAvancar_click"
+          },
+          {
+            "class": "SeekBar",
+            "name": "sbTreTempo",
+            "on_seek": "sbTreTempo_seek",
+            "align": "client",
+            "margins": [4, 4, 0, 4],
+            "hint": "O tempo do vídeo. As marcas são os começos e os fins dos trechos."
+          }
+        ]
+      },
+      {
+        "class": "VideoPlayer",
+        "name": "vpTreVideo",
+        "muted": true,
+        "on_ready": "vpTreVideo_ready",
+        "on_end": "vpTreVideo_end",
+        "on_error": "vpTreVideo_error",
+        "on_frame": "vpTreVideo_frame",
+        "align": "client"
+      }
+    ]
+  }
+}

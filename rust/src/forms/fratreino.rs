@@ -47,7 +47,10 @@ const DETECTION_CURVES: &[Curve] = &[
 pub fn how_to_read(task: Task) -> String {
     let right = match task {
         Task::Classification => "a acurácia",
-        Task::Detection => "o mAP",
+        Task::MultiLabel | Task::Detection | Task::Segmentation | Task::Keypoints => "o mAP",
+        Task::Anomaly => "o AUROC e o F1 (a anomalia treina numa passada só)",
+        Task::Similarity => "o acerto da busca",
+        Task::Motion => "o acerto e o F1 das janelas de tempo (o F1 sem o \"nada\")",
     };
     format!(
         "Embaixo: a época (uma passada por todas as imagens).\n\
@@ -88,14 +91,78 @@ pub fn explain(key: &str, task: Task, metric: Option<&Value>) -> String {
         "map50" => "O acerto na validação, valendo a caixa com pelo menos 50% de encaixe. Vai de 0 a 1; maior é melhor.\n\
                     Não mede a confiança das caixas: veja na aba Testar."
             .into(),
+        "val_map" => "A média, por rótulo, da precisão ao ordenar as imagens pela confiança (mAP). Vai de 0 a 1; maior é melhor.".into(),
+        "val_f1" => "O equilíbrio entre não inventar rótulos e não esquecer nenhum, no limiar escolhido. Vai de 0 a 1; maior é melhor.".into(),
+        "mask_map50_95" | "mask_map50" => "O acerto do contorno na validação: a sobreposição da máscara prevista com a anotada \
+                                           (de 50% a 95%, ou pelo menos 50%). Vai de 0 a 1; maior é melhor."
+            .into(),
+        "kp_map50_95" | "kp_map50" => "O acerto dos pontos na validação (pela distância de cada ponto ao anotado, \
+                                       relativa ao tamanho do objeto). Vai de 0 a 1; maior é melhor."
+            .into(),
+        "auroc" => "A chance de uma imagem com defeito ter nota maior que uma boa: 1 = separa todas; 0,5 = chute.\n\
+                    Só aparece com imagens de defeito numa subpasta (o resto é \"boa\")."
+            .into(),
+        "f1" => "O equilíbrio entre achar os defeitos e não acusar peças boas, no limiar escolhido. Vai de 0 a 1.".into(),
+        "val_recall1" => "A parte das imagens de validação cujo vizinho mais parecido é da mesma categoria. Maior é melhor.".into(),
+        "val_recall5" => "A parte das imagens de validação com algum dos 5 vizinhos da mesma categoria. Maior é melhor.".into(),
+        "val_map_r" => "A ordem da busca: quanto das R imagens mais parecidas (R = quantas há da categoria) são da \
+                        mesma categoria. Vai de 0 a 1; maior é melhor."
+            .into(),
         _ => String::new(),
     }
 }
 
+const MULTILABEL_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+    Curve { key: "val_map", label: "mAP ↑", right: true },
+    Curve { key: "val_f1", label: "F1 ↑", right: true },
+];
+
+const SEGMENTATION_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+    Curve { key: "mask_map50_95", label: "mAP do contorno 50-95 ↑", right: true },
+    Curve { key: "mask_map50", label: "mAP do contorno 50 ↑", right: true },
+    Curve { key: "map50", label: "mAP da caixa 50 ↑", right: true },
+];
+
+const KEYPOINT_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+    Curve { key: "kp_map50_95", label: "mAP dos pontos 50-95 ↑", right: true },
+    Curve { key: "kp_map50", label: "mAP dos pontos 50 ↑", right: true },
+    Curve { key: "map50", label: "mAP da caixa 50 ↑", right: true },
+];
+
+const ANOMALY_CURVES: &[Curve] = &[
+    Curve { key: "auroc", label: "AUROC ↑", right: true },
+    Curve { key: "f1", label: "F1 ↑", right: true },
+];
+
+const SIMILARITY_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_recall1", label: "Acerto no 1º vizinho ↑", right: true },
+    Curve { key: "val_recall5", label: "Acerto nos 5 vizinhos ↑", right: true },
+    Curve { key: "val_map_r", label: "mAP@R ↑", right: true },
+];
+
+const MOTION_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_acc", label: "Acerto das janelas ↑", right: true },
+    Curve { key: "val_f1", label: "F1 dos movimentos ↑", right: true },
+];
+
 fn curves(task: Task) -> &'static [Curve] {
     match task {
         Task::Classification => CLASSIFICATION_CURVES,
+        Task::MultiLabel => MULTILABEL_CURVES,
         Task::Detection => DETECTION_CURVES,
+        Task::Segmentation => SEGMENTATION_CURVES,
+        Task::Keypoints => KEYPOINT_CURVES,
+        Task::Anomaly => ANOMALY_CURVES,
+        Task::Similarity => SIMILARITY_CURVES,
+        Task::Motion => MOTION_CURVES,
     }
 }
 
@@ -321,6 +388,8 @@ impl FraTreino {
             accumulate: self.nbSomarLotes.value(ui).round().max(1.0) as u32,
             save_memory: self.cbEconomia.item_index(ui) == 1,
             default_augment: false,
+            // As opções avançadas mudam na aba Avançado (e pelo MCP), não aqui.
+            advanced: session::project().train.advanced.clone(),
         }
     }
 
@@ -329,19 +398,7 @@ impl FraTreino {
         let project = session::project();
         let p = &project;
         let t = &p.train;
-        let data = match p.task {
-            Task::Classification => json!({ "dir": p.data.dir, "val_fraction": 0.2 }),
-            Task::Detection => match p.data.format {
-                store::AnnFormat::Yolo => json!({
-                    "format": "yolo", "images": p.data.images, "labels": p.data.labels,
-                    "classes": p.data.classes, "val_fraction": 0.2,
-                }),
-                store::AnnFormat::Coco => json!({
-                    "format": "coco", "images": p.data.images, "annotations": p.data.annotations,
-                    "val_fraction": 0.2,
-                }),
-            },
-        };
+        let data = p.data.job(p.task);
         // No automático o worker escolhe (0 e `auto`).
         let (batch, workers, cache) = if t.auto { (0, 0, "auto") } else { (t.batch_size, t.workers, t.cache.as_str()) };
         let precision = if !t.auto && t.full_precision { 32 } else { 16 };
@@ -350,17 +407,18 @@ impl FraTreino {
             "img_size": t.image_size, "patience": t.patience, "validate_every": t.validate_every,
             "precision": precision,
         });
-        match p.task {
-            Task::Classification => {
-                train["model"] = json!(t.model);
-                train["cache"] = json!(cache);
-            }
+        if p.task.boxes() {
             // O RF-DETR soma os lotes antes de cada passo: com 4, o lote efetivo fica 4x maior.
-            Task::Detection => {
-                train["size"] = json!(t.model);
-                train["grad_accum_steps"] = json!(if t.auto { 4 } else { t.accumulate });
-                train["save_memory"] = json!(!t.auto && t.save_memory);
-            }
+            train["size"] = json!(t.model);
+            train["grad_accum_steps"] = json!(if t.auto { 4 } else { t.accumulate });
+            train["save_memory"] = json!(!t.auto && t.save_memory);
+        } else {
+            train["model"] = json!(t.model);
+            train["cache"] = json!(cache);
+        }
+        // As opções avançadas da tarefa (as outras não vão: o job mostra só o que vale).
+        for spec in crate::options::for_task(p.task) {
+            train[spec.key] = crate::options::get(&t.advanced, spec.key);
         }
         json!({
             "task": p.task.key(),
@@ -392,7 +450,13 @@ impl FraTreino {
         let started = store::now();
         let run_dir: PathBuf = session::project().run_dir(started);
         std::fs::create_dir_all(&run_dir).map_err(|e| format!("Não foi possível criar {}: {e}", run_dir.display()))?;
-        let job = self.job(&run_dir);
+        let mut job = self.job(&run_dir);
+        let project = session::project();
+        if project.task == Task::Motion {
+            // De onde vêm os pontos do corpo, e o cache deles (a leitura dos vídeos é a parte cara).
+            job["pose"] = crate::motion::pose_job(&project)?;
+            job["pose_cache"] = json!(crate::motion::pose_cache(&project));
+        }
         self.launch(ui, started, run_dir, &job, false)
     }
 
@@ -587,6 +651,16 @@ impl FraTreino {
                 let loss = num(v, "loss").map_or(String::new(), |l| format!(" · perda {}", store::decimal(l, 4)));
                 self.lblEtapa.set_text(ui, format!("Época {epoch}/{epochs} · passo {step}/{steps}{loss}"));
             }
+            // O resultado por classe (a matriz de confusão, a precisão e o recall de cada uma):
+            // fica na pasta do treino, para a aba Testar e o MCP.
+            "per_class" => {
+                if let Some(dir) = &self.data.run_dir {
+                    let _ = std::fs::write(dir.join(runs::PER_CLASS_FILE), v.to_string());
+                }
+                for line in runs::per_class_lines(v) {
+                    self.push_log(line);
+                }
+            }
             "metric" => {
                 self.data.eta.epoch_done(self.elapsed(), num(v, "epoch").unwrap_or(0.0), num(v, "epochs").unwrap_or(1.0));
                 self.on_metric(ui, v);
@@ -601,12 +675,16 @@ impl FraTreino {
             "done" => {
                 self.data.finished = true;
                 let onnx = text(v, "onnx");
+                let percent = |key: &str, name: &str| num(v, key).map(|a| format!("{name} {}%", store::decimal(a * 100.0, 1)));
                 let summary = match session::task() {
-                    Task::Classification => num(v, "val_acc").map(|a| format!("acurácia {}%", store::decimal(a * 100.0, 1))),
-                    Task::Detection => {
-                        let best = self.best("map50");
-                        best.map(|m| format!("mAP50 {}", store::decimal(m, 3)))
-                    }
+                    Task::Classification => percent("val_acc", "acurácia"),
+                    Task::MultiLabel => num(v, "val_map").map(|m| format!("mAP {}", store::decimal(m, 3))),
+                    Task::Detection => self.best("map50").map(|m| format!("mAP50 {}", store::decimal(m, 3))),
+                    Task::Segmentation => self.best("mask_map50").map(|m| format!("mAP50 do contorno {}", store::decimal(m, 3))),
+                    Task::Keypoints => self.best("kp_map50").map(|m| format!("mAP50 dos pontos {}", store::decimal(m, 3))),
+                    Task::Anomaly => num(v, "auroc").map(|m| format!("AUROC {}", store::decimal(m, 3))),
+                    Task::Similarity => percent("val_recall1", "acerto no 1º vizinho"),
+                    Task::Motion => percent("val_f1", "F1 dos movimentos"),
                 }
                 .unwrap_or_default();
                 // A velocidade medida no fim (vazia se não deu para medir) entra no resumo.

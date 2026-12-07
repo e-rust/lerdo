@@ -1,0 +1,74 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraOpcao",
+    "transparent": true,
+    "width": 300,
+    "height": 60,
+    "children": [
+      {
+        "class": "OpenDialog",
+        "name": "dlgPastaOpcao",
+        "title": "Escolha a pasta",
+        "kind": "folder",
+        "on_select": "dlgPastaOpcao_select"
+      },
+      {
+        "class": "Label",
+        "name": "lblOpcao",
+        "text": "Opção (padrão: 0)",
+        "height": 22,
+        "align": "top"
+      },
+      {
+        "class": "Layout",
+        "name": "lyValor",
+        "height": 34,
+        "align": "top",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnPastaOpcao",
+            "text": "...",
+            "width": 34,
+            "align": "right",
+            "margins": [6, 0, 0, 0],
+            "visible": false,
+            "hint": "Escolher a pasta",
+            "on_click": "btnPastaOpcao_click"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkValor",
+            "text": "Ligado",
+            "on_change": "chkValor_change",
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbValor",
+            "on_change": "cbValor_change",
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "Edit",
+            "name": "edtValor",
+            "on_change": "edtValor_change",
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbValor",
+            "on_change": "nbValor_change",
+            "align": "client",
+            "visible": false
+          }
+        ]
+      }
+    ]
+  }
+}

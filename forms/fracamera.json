@@ -1,0 +1,319 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraCamera",
+    "caption": "fraCamera",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyCamFonte",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCamFonte",
+            "text": "Vídeo ou câmera",
+            "width": 130,
+            "align": "left",
+            "margins": [0, 0, 8, 0]
+          },
+          {
+            "class": "Button",
+            "name": "btnCamVideo",
+            "text": "Escolher vídeo...",
+            "icon": "fluent:video",
+            "width": 170,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "style": "outline",
+            "on_click": "btnCamVideo_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCamAnalisar",
+            "text": "Analisar",
+            "icon": "fluent:play",
+            "width": 150,
+            "align": "right",
+            "margins": [12, 2, 0, 2],
+            "style": "accent",
+            "hint": "Roda o modelo deste projeto (e a cadeia da aba Testar, se houver) no vídeo ou na câmera. Ao vivo, roda até Parar.",
+            "on_click": "btnCamAnalisar_click"
+          },
+          {
+            "class": "Edit",
+            "name": "edtCamFonte",
+            "placeholder": "C:\\...\\video.mp4, rtsp://usuario:senha@camera/stream ou 0 (a webcam)",
+            "on_change": "opcao_change",
+            "align": "client",
+            "margins": [0, 2],
+            "hint": "Um arquivo de vídeo, o endereço RTSP ou HTTP de uma câmera ou o número da webcam (0 é a primeira). É um teste do modelo: nada é avisado a outro sistema."
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyCamRegra",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCamClasses",
+            "text": "Alertar",
+            "width": 60,
+            "align": "left",
+            "margins": [0, 0, 8, 0]
+          },
+          {
+            "class": "Edit",
+            "name": "edtCamClasses",
+            "placeholder": "classes (vazio: todas)",
+            "on_change": "opcao_change",
+            "width": 190,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "As classes do modelo que viram alerta, separadas por vírgula. Vazio: qualquer objeto achado."
+          },
+          {
+            "class": "Label",
+            "name": "lblCamCadeia",
+            "text": "com a resposta",
+            "width": 105,
+            "align": "left",
+            "margins": [0, 0, 8, 0]
+          },
+          {
+            "class": "Edit",
+            "name": "edtCamCadeia",
+            "placeholder": "da cadeia (vazio: qualquer)",
+            "on_change": "opcao_change",
+            "width": 190,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Com a cadeia da aba Testar: só alerta quando o segundo modelo responde uma destas (separadas por vírgula), como o nome de uma pessoa ou \"defeito\". Vazio: qualquer resposta."
+          },
+          {
+            "class": "Label",
+            "name": "lblCamMin",
+            "text": "depois de (s)",
+            "width": 95,
+            "align": "left",
+            "margins": [0, 0, 8, 0],
+            "hit_test": true,
+            "hint": "Os segundos seguidos que o objeto fica em cena antes do alerta: evita alerta de quem só passou."
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbCamMin",
+            "value": 1,
+            "max": 3600,
+            "increment": 0.5,
+            "decimals": 1,
+            "on_change": "opcao_change",
+            "text": "1,0",
+            "width": 80,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Os segundos seguidos em cena antes do alerta."
+          },
+          {
+            "class": "Label",
+            "name": "lblCamIntervalo",
+            "text": "intervalo (s)",
+            "width": 90,
+            "align": "left",
+            "margins": [0, 0, 8, 0],
+            "hit_test": true,
+            "hint": "Depois de um alerta, os segundos sem outro alerta da mesma classe."
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbCamIntervalo",
+            "value": 30,
+            "max": 86400,
+            "increment": 5,
+            "on_change": "opcao_change",
+            "text": "30",
+            "width": 90,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Os segundos sem outro alerta da mesma classe."
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyCamAviso",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCamCada",
+            "text": "Analisar a cada (s)",
+            "width": 135,
+            "align": "left",
+            "margins": [0, 0, 8, 0],
+            "hit_test": true,
+            "hint": "Os segundos de vídeo entre os quadros analisados. Menos: segue melhor quem se move rápido, mas pesa mais."
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbCamCada",
+            "value": 1,
+            "min": 0.04,
+            "max": 60,
+            "increment": 0.1,
+            "decimals": 2,
+            "on_change": "opcao_change",
+            "text": "1,00",
+            "width": 80,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "Os segundos de vídeo entre os quadros analisados."
+          },
+          {
+            "class": "Label",
+            "name": "lblCamLimiar",
+            "text": "Confiança mínima",
+            "width": 125,
+            "align": "left",
+            "margins": [0, 0, 8, 0]
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbCamLimiar",
+            "value": 0.99,
+            "min": 0.01,
+            "max": 0.99,
+            "increment": 0.05,
+            "decimals": 2,
+            "on_change": "opcao_change",
+            "text": "0,99",
+            "width": 80,
+            "align": "left",
+            "margins": [0, 2, 16, 2],
+            "hint": "As caixas abaixo desta confiança não contam."
+          }
+        ]
+      },
+      {
+        "class": "ProgressBar",
+        "name": "pbCam",
+        "height": 6,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "visible": false
+      },
+      {
+        "class": "Label",
+        "name": "lblCamStatus",
+        "text": "Escolha um vídeo ou escreva o endereço da câmera.",
+        "height": 22,
+        "align": "top",
+        "margins": [0, 0, 0, 12],
+        "style": "muted"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCamFoto",
+        "width": 520,
+        "align": "right",
+        "margins": [16, 0, 0, 0],
+        "padding": 12,
+        "style": "card",
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCamAlerta",
+            "text": "Clique num alerta",
+            "bold": true,
+            "height": 22,
+            "align": "top"
+          },
+          {
+            "class": "Label",
+            "name": "lblCamAlertaDetalhe",
+            "text": "Todo alerta é para uma pessoa revisar: o modelo erra.",
+            "wrap": true,
+            "height": 40,
+            "align": "top",
+            "margins": [0, 2, 0, 8],
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyCamRevisao",
+            "height": 36,
+            "align": "top",
+            "margins": [0, 0, 0, 8],
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnCamConfirmar",
+                "text": "Confirmar",
+                "icon": "fluent:checkmark",
+                "width": 140,
+                "align": "left",
+                "margins": [0, 2, 8, 2],
+                "enabled": false,
+                "style": "accent",
+                "hint": "O alerta está certo. O mesmo botão de novo desfaz.",
+                "on_click": "btnCamConfirmar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnCamDescartar",
+                "text": "Descartar",
+                "icon": "fluent:dismiss",
+                "width": 140,
+                "align": "left",
+                "margins": [0, 2, 8, 2],
+                "enabled": false,
+                "style": "outline",
+                "hint": "Alarme falso: o modelo errou (a foto é boa para treinar de novo). O mesmo botão de novo desfaz.",
+                "on_click": "btnCamDescartar_click"
+              }
+            ]
+          },
+          {
+            "class": "Frame",
+            "name": "frCamFoto",
+            "form": "fraZoom",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblCamAlertas",
+        "text": "Alertas",
+        "bold": true,
+        "height": 22,
+        "align": "top"
+      },
+      {
+        "class": "ListBox",
+        "name": "lbCamAlertas",
+        "on_change": "lbCamAlertas_change",
+        "align": "client"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgCamVideo",
+        "title": "Vídeo para analisar",
+        "filter": "Vídeos|*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v|Todos os arquivos|*.*",
+        "on_select": "dlgCamVideo_select"
+      }
+    ]
+  }
+}

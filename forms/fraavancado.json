@@ -1,0 +1,57 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraAvancado",
+    "transparent": true,
+    "width": 1156,
+    "height": 660,
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyAvancadoTopo",
+        "height": 44,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnRestaurarPadroes",
+            "text": "Restaurar os padrões",
+            "icon": "fluent:arrow-reset",
+            "width": 200,
+            "align": "right",
+            "style": "outline",
+            "hint": "Volta todas as opções desta página ao padrão da tarefa.",
+            "on_click": "btnRestaurarPadroes_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblAvancadoExplica",
+            "text": "Cada opção começa no padrão, que aparece ao lado do nome. O \"?\" no alto da barra lateral (ou o F1) e um clique na opção mostram o que ela faz e o que muda ao subir ou baixar o valor. A mudança vale no próximo treino e fica gravada no projeto (o MCP muda as mesmas opções).",
+            "wrap": true,
+            "align": "client",
+            "margins": [0, 0, 12, 0],
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "ScrollBox",
+        "name": "sbAvancado",
+        "align": "client",
+        "padding": [0, 0, 18, 0],
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "lyGrupos",
+            "gap": 12,
+            "line_gap": 12,
+            "height": 100,
+            "align": "top"
+          }
+        ]
+      }
+    ]
+  }
+}

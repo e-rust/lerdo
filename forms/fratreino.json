@@ -29,13 +29,16 @@
                 "name": "lblModelo",
                 "text": "Modelo",
                 "height": 22,
-                "align": "top"
+                "align": "top",
+                "hit_test": true,
+                "tag_string": "train.model"
               },
               {
                 "class": "ComboBox",
                 "name": "cbModelo",
                 "height": 34,
-                "align": "top"
+                "align": "top",
+                "tag_string": "train.model"
               },
               {
                 "class": "Layout",
@@ -56,7 +59,9 @@
                         "name": "lblEpocas",
                         "text": "Épocas",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.epochs"
                       },
                       {
                         "class": "NumberBox",
@@ -66,7 +71,8 @@
                         "max": 1000,
                         "text": "30",
                         "height": 34,
-                        "align": "top"
+                        "align": "top",
+                        "tag_string": "train.epochs"
                       }
                     ]
                   },
@@ -80,7 +86,9 @@
                         "name": "lblTaxa",
                         "text": "Taxa de aprendizado",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.lr"
                       },
                       {
                         "class": "NumberBox",
@@ -92,7 +100,8 @@
                         "decimals": 6,
                         "text": "0,000001",
                         "height": 34,
-                        "align": "top"
+                        "align": "top",
+                        "tag_string": "train.lr"
                       }
                     ]
                   }
@@ -117,7 +126,9 @@
                         "name": "lblTamanhoImagem",
                         "text": "Tamanho da imagem",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.image_size"
                       },
                       {
                         "class": "ComboBox",
@@ -126,7 +137,8 @@
                         "item_index": 0,
                         "height": 34,
                         "align": "top",
-                        "hint": "O lado da imagem que o modelo recebe. Menor é mais rápido; maior enxerga detalhes pequenos e usa mais memória."
+                        "hint": "O lado da imagem que o modelo recebe. Menor é mais rápido; maior enxerga detalhes pequenos e usa mais memória.",
+                        "tag_string": "train.image_size"
                       }
                     ]
                   },
@@ -140,7 +152,9 @@
                         "name": "lblDispositivo",
                         "text": "Dispositivo",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.device"
                       },
                       {
                         "class": "ComboBox",
@@ -148,7 +162,8 @@
                         "items": "Automático;GPU;CPU",
                         "item_index": 0,
                         "height": 34,
-                        "align": "top"
+                        "align": "top",
+                        "tag_string": "train.device"
                       }
                     ]
                   }
@@ -173,7 +188,9 @@
                         "name": "lblParar",
                         "text": "Parar sem melhora (0: não)",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.patience"
                       },
                       {
                         "class": "NumberBox",
@@ -181,7 +198,8 @@
                         "max": 1000,
                         "height": 34,
                         "align": "top",
-                        "hint": "Depois de quantas épocas sem melhora o treino para sozinho. 0: vai até a última época."
+                        "hint": "Depois de quantas épocas sem melhora o treino para sozinho. 0: vai até a última época.",
+                        "tag_string": "train.patience"
                       }
                     ]
                   },
@@ -195,7 +213,9 @@
                         "name": "lblValidar",
                         "text": "Validar a cada (épocas)",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.validate_every"
                       },
                       {
                         "class": "NumberBox",
@@ -205,7 +225,8 @@
                         "text": "1",
                         "height": 34,
                         "align": "top",
-                        "hint": "Validar menos vezes deixa o treino mais rápido. A última época sempre é validada."
+                        "hint": "Validar menos vezes deixa o treino mais rápido. A última época sempre é validada.",
+                        "tag_string": "train.validate_every"
                       }
                     ]
                   }
@@ -230,7 +251,9 @@
                         "name": "lblDesempenho",
                         "text": "Desempenho",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.performance"
                       },
                       {
                         "class": "ComboBox",
@@ -240,7 +263,8 @@
                         "on_change": "cbDesempenho_change",
                         "height": 34,
                         "align": "top",
-                        "hint": "Automático: o treino escolhe conforme o que a máquina tem livre. Manual: mostra as opções."
+                        "hint": "Automático: o treino escolhe conforme o que a máquina tem livre. Manual: mostra as opções.",
+                        "tag_string": "train.performance"
                       }
                     ]
                   },
@@ -254,7 +278,9 @@
                         "name": "lblPrecisao",
                         "text": "Precisão dos cálculos",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.precision"
                       },
                       {
                         "class": "ComboBox",
@@ -263,7 +289,8 @@
                         "item_index": 0,
                         "height": 34,
                         "align": "top",
-                        "hint": "16 bits é mais rápido e usa menos memória. 32 bits, só se o treino der erro ou resultado estranho."
+                        "hint": "16 bits é mais rápido e usa menos memória. 32 bits, só se o treino der erro ou resultado estranho.",
+                        "tag_string": "train.precision"
                       }
                     ]
                   }
@@ -288,7 +315,9 @@
                         "name": "lblLote",
                         "text": "Imagens por lote",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.batch_size"
                       },
                       {
                         "class": "NumberBox",
@@ -298,7 +327,8 @@
                         "max": 512,
                         "text": "32",
                         "height": 34,
-                        "align": "top"
+                        "align": "top",
+                        "tag_string": "train.batch_size"
                       }
                     ]
                   },
@@ -312,7 +342,9 @@
                         "name": "lblProcessos",
                         "text": "Processos (0: automático)",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.workers"
                       },
                       {
                         "class": "NumberBox",
@@ -320,7 +352,8 @@
                         "max": 61,
                         "height": 34,
                         "align": "top",
-                        "hint": "Os processos que leem as imagens."
+                        "hint": "Os processos que leem as imagens.",
+                        "tag_string": "train.workers"
                       }
                     ]
                   }
@@ -338,7 +371,9 @@
                     "name": "lblMemoria",
                     "text": "Onde ficam as imagens no treino",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "train.cache"
                   },
                   {
                     "class": "ComboBox",
@@ -346,7 +381,8 @@
                     "items": "Automático;Memória da GPU;Memória do computador;Arquivo temporário no disco",
                     "item_index": 0,
                     "height": 34,
-                    "align": "top"
+                    "align": "top",
+                    "tag_string": "train.cache"
                   }
                 ]
               },
@@ -369,7 +405,9 @@
                         "name": "lblSomarLotes",
                         "text": "Somar lotes",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.accumulate"
                       },
                       {
                         "class": "NumberBox",
@@ -380,7 +418,8 @@
                         "text": "4",
                         "height": 34,
                         "align": "top",
-                        "hint": "Quantos lotes o treino soma antes de cada ajuste: imita um lote maior sem usar mais memória. Com poucas imagens, o treino usa 1."
+                        "hint": "Quantos lotes o treino soma antes de cada ajuste: imita um lote maior sem usar mais memória. Com poucas imagens, o treino usa 1.",
+                        "tag_string": "train.accumulate"
                       }
                     ]
                   },
@@ -394,7 +433,9 @@
                         "name": "lblEconomia",
                         "text": "Economizar memória",
                         "height": 22,
-                        "align": "top"
+                        "align": "top",
+                        "hit_test": true,
+                        "tag_string": "train.save_memory"
                       },
                       {
                         "class": "ComboBox",
@@ -403,7 +444,8 @@
                         "item_index": 0,
                         "height": 34,
                         "align": "top",
-                        "hint": "Usa menos memória da GPU: cabe um lote maior, mas cada passo demora mais."
+                        "hint": "Usa menos memória da GPU: cabe um lote maior, mas cada passo demora mais.",
+                        "tag_string": "train.save_memory"
                       }
                     ]
                   }
@@ -528,6 +570,7 @@
             "class": "Memo",
             "name": "memLog",
             "read_only": true,
+            "wrap": true,
             "align": "client"
           }
         ]

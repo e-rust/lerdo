@@ -5,9 +5,12 @@
 pub struct FrmPrincipal {
     pub form: Form,
     pub pnlLateral: Panel,
+    pub lyAppTopo: Layout,
     pub lblApp: Label,
+    pub btnAjuda: Button,
     pub lblSubtitulo: Label,
     pub btnNovo: Button,
+    pub btnDatasets: Button,
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
@@ -23,6 +26,20 @@ pub struct FrmPrincipal {
     pub frProjeto: Frame,
     pub tabAmbiente: TabItem,
     pub frAmbiente: Frame,
+    pub tabDatasets: TabItem,
+    pub frDatasets: Frame,
+    pub popAjuda: Popover,
+    pub lblAjudaTitulo: Label,
+    pub lblAjudaTexto: Label,
+    pub lblAjudaMaisTitulo: Label,
+    pub lblAjudaMais: Label,
+    pub lblAjudaMenosTitulo: Label,
+    pub lblAjudaMenos: Label,
+    pub lblAjudaFaixa: Label,
+    pub pnlModoAjuda: Panel,
+    pub pnlAjudaAlvo: Panel,
+    pub pnlAvisoAjuda: Panel,
+    pub lblModoAjuda: Label,
     pub data: super::principal::Data,
 }
 
@@ -32,9 +49,12 @@ pub struct FrmPrincipal {
 pub struct FrmPrincipalComponents {
     pub form: Form,
     pub pnlLateral: Panel,
+    pub lyAppTopo: Layout,
     pub lblApp: Label,
+    pub btnAjuda: Button,
     pub lblSubtitulo: Label,
     pub btnNovo: Button,
+    pub btnDatasets: Button,
     pub pnlAmbiente: Panel,
     pub btnAmbiente: Button,
     pub lblAmbiente: Label,
@@ -50,6 +70,20 @@ pub struct FrmPrincipalComponents {
     pub frProjeto: Frame,
     pub tabAmbiente: TabItem,
     pub frAmbiente: Frame,
+    pub tabDatasets: TabItem,
+    pub frDatasets: Frame,
+    pub popAjuda: Popover,
+    pub lblAjudaTitulo: Label,
+    pub lblAjudaTexto: Label,
+    pub lblAjudaMaisTitulo: Label,
+    pub lblAjudaMais: Label,
+    pub lblAjudaMenosTitulo: Label,
+    pub lblAjudaMenos: Label,
+    pub lblAjudaFaixa: Label,
+    pub pnlModoAjuda: Panel,
+    pub pnlAjudaAlvo: Panel,
+    pub pnlAvisoAjuda: Panel,
+    pub lblModoAjuda: Label,
 }
 
 impl std::ops::Deref for FrmPrincipal {
@@ -68,9 +102,12 @@ impl FrmPrincipal {
         let instance = Self {
             form: Form { id: root },
             pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
+            lyAppTopo: Layout { id: handles::resolve(ui, root, "lyAppTopo", "Layout", &mut problems) },
             lblApp: Label { id: handles::resolve(ui, root, "lblApp", "Label", &mut problems) },
+            btnAjuda: Button { id: handles::resolve(ui, root, "btnAjuda", "Button", &mut problems) },
             lblSubtitulo: Label { id: handles::resolve(ui, root, "lblSubtitulo", "Label", &mut problems) },
             btnNovo: Button { id: handles::resolve(ui, root, "btnNovo", "Button", &mut problems) },
+            btnDatasets: Button { id: handles::resolve(ui, root, "btnDatasets", "Button", &mut problems) },
             pnlAmbiente: Panel { id: handles::resolve(ui, root, "pnlAmbiente", "Panel", &mut problems) },
             btnAmbiente: Button { id: handles::resolve(ui, root, "btnAmbiente", "Button", &mut problems) },
             lblAmbiente: Label { id: handles::resolve(ui, root, "lblAmbiente", "Label", &mut problems) },
@@ -86,6 +123,20 @@ impl FrmPrincipal {
             frProjeto: Frame { id: handles::resolve(ui, root, "frProjeto", "Frame", &mut problems) },
             tabAmbiente: TabItem { id: handles::resolve(ui, root, "tabAmbiente", "TabItem", &mut problems) },
             frAmbiente: Frame { id: handles::resolve(ui, root, "frAmbiente", "Frame", &mut problems) },
+            tabDatasets: TabItem { id: handles::resolve(ui, root, "tabDatasets", "TabItem", &mut problems) },
+            frDatasets: Frame { id: handles::resolve(ui, root, "frDatasets", "Frame", &mut problems) },
+            popAjuda: Popover { id: handles::resolve(ui, root, "popAjuda", "Popover", &mut problems) },
+            lblAjudaTitulo: Label { id: handles::resolve(ui, root, "lblAjudaTitulo", "Label", &mut problems) },
+            lblAjudaTexto: Label { id: handles::resolve(ui, root, "lblAjudaTexto", "Label", &mut problems) },
+            lblAjudaMaisTitulo: Label { id: handles::resolve(ui, root, "lblAjudaMaisTitulo", "Label", &mut problems) },
+            lblAjudaMais: Label { id: handles::resolve(ui, root, "lblAjudaMais", "Label", &mut problems) },
+            lblAjudaMenosTitulo: Label { id: handles::resolve(ui, root, "lblAjudaMenosTitulo", "Label", &mut problems) },
+            lblAjudaMenos: Label { id: handles::resolve(ui, root, "lblAjudaMenos", "Label", &mut problems) },
+            lblAjudaFaixa: Label { id: handles::resolve(ui, root, "lblAjudaFaixa", "Label", &mut problems) },
+            pnlModoAjuda: Panel { id: handles::resolve(ui, root, "pnlModoAjuda", "Panel", &mut problems) },
+            pnlAjudaAlvo: Panel { id: handles::resolve(ui, root, "pnlAjudaAlvo", "Panel", &mut problems) },
+            pnlAvisoAjuda: Panel { id: handles::resolve(ui, root, "pnlAvisoAjuda", "Panel", &mut problems) },
+            lblModoAjuda: Label { id: handles::resolve(ui, root, "lblModoAjuda", "Label", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -94,9 +145,12 @@ impl FrmPrincipal {
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
             pnlLateral: instance.pnlLateral,
+            lyAppTopo: instance.lyAppTopo,
             lblApp: instance.lblApp,
+            btnAjuda: instance.btnAjuda,
             lblSubtitulo: instance.lblSubtitulo,
             btnNovo: instance.btnNovo,
+            btnDatasets: instance.btnDatasets,
             pnlAmbiente: instance.pnlAmbiente,
             btnAmbiente: instance.btnAmbiente,
             lblAmbiente: instance.lblAmbiente,
@@ -112,6 +166,20 @@ impl FrmPrincipal {
             frProjeto: instance.frProjeto,
             tabAmbiente: instance.tabAmbiente,
             frAmbiente: instance.frAmbiente,
+            tabDatasets: instance.tabDatasets,
+            frDatasets: instance.frDatasets,
+            popAjuda: instance.popAjuda,
+            lblAjudaTitulo: instance.lblAjudaTitulo,
+            lblAjudaTexto: instance.lblAjudaTexto,
+            lblAjudaMaisTitulo: instance.lblAjudaMaisTitulo,
+            lblAjudaMais: instance.lblAjudaMais,
+            lblAjudaMenosTitulo: instance.lblAjudaMenosTitulo,
+            lblAjudaMenos: instance.lblAjudaMenos,
+            lblAjudaFaixa: instance.lblAjudaFaixa,
+            pnlModoAjuda: instance.pnlModoAjuda,
+            pnlAjudaAlvo: instance.pnlAjudaAlvo,
+            pnlAvisoAjuda: instance.pnlAvisoAjuda,
+            lblModoAjuda: instance.lblModoAjuda,
         }));
         Ok(Box::new(instance))
     }
@@ -169,7 +237,9 @@ impl FrmPrincipal {
     /// O Button deste form com o nome (`None` se não há um Button com ele).
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
+            "btnAjuda" => Some(self.btnAjuda),
             "btnNovo" => Some(self.btnNovo),
+            "btnDatasets" => Some(self.btnDatasets),
             "btnAmbiente" => Some(self.btnAmbiente),
             _ => None,
         }
@@ -199,6 +269,7 @@ impl FrmPrincipal {
             "frNovo" => Some(self.frNovo),
             "frProjeto" => Some(self.frProjeto),
             "frAmbiente" => Some(self.frAmbiente),
+            "frDatasets" => Some(self.frDatasets),
             _ => None,
         }
     }
@@ -214,6 +285,14 @@ impl FrmPrincipal {
             "lblApp" => Some(self.lblApp),
             "lblSubtitulo" => Some(self.lblSubtitulo),
             "lblAmbiente" => Some(self.lblAmbiente),
+            "lblAjudaTitulo" => Some(self.lblAjudaTitulo),
+            "lblAjudaTexto" => Some(self.lblAjudaTexto),
+            "lblAjudaMaisTitulo" => Some(self.lblAjudaMaisTitulo),
+            "lblAjudaMais" => Some(self.lblAjudaMais),
+            "lblAjudaMenosTitulo" => Some(self.lblAjudaMenosTitulo),
+            "lblAjudaMenos" => Some(self.lblAjudaMenos),
+            "lblAjudaFaixa" => Some(self.lblAjudaFaixa),
+            "lblModoAjuda" => Some(self.lblModoAjuda),
             _ => None,
         }
     }
@@ -226,6 +305,7 @@ impl FrmPrincipal {
     /// O Layout deste form com o nome (`None` se não há um Layout com ele).
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
+            "lyAppTopo" => Some(self.lyAppTopo),
             "lyProjetos" => Some(self.lyProjetos),
             "lyConteudo" => Some(self.lyConteudo),
             _ => None,
@@ -255,6 +335,9 @@ impl FrmPrincipal {
         match name {
             "pnlLateral" => Some(self.pnlLateral),
             "pnlAmbiente" => Some(self.pnlAmbiente),
+            "pnlModoAjuda" => Some(self.pnlModoAjuda),
+            "pnlAjudaAlvo" => Some(self.pnlAjudaAlvo),
+            "pnlAvisoAjuda" => Some(self.pnlAvisoAjuda),
             _ => None,
         }
     }
@@ -262,6 +345,19 @@ impl FrmPrincipal {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O Popover deste form com o nome (`None` se não há um Popover com ele).
+    pub fn find_popover(&self, name: &str) -> Option<Popover> {
+        match name {
+            "popAjuda" => Some(self.popAjuda),
+            _ => None,
+        }
+    }
+
+    /// O Popover que disparou o evento (`None` se o `sender` não é um Popover deste form).
+    pub fn sender_as_popover(&self, ui: &Ui, sender: ComponentId) -> Option<Popover> {
+        self.find_popover(ui.name(sender)?)
     }
 
     /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).
@@ -284,6 +380,7 @@ impl FrmPrincipal {
             "tabNovo" => Some(self.tabNovo),
             "tabPaginaProjeto" => Some(self.tabPaginaProjeto),
             "tabAmbiente" => Some(self.tabAmbiente),
+            "tabDatasets" => Some(self.tabDatasets),
             _ => None,
         }
     }

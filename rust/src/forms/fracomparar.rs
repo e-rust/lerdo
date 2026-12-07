@@ -99,7 +99,8 @@ impl FraComparar {
             self.lblComparar.set_text(ui, e.message);
             return;
         }
-        let what = if task == Task::Classification { "a melhor acurácia na validação, em %" } else { "o melhor mAP 50-95, em %" };
+        // O resultado é a primeira métrica da tarefa (o AUROC na anomalia, o mAP 50-95 na detecção).
+        let what = format!("o melhor valor de {}, em %", headline.label.trim_end_matches([' ', '↑', '↓']));
         self.lblComparar.set_text(
             ui,
             format!(

@@ -118,7 +118,9 @@
                     "name": "lblPastaBase",
                     "text": "Pasta base: uma subpasta por categoria, com as imagens dentro",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.base_dir"
                   },
                   {
                     "class": "Layout",
@@ -151,7 +153,8 @@
                         "class": "Edit",
                         "name": "edtPastaBase",
                         "placeholder": "C:\\dados\\categorias",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.base_dir"
                       }
                     ]
                   }
@@ -167,7 +170,8 @@
                 "on_change": "rgFormato_change",
                 "height": 64,
                 "align": "top",
-                "margins": [0, 10, 0, 0]
+                "margins": [0, 10, 0, 0],
+                "tag_string": "data.format"
               },
               {
                 "class": "Layout",
@@ -181,7 +185,9 @@
                     "name": "lblImagens",
                     "text": "Pasta das imagens",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.images"
                   },
                   {
                     "class": "Layout",
@@ -214,7 +220,8 @@
                         "class": "Edit",
                         "name": "edtImagens",
                         "placeholder": "C:\\dados\\imagens",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.images"
                       }
                     ]
                   }
@@ -232,7 +239,9 @@
                     "name": "lblAnotacoes",
                     "text": "Pasta dos .txt (labels)",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.annotations"
                   },
                   {
                     "class": "Layout",
@@ -265,7 +274,8 @@
                         "class": "Edit",
                         "name": "edtAnotacoes",
                         "placeholder": "Vazio: junto das imagens ou na pasta labels ao lado",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.annotations"
                       }
                     ]
                   }
@@ -283,7 +293,9 @@
                     "name": "lblClasses",
                     "text": "Nomes das classes (classes.txt, obj.names ou data.yaml)",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.classes"
                   },
                   {
                     "class": "Layout",
@@ -316,11 +328,24 @@
                         "class": "Edit",
                         "name": "edtClasses",
                         "placeholder": "Vazio: procurado sozinho",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.classes"
                       }
                     ]
                   }
                 ]
+              },
+              {
+                "class": "CheckBox",
+                "name": "chkSoAnotadas",
+                "text": "Só as imagens anotadas entram no treino",
+                "left": 8,
+                "top": 8,
+                "height": 28,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "hint": "Ligado: uma imagem sem .txt ainda não foi vista na aba Anotar e fica fora do treino. Desligado (o jeito do YOLO): uma imagem sem .txt conta como \"sem objetos\".",
+                "tag_string": "data.skip_unseen"
               },
               {
                 "class": "Layout",
@@ -334,7 +359,9 @@
                     "name": "lblOnnxDestino",
                     "text": "Pasta onde o .onnx é salvo",
                     "height": 22,
-                    "align": "top"
+                    "align": "top",
+                    "hit_test": true,
+                    "tag_string": "data.onnx_dir"
                   },
                   {
                     "class": "Layout",
@@ -367,7 +394,8 @@
                         "class": "Edit",
                         "name": "edtOnnxDir",
                         "placeholder": "Vazio: a pasta onnx do projeto",
-                        "align": "client"
+                        "align": "client",
+                        "tag_string": "data.onnx_dir"
                       }
                     ]
                   },

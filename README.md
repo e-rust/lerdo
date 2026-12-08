@@ -62,11 +62,16 @@ classes, o desfazer e as sugestões de um modelo.
 no nome; o modo de ajuda (o **?** da barra lateral) diz o que cada uma faz, o que muda ao subir ou
 baixar, o padrão e a faixa. Fica antes do Treino: as opções são escolhidas antes de treinar.
 
-![Avançado: as opções com o padrão e a dica](docs/images/avancado.webp)
+A opção fora do padrão fica com o nome em destaque e um ↺ ao lado, que a volta ao padrão;
+**Restaurar os padrões** volta todas.
+
+![Avançado: as opções com o padrão e uma marcada fora dele](docs/images/avancado.webp)
 
 **8. Treino**: o modelo e os parâmetros, as métricas por época, o log e a velocidade do ONNX.
+Como no Avançado, o campo fora do padrão da tarefa fica marcado, com o ↺ para voltar só ele, e
+**Restaurar os padrões** volta todos.
 
-![Treino: as métricas por época e o log](docs/images/treino.webp)
+![Treino: os parâmetros, com as épocas fora do padrão, as métricas por época e o log](docs/images/treino.webp)
 
 **9. Testar**: o ONNX rodando nas imagens, com a confiança de cada caixa e o tempo de cada uma.
 

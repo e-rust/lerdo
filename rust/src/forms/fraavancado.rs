@@ -57,9 +57,18 @@ impl FraAvancado {
         }
     }
 
-    /// Com um treino em andamento, as opções ficam só para ler.
+    /// Com um treino em andamento, as opções ficam só para ler. O Restaurar os padrões só fica
+    /// ligado com alguma opção fora do padrão (a dica diz quantas).
     pub fn update_buttons(&mut self, ui: &mut Ui) {
-        self.btnRestaurarPadroes.set_enabled(ui, !session::training());
+        let project = session::project();
+        let changed = options::changed(&project.train.advanced, project.task).len();
+        self.btnRestaurarPadroes.set_enabled(ui, !session::training() && changed > 0);
+        let hint = match changed {
+            0 => "Todas as opções estão no padrão.".to_string(),
+            1 => "Volta ao padrão a opção marcada.".to_string(),
+            n => format!("Volta ao padrão as {n} opções marcadas."),
+        };
+        self.btnRestaurarPadroes.set_hint(ui, hint);
     }
 
     fn resized(&mut self, ui: &mut Ui) {

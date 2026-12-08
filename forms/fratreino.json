@@ -25,17 +25,38 @@
             "padding": [12, 24, 12, 12],
             "children": [
               {
-                "class": "Label",
-                "name": "lblModelo",
-                "text": "Modelo",
+                "class": "Layout",
+                "name": "lyModeloRotulo",
                 "height": 22,
                 "align": "top",
-                "hit_test": true,
-                "tag_string": "train.model"
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnModeloPadrao",
+                    "icon": "fluent:arrow-reset",
+                    "icon_size": 18,
+                    "width": 26,
+                    "align": "right",
+                    "visible": false,
+                    "style": "icon",
+                    "text_color": "primary",
+                    "hint": "Voltar ao padrão",
+                    "on_click": "btnCampoPadrao_click"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblModelo",
+                    "text": "Modelo",
+                    "align": "client",
+                    "hit_test": true,
+                    "tag_string": "train.model"
+                  }
+                ]
               },
               {
                 "class": "ComboBox",
                 "name": "cbModelo",
+                "on_change": "cbCampo_change",
                 "height": 34,
                 "align": "top",
                 "tag_string": "train.model"
@@ -55,13 +76,33 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblEpocas",
-                        "text": "Épocas",
+                        "class": "Layout",
+                        "name": "lyEpocasRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.epochs"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnEpocasPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblEpocas",
+                            "text": "Épocas",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.epochs"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
@@ -69,6 +110,7 @@
                         "value": 30,
                         "min": 1,
                         "max": 1000,
+                        "on_change": "nbCampo_change",
                         "text": "30",
                         "height": 34,
                         "align": "top",
@@ -82,13 +124,33 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblTaxa",
-                        "text": "Taxa de aprendizado",
+                        "class": "Layout",
+                        "name": "lyTaxaRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.lr"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnTaxaPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblTaxa",
+                            "text": "Taxa de aprendizado",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.lr"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
@@ -98,6 +160,7 @@
                         "max": 1,
                         "increment": 0.0001,
                         "decimals": 6,
+                        "on_change": "nbCampo_change",
                         "text": "0,000001",
                         "height": 34,
                         "align": "top",
@@ -122,19 +185,40 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblTamanhoImagem",
-                        "text": "Tamanho da imagem",
+                        "class": "Layout",
+                        "name": "lyTamanhoImagemRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.image_size"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnTamanhoImagemPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblTamanhoImagem",
+                            "text": "Tamanho da imagem",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.image_size"
+                          }
+                        ]
                       },
                       {
                         "class": "ComboBox",
                         "name": "cbTamanhoImagem",
                         "items": "O do modelo",
                         "item_index": 0,
+                        "on_change": "cbCampo_change",
                         "height": 34,
                         "align": "top",
                         "hint": "O lado da imagem que o modelo recebe. Menor é mais rápido; maior enxerga detalhes pequenos e usa mais memória.",
@@ -148,19 +232,40 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblDispositivo",
-                        "text": "Dispositivo",
+                        "class": "Layout",
+                        "name": "lyDispositivoRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.device"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnDispositivoPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblDispositivo",
+                            "text": "Dispositivo",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.device"
+                          }
+                        ]
                       },
                       {
                         "class": "ComboBox",
                         "name": "cbDispositivo",
                         "items": "Automático;GPU;CPU",
                         "item_index": 0,
+                        "on_change": "cbCampo_change",
                         "height": 34,
                         "align": "top",
                         "tag_string": "train.device"
@@ -184,18 +289,39 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblParar",
-                        "text": "Parar sem melhora (0: não)",
+                        "class": "Layout",
+                        "name": "lyPararRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.patience"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnPararPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblParar",
+                            "text": "Parar sem melhora (0: não)",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.patience"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
                         "name": "nbParar",
                         "max": 1000,
+                        "on_change": "nbCampo_change",
                         "height": 34,
                         "align": "top",
                         "hint": "Depois de quantas épocas sem melhora o treino para sozinho. 0: vai até a última época.",
@@ -209,19 +335,40 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblValidar",
-                        "text": "Validar a cada (épocas)",
+                        "class": "Layout",
+                        "name": "lyValidarRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.validate_every"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnValidarPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblValidar",
+                            "text": "Validar a cada (épocas)",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.validate_every"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
                         "name": "nbValidar",
                         "value": 1,
                         "min": 1,
+                        "on_change": "nbCampo_change",
                         "text": "1",
                         "height": 34,
                         "align": "top",
@@ -247,13 +394,33 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblDesempenho",
-                        "text": "Desempenho",
+                        "class": "Layout",
+                        "name": "lyDesempenhoRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.performance"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnDesempenhoPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblDesempenho",
+                            "text": "Desempenho",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.performance"
+                          }
+                        ]
                       },
                       {
                         "class": "ComboBox",
@@ -274,19 +441,40 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblPrecisao",
-                        "text": "Precisão dos cálculos",
+                        "class": "Layout",
+                        "name": "lyPrecisaoRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.precision"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnPrecisaoPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblPrecisao",
+                            "text": "Precisão dos cálculos",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.precision"
+                          }
+                        ]
                       },
                       {
                         "class": "ComboBox",
                         "name": "cbPrecisao",
                         "items": "16 bits (rápido);32 bits",
                         "item_index": 0,
+                        "on_change": "cbCampo_change",
                         "height": 34,
                         "align": "top",
                         "hint": "16 bits é mais rápido e usa menos memória. 32 bits, só se o treino der erro ou resultado estranho.",
@@ -311,13 +499,33 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblLote",
-                        "text": "Imagens por lote",
+                        "class": "Layout",
+                        "name": "lyLoteRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.batch_size"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnLotePadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblLote",
+                            "text": "Imagens por lote",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.batch_size"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
@@ -325,6 +533,7 @@
                         "value": 32,
                         "min": 1,
                         "max": 512,
+                        "on_change": "nbCampo_change",
                         "text": "32",
                         "height": 34,
                         "align": "top",
@@ -338,18 +547,39 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblProcessos",
-                        "text": "Processos (0: automático)",
+                        "class": "Layout",
+                        "name": "lyProcessosRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.workers"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnProcessosPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblProcessos",
+                            "text": "Processos (0: automático)",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.workers"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
                         "name": "nbProcessos",
                         "max": 61,
+                        "on_change": "nbCampo_change",
                         "height": 34,
                         "align": "top",
                         "hint": "Os processos que leem as imagens.",
@@ -367,19 +597,40 @@
                 "margins": [0, 8, 0, 0],
                 "children": [
                   {
-                    "class": "Label",
-                    "name": "lblMemoria",
-                    "text": "Onde ficam as imagens no treino",
+                    "class": "Layout",
+                    "name": "lyMemoriaRotulo",
                     "height": 22,
                     "align": "top",
-                    "hit_test": true,
-                    "tag_string": "train.cache"
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnMemoriaPadrao",
+                        "icon": "fluent:arrow-reset",
+                        "icon_size": 18,
+                        "width": 26,
+                        "align": "right",
+                        "visible": false,
+                        "style": "icon",
+                        "text_color": "primary",
+                        "hint": "Voltar ao padrão",
+                        "on_click": "btnCampoPadrao_click"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblMemoria",
+                        "text": "Onde ficam as imagens no treino",
+                        "align": "client",
+                        "hit_test": true,
+                        "tag_string": "train.cache"
+                      }
+                    ]
                   },
                   {
                     "class": "ComboBox",
                     "name": "cbMemoria",
                     "items": "Automático;Memória da GPU;Memória do computador;Arquivo temporário no disco",
                     "item_index": 0,
+                    "on_change": "cbCampo_change",
                     "height": 34,
                     "align": "top",
                     "tag_string": "train.cache"
@@ -401,13 +652,33 @@
                     "margins": [0, 0, 12, 0],
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblSomarLotes",
-                        "text": "Somar lotes",
+                        "class": "Layout",
+                        "name": "lySomarLotesRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.accumulate"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnSomarLotesPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblSomarLotes",
+                            "text": "Somar lotes",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.accumulate"
+                          }
+                        ]
                       },
                       {
                         "class": "NumberBox",
@@ -415,6 +686,7 @@
                         "value": 4,
                         "min": 1,
                         "max": 64,
+                        "on_change": "nbCampo_change",
                         "text": "4",
                         "height": 34,
                         "align": "top",
@@ -429,19 +701,40 @@
                     "align": "client",
                     "children": [
                       {
-                        "class": "Label",
-                        "name": "lblEconomia",
-                        "text": "Economizar memória",
+                        "class": "Layout",
+                        "name": "lyEconomiaRotulo",
                         "height": 22,
                         "align": "top",
-                        "hit_test": true,
-                        "tag_string": "train.save_memory"
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnEconomiaPadrao",
+                            "icon": "fluent:arrow-reset",
+                            "icon_size": 18,
+                            "width": 26,
+                            "align": "right",
+                            "visible": false,
+                            "style": "icon",
+                            "text_color": "primary",
+                            "hint": "Voltar ao padrão",
+                            "on_click": "btnCampoPadrao_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblEconomia",
+                            "text": "Economizar memória",
+                            "align": "client",
+                            "hit_test": true,
+                            "tag_string": "train.save_memory"
+                          }
+                        ]
                       },
                       {
                         "class": "ComboBox",
                         "name": "cbEconomia",
                         "items": "Não;Sim (mais lento)",
                         "item_index": 0,
+                        "on_change": "cbCampo_change",
                         "height": 34,
                         "align": "top",
                         "hint": "Usa menos memória da GPU: cabe um lote maior, mas cada passo demora mais.",
@@ -450,6 +743,21 @@
                     ]
                   }
                 ]
+              },
+              {
+                "class": "Button",
+                "name": "btnTreinoPadroes",
+                "text": "Restaurar os padrões",
+                "icon": "fluent:arrow-reset",
+                "left": 8,
+                "top": 8,
+                "height": 34,
+                "align": "top",
+                "margins": [0, 14, 0, 0],
+                "enabled": false,
+                "style": "outline",
+                "hint": "Volta todos os campos do treino ao padrão da tarefa.",
+                "on_click": "btnTreinoPadroes_click"
               }
             ]
           },

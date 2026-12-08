@@ -15,11 +15,31 @@
         "on_select": "dlgPastaOpcao_select"
       },
       {
-        "class": "Label",
-        "name": "lblOpcao",
-        "text": "Opção (padrão: 0)",
+        "class": "Layout",
+        "name": "lyOpcaoRotulo",
         "height": 22,
-        "align": "top"
+        "align": "top",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnOpcaoPadrao",
+            "icon": "fluent:arrow-reset",
+            "icon_size": 18,
+            "width": 26,
+            "align": "right",
+            "visible": false,
+            "style": "icon",
+            "text_color": "primary",
+            "hint": "Voltar ao padrão",
+            "on_click": "btnOpcaoPadrao_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblOpcao",
+            "text": "Opção (padrão: 0)",
+            "align": "client"
+          }
+        ]
       },
       {
         "class": "Layout",

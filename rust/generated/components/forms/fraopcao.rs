@@ -5,6 +5,8 @@
 pub struct FraOpcao {
     pub form: Form,
     pub dlgPastaOpcao: OpenDialog,
+    pub lyOpcaoRotulo: Layout,
+    pub btnOpcaoPadrao: Button,
     pub lblOpcao: Label,
     pub lyValor: Layout,
     pub btnPastaOpcao: Button,
@@ -21,6 +23,8 @@ pub struct FraOpcao {
 pub struct FraOpcaoComponents {
     pub form: Form,
     pub dlgPastaOpcao: OpenDialog,
+    pub lyOpcaoRotulo: Layout,
+    pub btnOpcaoPadrao: Button,
     pub lblOpcao: Label,
     pub lyValor: Layout,
     pub btnPastaOpcao: Button,
@@ -46,6 +50,8 @@ impl FraOpcao {
         let instance = Self {
             form: Form { id: root },
             dlgPastaOpcao: OpenDialog { id: handles::resolve(ui, root, "dlgPastaOpcao", "OpenDialog", &mut problems) },
+            lyOpcaoRotulo: Layout { id: handles::resolve(ui, root, "lyOpcaoRotulo", "Layout", &mut problems) },
+            btnOpcaoPadrao: Button { id: handles::resolve(ui, root, "btnOpcaoPadrao", "Button", &mut problems) },
             lblOpcao: Label { id: handles::resolve(ui, root, "lblOpcao", "Label", &mut problems) },
             lyValor: Layout { id: handles::resolve(ui, root, "lyValor", "Layout", &mut problems) },
             btnPastaOpcao: Button { id: handles::resolve(ui, root, "btnPastaOpcao", "Button", &mut problems) },
@@ -61,6 +67,8 @@ impl FraOpcao {
         ui.set_form_components(root, Box::new(FraOpcaoComponents {
             form: instance.form,
             dlgPastaOpcao: instance.dlgPastaOpcao,
+            lyOpcaoRotulo: instance.lyOpcaoRotulo,
+            btnOpcaoPadrao: instance.btnOpcaoPadrao,
             lblOpcao: instance.lblOpcao,
             lyValor: instance.lyValor,
             btnPastaOpcao: instance.btnPastaOpcao,
@@ -125,6 +133,7 @@ impl FraOpcao {
     /// O Button deste form com o nome (`None` se não há um Button com ele).
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
+            "btnOpcaoPadrao" => Some(self.btnOpcaoPadrao),
             "btnPastaOpcao" => Some(self.btnPastaOpcao),
             _ => None,
         }
@@ -190,6 +199,7 @@ impl FraOpcao {
     /// O Layout deste form com o nome (`None` se não há um Layout com ele).
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
+            "lyOpcaoRotulo" => Some(self.lyOpcaoRotulo),
             "lyValor" => Some(self.lyValor),
             _ => None,
         }

@@ -251,30 +251,12 @@ impl FraTreino {
         let models = store::models(project.task);
         let labels: Vec<&str> = models.iter().map(|m| m.label).collect();
         self.cbModelo.set_items(ui, &labels);
-        let model = models.iter().position(|m| m.key == project.train.model).unwrap_or(0);
-        self.cbModelo.set_item_index(ui, model as i64);
-        self.nbEpocas.set_value(ui, f64::from(project.train.epochs));
-        self.nbLote.set_value(ui, f64::from(project.train.batch_size));
-        self.nbTaxa.set_value(ui, project.train.lr);
-        let device = store::DEVICES.iter().position(|d| *d == project.train.device).unwrap_or(0);
-        self.cbDispositivo.set_item_index(ui, device as i64);
-        self.cbDesempenho.set_item_index(ui, i64::from(!project.train.auto));
-        self.nbProcessos.set_value(ui, f64::from(project.train.workers));
-        let cache = store::CACHES.iter().position(|c| *c == project.train.cache).unwrap_or(0);
-        self.cbMemoria.set_item_index(ui, cache as i64);
         let sizes: Vec<String> =
             store::IMAGE_SIZES.iter().map(|s| if *s == 0 { "O do modelo".into() } else { format!("{s} px") }).collect();
         self.cbTamanhoImagem.set_items(ui, &sizes);
-        let size = store::IMAGE_SIZES.iter().position(|s| *s == project.train.image_size).unwrap_or(0);
-        self.cbTamanhoImagem.set_item_index(ui, size as i64);
-        self.nbParar.set_value(ui, f64::from(project.train.patience));
-        self.nbValidar.set_value(ui, f64::from(project.train.validate_every));
-        self.cbPrecisao.set_item_index(ui, i64::from(project.train.full_precision));
-        self.nbSomarLotes.set_value(ui, f64::from(project.train.accumulate));
-        self.cbEconomia.set_item_index(ui, i64::from(project.train.save_memory));
+        self.show_settings(ui, &project.train);
 
         self.show_onnx(ui);
-        self.show_performance(ui);
         self.clear_run(ui);
         self.lblEtapa.set_text(ui, "Pronto para treinar.");
         self.show_last_run(ui);
@@ -858,6 +840,7 @@ impl FraTreino {
     pub fn cbDesempenho_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
         let _ = (sender, value);
         self.show_performance(ui);
+        self.mark_changed(ui);
     }
 
     /// As opções do desempenho só aparecem no manual.
@@ -869,11 +852,208 @@ impl FraTreino {
         // O RF-DETR lê as imagens do disco a cada época; a classificação não soma lotes.
         self.lyMemoria.set_visible(ui, manual && classification);
         self.lySomarEconomia.set_visible(ui, manual && !classification);
-        self.gbTreino.set_height(ui, if manual { 520.0 } else { 376.0 });
+        // 48: o Restaurar os padrões embaixo dos campos.
+        self.gbTreino.set_height(ui, if manual { 568.0 } else { 424.0 });
     }
 
     pub fn tmTempo_timer(&mut self, ui: &mut Ui, sender: crate::generated::Timer) {
         let _ = sender;
         self.show_time(ui);
+    }
+
+    /// Os campos do treino na ordem da tela: o rótulo e o botão de voltar ao padrão de cada um.
+    fn fields(&self) -> [(Field, crate::generated::Label, crate::generated::Button); 14] {
+        [
+            (Field::Model, self.lblModelo, self.btnModeloPadrao),
+            (Field::Epochs, self.lblEpocas, self.btnEpocasPadrao),
+            (Field::Lr, self.lblTaxa, self.btnTaxaPadrao),
+            (Field::ImageSize, self.lblTamanhoImagem, self.btnTamanhoImagemPadrao),
+            (Field::Device, self.lblDispositivo, self.btnDispositivoPadrao),
+            (Field::Patience, self.lblParar, self.btnPararPadrao),
+            (Field::ValidateEvery, self.lblValidar, self.btnValidarPadrao),
+            (Field::Auto, self.lblDesempenho, self.btnDesempenhoPadrao),
+            (Field::Precision, self.lblPrecisao, self.btnPrecisaoPadrao),
+            (Field::Batch, self.lblLote, self.btnLotePadrao),
+            (Field::Workers, self.lblProcessos, self.btnProcessosPadrao),
+            (Field::Cache, self.lblMemoria, self.btnMemoriaPadrao),
+            (Field::Accumulate, self.lblSomarLotes, self.btnSomarLotesPadrao),
+            (Field::SaveMemory, self.lblEconomia, self.btnEconomiaPadrao),
+        ]
+    }
+
+    /// Mostra as opções `t` nos campos (o modelo, os números e as listas).
+    fn show_settings(&mut self, ui: &mut Ui, t: &store::TrainSettings) {
+        let models = store::models(session::task());
+        let model = models.iter().position(|m| m.key == t.model).unwrap_or(0);
+        self.cbModelo.set_item_index(ui, model as i64);
+        self.nbEpocas.set_value(ui, f64::from(t.epochs));
+        self.nbLote.set_value(ui, f64::from(t.batch_size));
+        self.nbTaxa.set_value(ui, t.lr);
+        let device = store::DEVICES.iter().position(|d| *d == t.device).unwrap_or(0);
+        self.cbDispositivo.set_item_index(ui, device as i64);
+        self.cbDesempenho.set_item_index(ui, i64::from(!t.auto));
+        self.nbProcessos.set_value(ui, f64::from(t.workers));
+        let cache = store::CACHES.iter().position(|c| *c == t.cache).unwrap_or(0);
+        self.cbMemoria.set_item_index(ui, cache as i64);
+        let size = store::IMAGE_SIZES.iter().position(|s| *s == t.image_size).unwrap_or(0);
+        self.cbTamanhoImagem.set_item_index(ui, size as i64);
+        self.nbParar.set_value(ui, f64::from(t.patience));
+        self.nbValidar.set_value(ui, f64::from(t.validate_every));
+        self.cbPrecisao.set_item_index(ui, i64::from(t.full_precision));
+        self.nbSomarLotes.set_value(ui, f64::from(t.accumulate));
+        self.cbEconomia.set_item_index(ui, i64::from(t.save_memory));
+        self.show_performance(ui);
+        self.mark_changed(ui);
+    }
+
+    /// Marca os campos fora do padrão da tarefa: o rótulo em destaque e o botão de voltar ao
+    /// padrão (a dica diz qual é). O Restaurar os padrões só fica ligado com algum fora.
+    fn mark_changed(&mut self, ui: &mut Ui) {
+        let task = session::task();
+        let now = self.read_settings(ui);
+        let defaults = store::TrainSettings::defaults(task);
+        let mut any = false;
+        for (field, label, button) in self.fields() {
+            let changed = field.differs(&now, &defaults);
+            any |= changed;
+            label.set_text_color(ui, handles::ColorRef::token(if changed { "primary" } else { "text" }));
+            label.set_font_weight(ui, changed.then_some(FontWeight::SemiBold));
+            button.set_visible(ui, changed);
+            button.set_hint(ui, format!("Voltar ao padrão: {}", field.text(&defaults, task)));
+        }
+        self.btnTreinoPadroes.set_enabled(ui, any);
+    }
+
+    pub fn btnCampoPadrao_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let Some((field, _, _)) = self.fields().into_iter().find(|(_, _, b)| b.id == sender.id) else { return };
+        let mut settings = self.read_settings(ui);
+        field.restore(&mut settings, &store::TrainSettings::defaults(session::task()));
+        self.show_settings(ui, &settings);
+    }
+
+    pub fn cbCampo_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
+        let _ = (sender, value);
+        self.mark_changed(ui);
+    }
+
+    pub fn nbCampo_change(&mut self, ui: &mut Ui, sender: crate::generated::NumberBox, value: f64) {
+        let _ = (sender, value);
+        self.mark_changed(ui);
+    }
+
+    pub fn btnTreinoPadroes_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.show_settings(ui, &store::TrainSettings::defaults(session::task()));
+    }
+}
+
+/// Um campo da aba Treino, para comparar com o padrão e voltar a ele.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Model,
+    Epochs,
+    Lr,
+    ImageSize,
+    Device,
+    Patience,
+    ValidateEvery,
+    Auto,
+    Precision,
+    Batch,
+    Workers,
+    Cache,
+    Accumulate,
+    SaveMemory,
+}
+
+impl Field {
+    pub const ALL: [Field; 14] = [
+        Field::Model,
+        Field::Epochs,
+        Field::Lr,
+        Field::ImageSize,
+        Field::Device,
+        Field::Patience,
+        Field::ValidateEvery,
+        Field::Auto,
+        Field::Precision,
+        Field::Batch,
+        Field::Workers,
+        Field::Cache,
+        Field::Accumulate,
+        Field::SaveMemory,
+    ];
+
+    /// O campo em `a` é diferente do de `b` (a taxa, com folga para o arredondamento da tela).
+    pub fn differs(self, a: &store::TrainSettings, b: &store::TrainSettings) -> bool {
+        match self {
+            Field::Model => a.model != b.model,
+            Field::Epochs => a.epochs != b.epochs,
+            Field::Lr => (a.lr - b.lr).abs() > b.lr.abs() * 1e-6,
+            Field::ImageSize => a.image_size != b.image_size,
+            Field::Device => a.device != b.device,
+            Field::Patience => a.patience != b.patience,
+            Field::ValidateEvery => a.validate_every != b.validate_every,
+            Field::Auto => a.auto != b.auto,
+            Field::Precision => a.full_precision != b.full_precision,
+            Field::Batch => a.batch_size != b.batch_size,
+            Field::Workers => a.workers != b.workers,
+            Field::Cache => a.cache != b.cache,
+            Field::Accumulate => a.accumulate != b.accumulate,
+            Field::SaveMemory => a.save_memory != b.save_memory,
+        }
+    }
+
+    /// Copia o campo de `from` para `to`.
+    pub fn restore(self, to: &mut store::TrainSettings, from: &store::TrainSettings) {
+        match self {
+            Field::Model => to.model = from.model.clone(),
+            Field::Epochs => to.epochs = from.epochs,
+            Field::Lr => to.lr = from.lr,
+            Field::ImageSize => to.image_size = from.image_size,
+            Field::Device => to.device = from.device.clone(),
+            Field::Patience => to.patience = from.patience,
+            Field::ValidateEvery => to.validate_every = from.validate_every,
+            Field::Auto => to.auto = from.auto,
+            Field::Precision => to.full_precision = from.full_precision,
+            Field::Batch => to.batch_size = from.batch_size,
+            Field::Workers => to.workers = from.workers,
+            Field::Cache => to.cache = from.cache.clone(),
+            Field::Accumulate => to.accumulate = from.accumulate,
+            Field::SaveMemory => to.save_memory = from.save_memory,
+        }
+    }
+
+    /// O valor do campo como a tela mostra ("30", "0,0005", "Automático").
+    pub fn text(self, t: &store::TrainSettings, task: Task) -> String {
+        let yes_no = |b: bool| if b { "Sim" } else { "Não" }.to_string();
+        match self {
+            Field::Model => store::models(task).iter().find(|m| m.key == t.model).map_or(t.model.clone(), |m| m.label.to_string()),
+            Field::Epochs => t.epochs.to_string(),
+            Field::Lr => {
+                let text = format!("{:.7}", t.lr);
+                text.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
+            }
+            Field::ImageSize => if t.image_size == 0 { "o do modelo".into() } else { format!("{} px", t.image_size) },
+            Field::Device => match t.device.as_str() {
+                "gpu" => "GPU".into(),
+                "cpu" => "CPU".into(),
+                _ => "Automático".into(),
+            },
+            Field::Patience => t.patience.to_string(),
+            Field::ValidateEvery => t.validate_every.to_string(),
+            Field::Auto => if t.auto { "Automático".into() } else { "Manual".into() },
+            Field::Precision => if t.full_precision { "32 bits".into() } else { "16 bits".into() },
+            Field::Batch => t.batch_size.to_string(),
+            Field::Workers => t.workers.to_string(),
+            Field::Cache => match t.cache.as_str() {
+                "gpu" => "Memória da GPU".into(),
+                "ram" => "Memória do computador".into(),
+                "disk" => "Arquivo temporário no disco".into(),
+                _ => "Automático".into(),
+            },
+            Field::Accumulate => t.accumulate.to_string(),
+            Field::SaveMemory => yes_no(t.save_memory),
+        }
     }
 }

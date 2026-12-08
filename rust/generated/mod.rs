@@ -152,7 +152,11 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraCopias.chkPretoBranco_change", aylis::prelude::instances::form_handler(FraCopias::chkPretoBranco_change));
     ui.register_handler("fraCopias.btnOutraImagem_click", aylis::prelude::instances::form_handler(FraCopias::btnOutraImagem_click));
     ui.register_form_class("fraTreino", FraTreino::bind);
+    ui.register_handler("fraTreino.btnCampoPadrao_click", aylis::prelude::instances::form_handler(FraTreino::btnCampoPadrao_click));
+    ui.register_handler("fraTreino.cbCampo_change", aylis::prelude::instances::form_handler(FraTreino::cbCampo_change));
+    ui.register_handler("fraTreino.nbCampo_change", aylis::prelude::instances::form_handler(FraTreino::nbCampo_change));
     ui.register_handler("fraTreino.cbDesempenho_change", aylis::prelude::instances::form_handler(FraTreino::cbDesempenho_change));
+    ui.register_handler("fraTreino.btnTreinoPadroes_click", aylis::prelude::instances::form_handler(FraTreino::btnTreinoPadroes_click));
     ui.register_handler("fraTreino.btnTreinar_click", aylis::prelude::instances::form_handler(FraTreino::btnTreinar_click));
     ui.register_handler("fraTreino.btnParar_click", aylis::prelude::instances::form_handler(FraTreino::btnParar_click));
     ui.register_handler("fraTreino.btnAbrirPasta_click", aylis::prelude::instances::form_handler(FraTreino::btnAbrirPasta_click));
@@ -172,6 +176,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("fraZoom", FraZoom::bind);
     ui.register_form_class("fraOpcao", FraOpcao::bind);
     ui.register_handler("fraOpcao.dlgPastaOpcao_select", aylis::prelude::instances::form_handler(FraOpcao::dlgPastaOpcao_select));
+    ui.register_handler("fraOpcao.btnOpcaoPadrao_click", aylis::prelude::instances::form_handler(FraOpcao::btnOpcaoPadrao_click));
     ui.register_handler("fraOpcao.btnPastaOpcao_click", aylis::prelude::instances::form_handler(FraOpcao::btnPastaOpcao_click));
     ui.register_handler("fraOpcao.chkValor_change", aylis::prelude::instances::form_handler(FraOpcao::chkValor_change));
     ui.register_handler("fraOpcao.cbValor_change", aylis::prelude::instances::form_handler(FraOpcao::cbValor_change));

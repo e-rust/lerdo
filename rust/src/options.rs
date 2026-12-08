@@ -743,6 +743,21 @@ pub fn label_with_default(spec: &Spec, task: Task) -> String {
     format!("{} (padrão: {})", spec.label, text(spec, &get(&Advanced::defaults(task), spec.key)))
 }
 
+/// O valor `value` da opção é diferente do padrão da tarefa (os números com folga para o
+/// arredondamento da tela).
+pub fn is_changed(spec: &Spec, task: Task, value: &Value) -> bool {
+    let default = get(&Advanced::defaults(task), spec.key);
+    match (value.as_f64(), default.as_f64()) {
+        (Some(a), Some(b)) => (a - b).abs() > 1e-9_f64.max(b.abs() * 1e-6),
+        _ => *value != default,
+    }
+}
+
+/// As opções da tarefa que estão fora do padrão.
+pub fn changed(advanced: &Advanced, task: Task) -> Vec<&'static Spec> {
+    for_task(task).into_iter().filter(|s| is_changed(s, task, &get(advanced, s.key))).collect()
+}
+
 /// Confere e ajusta um valor para a opção (números presos na faixa; escolhas e tipos conferidos).
 pub fn check(spec: &Spec, value: &Value) -> Result<Value, String> {
     let wrong = || format!("Valor inválido para {} ({}): {value}", spec.key, spec.label);

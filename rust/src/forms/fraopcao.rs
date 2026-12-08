@@ -17,6 +17,8 @@ use crate::{runs, session};
 #[derive(Default)]
 pub struct Data {
     spec: Option<&'static Spec>,
+    /// A tarefa do projeto (dá o padrão da opção).
+    task: Option<crate::store::Task>,
     /// As escolhas do ComboBox (o valor gravado de cada item).
     choices: Vec<String>,
 }
@@ -32,7 +34,9 @@ impl FraOpcao {
     /// Mostra a opção `spec` com o valor `value` (a tarefa dá o padrão do rótulo).
     pub fn setup(&mut self, ui: &mut Ui, spec: &'static Spec, task: crate::store::Task, value: &Value) {
         self.data.spec = Some(spec);
+        self.data.task = Some(task);
         self.lblOpcao.set_text(ui, options::label_with_default(spec, task));
+        self.mark(ui, value);
         // A chave da ajuda: o modo de ajuda acha a opção por qualquer ponto do frame.
         self.form.set_tag_string(ui, format!("option:{}", spec.key));
         self.lblOpcao.set_hint(ui, spec.hint);
@@ -97,8 +101,32 @@ impl FraOpcao {
         self.cbValor.set_item_index(ui, index as i64);
     }
 
+    /// Marca a opção fora do padrão: o nome em destaque e o botão de voltar ao padrão.
+    fn mark(&mut self, ui: &mut Ui, value: &Value) {
+        let (Some(spec), Some(task)) = (self.data.spec, self.data.task) else { return };
+        let changed = options::is_changed(spec, task, value);
+        self.lblOpcao.set_text_color(ui, handles::ColorRef::token(if changed { "primary" } else { "text" }));
+        self.lblOpcao.set_font_weight(ui, changed.then_some(FontWeight::SemiBold));
+        self.btnOpcaoPadrao.set_visible(ui, changed);
+        let default = options::get(&crate::store::Advanced::defaults(task), spec.key);
+        self.btnOpcaoPadrao.set_hint(ui, format!("Voltar ao padrão: {}", options::text(spec, &default)));
+    }
+
+    /// Grava o valor e acerta a marca dele e o Restaurar os padrões da aba.
+    fn save(&mut self, ui: &mut Ui, value: Value) -> Result<(), String> {
+        let result = self.store(value);
+        let current = self.data.spec.map(|s| options::get(&session::project().train.advanced, s.key));
+        if let Some(current) = current {
+            self.mark(ui, &current);
+        }
+        if let Some(page) = crate::generated::FraAvancado::components(ui).map(|c| c.form.id) {
+            ui.with_form(page, |f: &mut crate::generated::FraAvancado, ui| f.update_buttons(ui));
+        }
+        result
+    }
+
     /// Confere e grava o valor novo (igual ao gravado: nada a fazer).
-    fn save(&mut self, value: Value) -> Result<(), String> {
+    fn store(&mut self, value: Value) -> Result<(), String> {
         let Some(spec) = self.data.spec else { return Ok(()) };
         let value = options::check(spec, &value)?;
         let project = session::project();
@@ -121,7 +149,7 @@ impl FraOpcao {
         let _ = sender;
         let Some(path) = value.into_iter().next() else { return Ok(()) };
         self.edtValor.set_text(ui, path.clone());
-        self.save(json!(path))
+        self.save(ui, json!(path))
     }
 
     pub fn btnPastaOpcao_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
@@ -130,29 +158,39 @@ impl FraOpcao {
     }
 
     pub fn chkValor_change(&mut self, ui: &mut Ui, sender: crate::generated::CheckBox, value: bool) -> Result<(), String> {
-        let _ = (ui, sender);
-        self.save(json!(value))
+        let _ = sender;
+        self.save(ui, json!(value))
     }
 
     pub fn cbValor_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) -> Result<(), String> {
         let _ = (sender, value);
         let index = usize::try_from(self.cbValor.item_index(ui)).unwrap_or(0);
         let Some(choice) = self.data.choices.get(index).cloned() else { return Ok(()) };
-        self.save(json!(choice))
+        self.save(ui, json!(choice))
     }
 
     /// Um texto ou uma pasta: gravado só quando vale (enquanto digita, a pasta pode não existir).
     pub fn edtValor_change(&mut self, ui: &mut Ui, sender: crate::generated::Edit, value: String) {
         let _ = sender;
         let hint = self.data.spec.map_or("", |s| s.hint);
-        match self.save(json!(value)) {
+        match self.save(ui, json!(value)) {
             Ok(()) => self.edtValor.set_hint(ui, hint),
             Err(e) => self.edtValor.set_hint(ui, format!("{e}\n\n{hint}")),
         }
     }
 
     pub fn nbValor_change(&mut self, ui: &mut Ui, sender: crate::generated::NumberBox, value: f64) -> Result<(), String> {
-        let _ = (ui, sender);
-        self.save(json!(value))
+        let _ = sender;
+        self.save(ui, json!(value))
+    }
+
+    /// Volta a opção ao padrão da tarefa: grava e mostra o valor no controle.
+    pub fn btnOpcaoPadrao_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let (Some(spec), Some(task)) = (self.data.spec, self.data.task) else { return Ok(()) };
+        let default = options::get(&crate::store::Advanced::defaults(task), spec.key);
+        self.save(ui, default.clone())?;
+        self.setup(ui, spec, task, &default);
+        Ok(())
     }
 }

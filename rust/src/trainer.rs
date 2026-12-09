@@ -29,6 +29,8 @@ const FILES: &[(&str, &str)] = &[
     ("segment.py", include_str!("../../trainer/lerdo_trainer/segment.py")),
     ("similarity.py", include_str!("../../trainer/lerdo_trainer/similarity.py")),
     ("suggest.py", include_str!("../../trainer/lerdo_trainer/suggest.py")),
+    ("tabdata.py", include_str!("../../trainer/lerdo_trainer/tabdata.py")),
+    ("tabonnx.py", include_str!("../../trainer/lerdo_trainer/tabonnx.py")),
     ("watch.py", include_str!("../../trainer/lerdo_trainer/watch.py")),
     ("pose.py", include_str!("../../trainer/lerdo_trainer/pose.py")),
     ("motion.py", include_str!("../../trainer/lerdo_trainer/motion.py")),

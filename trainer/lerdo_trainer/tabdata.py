@@ -1,0 +1,546 @@
+"""As tabelas: ler (CSV, Excel, Parquet, SQLite), descobrir o tipo de cada coluna, o resumo e os
+avisos da aba Dados, a marca dos dados e o preparo comum dos modelos de tabela.
+
+A fonte é um dicionário (o `source` do job):
+
+- `path`: o arquivo (`.csv`, `.txt`, `.tsv`, `.xlsx`, `.xlsm`, `.parquet`, `.sqlite`, `.sqlite3`, `.db`);
+- `sheet`: no Excel, a aba (vazio: a primeira);
+- `table` ou `query`: no SQLite, a tabela (ou visão) ou uma consulta `SELECT`.
+
+Os tipos das colunas:
+
+- `number`: entra como número (float), com os vazios preenchidos;
+- `category`: entra como texto; as categorias raras e as novas viram "outras" (todas as colunas do
+  one-hot em zero);
+- `date`: não entra no preparo (serve para separar a validação e para as séries no tempo);
+- `text`: texto livre, fica de fora nesta versão;
+- `id`: identificador (um valor por linha), fica de fora.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import re
+import sqlite3
+import unicodedata
+from pathlib import Path
+from urllib.parse import quote
+
+import numpy as np
+import pandas as pd
+
+KINDS = ("number", "category", "date", "text", "id")
+CSV_EXT = {".csv", ".txt", ".tsv"}
+EXCEL_EXT = {".xlsx", ".xlsm"}
+PARQUET_EXT = {".parquet", ".pq"}
+SQLITE_EXT = {".sqlite", ".sqlite3", ".db"}
+EXTENSIONS = CSV_EXT | EXCEL_EXT | PARQUET_EXT | SQLITE_EXT
+
+# O vazio de uma categoria: o ONNX não tem "vazio" num texto, então ele vira esta categoria.
+EMPTY = ""
+ID_NAMES = re.compile(r"(^|[_\s])(id|cod|codigo|código|uuid|guid|chave|key)([_\s]|$)", re.IGNORECASE)
+
+
+# ---------------------------------------------------------------- ler
+
+
+def kind_of_file(path: str | Path) -> str:
+    ext = Path(path).suffix.lower()
+    if ext in CSV_EXT:
+        return "csv"
+    if ext in EXCEL_EXT:
+        return "excel"
+    if ext in PARQUET_EXT:
+        return "parquet"
+    if ext in SQLITE_EXT:
+        return "sqlite"
+    raise ValueError(
+        f"O Lerdo não lê arquivos {ext or 'sem extensão'}: use CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db)."
+    )
+
+
+def read_table(source: dict, max_rows: int | None = None) -> pd.DataFrame:
+    """A tabela inteira (ou as primeiras `max_rows` linhas)."""
+    path = Path(source["path"])
+    if not path.is_file():
+        raise FileNotFoundError(f"Não achei o arquivo {path}.")
+    kind = kind_of_file(path)
+    if kind == "csv":
+        df = _read_csv(path, max_rows)
+    elif kind == "excel":
+        sheet = source.get("sheet") or 0
+        df = pd.read_excel(path, sheet_name=sheet, nrows=max_rows, engine="openpyxl")
+    elif kind == "parquet":
+        df = pd.read_parquet(path)
+        if max_rows is not None:
+            df = df.head(max_rows)
+    else:
+        df = _read_sqlite(path, source, max_rows)
+    df.columns = _unique_names([str(c).strip() or f"coluna {i + 1}" for i, c in enumerate(df.columns)])
+    return df.reset_index(drop=True)
+
+
+def sheets(path: str | Path) -> list[str]:
+    """As abas de um Excel."""
+    from openpyxl import load_workbook
+
+    book = load_workbook(path, read_only=True)
+    try:
+        return list(book.sheetnames)
+    finally:
+        book.close()
+
+
+def connect_readonly(path: str | Path) -> sqlite3.Connection:
+    """O banco aberto só para leitura: nem uma consulta com DELETE consegue mudar o arquivo."""
+    uri = "file:" + quote(Path(path).resolve().as_posix(), safe="/:") + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True)
+    con.execute("PRAGMA query_only = ON")
+    return con
+
+
+def sqlite_tables(path: str | Path) -> list[dict]:
+    """As tabelas e as visões do banco, com o número de linhas das tabelas."""
+    con = connect_readonly(path)
+    try:
+        rows = con.execute(
+            "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        ).fetchall()
+        out = []
+        for name, kind in rows:
+            count = None
+            if kind == "table":
+                count = con.execute(f"SELECT COUNT(*) FROM {_quote_ident(name)}").fetchone()[0]
+            out.append({"name": name, "kind": "view" if kind == "view" else "table", "rows": count})
+        return out
+    finally:
+        con.close()
+
+
+def _read_sqlite(path: Path, source: dict, max_rows: int | None) -> pd.DataFrame:
+    query = (source.get("query") or "").strip().rstrip(";").strip()
+    table = (source.get("table") or "").strip()
+    if not query and not table:
+        names = [t["name"] for t in sqlite_tables(path)]
+        if len(names) != 1:
+            raise ValueError("Escolha a tabela do banco (ou escreva uma consulta).")
+        table = names[0]
+    sql = query or f"SELECT * FROM {_quote_ident(table)}"
+    if max_rows is not None:
+        sql = f"SELECT * FROM ({sql}) LIMIT {int(max_rows)}"
+    con = connect_readonly(path)
+    try:
+        return pd.read_sql_query(sql, con)
+    except (sqlite3.Error, pd.errors.DatabaseError) as e:
+        text = str(e).lower()
+        if "readonly" in text or "query_only" in text or "read-only" in text:
+            raise ValueError("O Lerdo só lê o banco: a consulta tem que ser um SELECT.") from e
+        raise ValueError(f"A consulta não rodou no banco: {e}") from e
+    finally:
+        con.close()
+
+
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _read_csv(path: Path, max_rows: int | None) -> pd.DataFrame:
+    raw = path.read_bytes()[:256 * 1024]
+    encoding = _encoding(raw)
+    sample = raw.decode(encoding, errors="replace")
+    sep = _separator(sample, path.suffix.lower())
+    # O CSV do Excel brasileiro: ponto e vírgula entre as colunas e vírgula nos decimais.
+    decimal = "," if sep == ";" and re.search(r"\d,\d", sample) else "."
+    return pd.read_csv(path, sep=sep, decimal=decimal, encoding=encoding, nrows=max_rows, low_memory=False)
+
+
+def _encoding(raw: bytes) -> str:
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            raw.decode(encoding)
+            return encoding
+        except UnicodeDecodeError as e:
+            # O corte do pedaço lido pode partir um caractere no fim: isso não conta.
+            if encoding == "utf-8-sig" and e.start >= len(raw) - 3:
+                return encoding
+    return "latin-1"
+
+
+def _separator(sample: str, ext: str) -> str:
+    if ext == ".tsv":
+        return "\t"
+    lines = [line for line in sample.splitlines()[:50] if line.strip()]
+    try:
+        return csv.Sniffer().sniff("\n".join(lines), delimiters=",;\t|").delimiter
+    except csv.Error:
+        counts = {s: sum(line.count(s) for line in lines) for s in ",;\t|"}
+        return max(counts, key=counts.get) if any(counts.values()) else ","
+
+
+def _unique_names(names: list[str]) -> list[str]:
+    seen: dict[str, int] = {}
+    out = []
+    for name in names:
+        if name in seen:
+            seen[name] += 1
+            name = f"{name} ({seen[name]})"
+        seen.setdefault(name, 1)
+        out.append(name)
+    return out
+
+
+# ---------------------------------------------------------------- tipos
+
+
+def detect_kinds(df: pd.DataFrame) -> dict[str, str]:
+    return {col: detect_kind(df[col], col) for col in df.columns}
+
+
+def detect_kind(s: pd.Series, name: str = "") -> str:
+    values = s.dropna()
+    n = len(values)
+    if n == 0:
+        return "category"
+    if pd.api.types.is_bool_dtype(s):
+        return "category"
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return "date"
+    distinct = values.nunique()
+    unique_ratio = distinct / n
+    if pd.api.types.is_numeric_dtype(s):
+        integer = pd.api.types.is_integer_dtype(s) or bool(np.all(np.mod(values, 1) == 0))
+        if integer and n >= 20 and distinct == n and (ID_NAMES.search(name) or _is_sequence(values)):
+            return "id"
+        return "number"
+    text = values.astype(str).str.strip()
+    if _numbers_ratio(text) >= 0.95:
+        return "number"
+    if _dates_ratio(text) >= 0.9:
+        return "date"
+    length = text.str.len().mean()
+    if n >= 20 and unique_ratio > 0.95:
+        return "text" if length > 40 else "id"
+    if length > 60 or (n >= 50 and unique_ratio > 0.5):
+        return "text"
+    return "category"
+
+
+def _is_sequence(values: pd.Series) -> bool:
+    diffs = np.diff(np.sort(values.to_numpy(dtype=float)))
+    return len(diffs) > 0 and bool(np.all(diffs == 1))
+
+
+def _numbers_ratio(text: pd.Series) -> float:
+    return float(to_number(text).notna().mean())
+
+
+def _dates_ratio(text: pd.Series) -> float:
+    sample = text.head(200)
+    if not sample.str.contains(r"\d", regex=True).all():
+        return 0.0
+    if sample.str.fullmatch(r"[+-]?\d+([.,]\d+)?").any():
+        return 0.0  # números soltos (anos, códigos) não são datas
+    return float(to_date(sample).notna().mean())
+
+
+def to_number(s: pd.Series) -> pd.Series:
+    """A coluna como número; aceita a vírgula decimal ("1,5") e o milhar com ponto ("1.234,5")."""
+    if pd.api.types.is_bool_dtype(s):
+        return s.astype(float)
+    if pd.api.types.is_numeric_dtype(s):
+        return s.astype(float)
+    text = s.astype("string").str.strip()
+    plain = pd.to_numeric(text, errors="coerce")
+    comma = text.str.contains(",", regex=False, na=False)
+    if comma.any():
+        br = text.where(comma).str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+        plain = plain.where(~comma, pd.to_numeric(br, errors="coerce"))
+    return plain.astype(float)
+
+
+def to_date(s: pd.Series) -> pd.Series:
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return s
+    text = s.astype("string").str.strip()
+    iso = pd.to_datetime(text, errors="coerce", format="ISO8601")
+    if iso.notna().mean() >= 0.9:
+        return iso
+    return pd.to_datetime(text, errors="coerce", dayfirst=True, format="mixed")
+
+
+def to_category(s: pd.Series) -> pd.Series:
+    """A coluna como texto, com o vazio como a categoria `EMPTY` (o mesmo que o ONNX recebe)."""
+    text = s.astype("string")
+    if pd.api.types.is_float_dtype(s):
+        # 1.0 e 1 são a mesma categoria
+        text = s.map(lambda v: "" if pd.isna(v) else (str(int(v)) if float(v).is_integer() else str(v))).astype("string")
+    return text.fillna(EMPTY).str.strip().astype(object)
+
+
+def problem_type(s: pd.Series, kind: str | None = None) -> str:
+    """O que prever numa coluna: `category` (uma categoria) ou `number` (um número)."""
+    kind = kind or detect_kind(s)
+    if kind != "number":
+        return "category"
+    values = to_number(s).dropna()
+    if len(values) and np.all(np.mod(values, 1) == 0) and values.nunique() <= 10:
+        return "category"  # 0/1, notas de 1 a 5
+    return "number"
+
+
+# ---------------------------------------------------------------- o resumo e os avisos
+
+
+def summary(df: pd.DataFrame, kinds: dict[str, str]) -> list[dict]:
+    out = []
+    for col in df.columns:
+        s = df[col]
+        kind = kinds.get(col, "category")
+        item = {
+            "name": col,
+            "kind": kind,
+            "missing": int(s.isna().sum() + (s.astype("string").str.strip() == "").sum()),
+            "distinct": int(s.nunique(dropna=True)),
+        }
+        if kind == "number":
+            values = to_number(s).dropna()
+            if len(values):
+                item.update(min=float(values.min()), max=float(values.max()), mean=float(values.mean()))
+        elif kind == "date":
+            values = to_date(s).dropna()
+            if len(values):
+                item.update(min=values.min().isoformat(), max=values.max().isoformat())
+        elif kind == "category":
+            top = to_category(s).value_counts().head(5)
+            item["top"] = [{"value": str(v), "count": int(c)} for v, c in top.items()]
+        out.append(item)
+    return out
+
+
+def warnings(df: pd.DataFrame, kinds: dict[str, str], target: str | None = None) -> list[dict]:
+    """O que pode atrapalhar o treino, uma frase por aviso."""
+    out = []
+    rows = len(df)
+    if rows == 0:
+        return [{"code": "empty", "column": None, "message": "A tabela não tem nenhuma linha."}]
+    for col in df.columns:
+        s = df[col]
+        empty = float(s.isna().mean())
+        if empty >= 0.5:
+            out.append({"code": "mostly_empty", "column": col,
+                         "message": f"\"{col}\" está {round(empty * 100)}% vazia."})
+        if col == target:
+            continue
+        if kinds.get(col) == "id":
+            out.append({"code": "id", "column": col,
+                        "message": f"\"{col}\" parece um identificador (um valor por linha) e fica fora do treino."})
+        elif s.nunique(dropna=False) <= 1:
+            out.append({"code": "constant", "column": col,
+                        "message": f"\"{col}\" tem o mesmo valor em todas as linhas e não ajuda o modelo."})
+    if target and target in df.columns:
+        out.extend(_target_warnings(df, kinds, target))
+    return out
+
+
+def _target_warnings(df: pd.DataFrame, kinds: dict[str, str], target: str) -> list[dict]:
+    out = []
+    y = df[target]
+    known = y.notna()
+    if known.sum() < len(df):
+        out.append({"code": "target_missing", "column": target,
+                    "message": f"{int((~known).sum())} linhas estão sem \"{target}\" e ficam fora do treino."})
+    kind = problem_type(y, kinds.get(target))
+    if kind == "category":
+        counts = to_category(y[known]).value_counts()
+        if len(counts) >= 2 and counts.iloc[-1] / counts.sum() < 0.05:
+            out.append({"code": "imbalance", "column": target,
+                        "message": f"A classe \"{counts.index[-1]}\" tem só {int(counts.iloc[-1])} linhas "
+                                   f"({counts.iloc[-1] / counts.sum():.1%}): o equilíbrio das classes ajuda."})
+        if len(counts) < 2:
+            out.append({"code": "one_class", "column": target,
+                        "message": f"\"{target}\" tem uma só categoria: não há o que prever."})
+    for col in df.columns:
+        if col == target or kinds.get(col) not in ("number", "category"):
+            continue
+        if _leaks(df[col][known], y[known], kinds[col], kind):
+            out.append({"code": "leak", "column": col,
+                        "message": f"\"{col}\" quase entrega \"{target}\": confira se ela existe antes da resposta "
+                                   f"(senão o acerto no teste será bem pior que no treino)."})
+    return out
+
+
+def _leaks(x: pd.Series, y: pd.Series, xkind: str, ykind: str) -> bool:
+    if len(x) < 30:
+        return False
+    if xkind == "number" and ykind == "number":
+        a, b = to_number(x), to_number(y)
+        ok = a.notna() & b.notna()
+        if ok.sum() < 30 or a[ok].std() == 0 or b[ok].std() == 0:
+            return False
+        return abs(float(np.corrcoef(a[ok], b[ok])[0, 1])) > 0.98
+    if xkind == "category" and ykind == "category":
+        xs, ys = to_category(x), to_category(y)
+        if xs.nunique() > len(xs) * 0.5 or xs.nunique() < ys.nunique():
+            return False
+        majority = pd.crosstab(xs, ys).max(axis=1).sum()
+        return majority / len(xs) > 0.99
+    return False
+
+
+# ---------------------------------------------------------------- a marca dos dados
+
+
+def fingerprint(df: pd.DataFrame) -> dict:
+    """As linhas e um hash do conteúdo: dois treinos com a mesma marca viram os mesmos dados."""
+    digest = hashlib.sha256()
+    digest.update("\x1f".join(map(str, df.columns)).encode("utf-8"))
+    if len(df):
+        hashed = pd.util.hash_pandas_object(df.astype("string"), index=False).to_numpy()
+        digest.update(hashed.tobytes())
+    return {"rows": int(len(df)), "columns": int(df.shape[1]), "hash": digest.hexdigest()[:16]}
+
+
+# ---------------------------------------------------------------- o preparo
+
+
+def features(kinds: dict[str, str], target: str | None = None, ignored: list[str] | None = None) -> list[str]:
+    """As colunas que entram no modelo, na ordem da tabela."""
+    skip = set(ignored or [])
+    return [c for c, k in kinds.items() if k in ("number", "category") and c != target and c not in skip]
+
+
+def model_frame(df: pd.DataFrame, columns: list[str], kinds: dict[str, str]) -> pd.DataFrame:
+    """As colunas no formato do preparo (e do ONNX): números em float, categorias em texto."""
+    out = {}
+    for col in columns:
+        out[col] = to_number(df[col]) if kinds[col] == "number" else to_category(df[col])
+    return pd.DataFrame(out, index=df.index)
+
+
+def frequent_categories(x: pd.DataFrame, kinds: dict[str, str], rare: float = 0.01) -> dict[str, list[str]]:
+    """As categorias que ficam (as do treino com pelo menos `rare` das linhas); as outras viram "outras"."""
+    out = {}
+    for col in x.columns:
+        if kinds[col] != "category":
+            continue
+        share = x[col].value_counts(normalize=True)
+        keep = sorted(str(v) for v, f in share.items() if f >= rare)
+        out[col] = keep or sorted(str(v) for v in share.index[:1])
+    return out
+
+
+def build_preprocessor(x_train: pd.DataFrame, kinds: dict[str, str], scale: str = "standard",
+                       impute: str = "median", rare: float = 0.01):
+    """O `ColumnTransformer` do preparo, aprendido só no treino (o `fit` fica com quem chama).
+
+    - números: os vazios pela mediana, a média ou zero; a escala padronizada, de 0 a 1 ou nenhuma;
+    - categorias: o one-hot das categorias frequentes do treino; as raras e as novas ficam com
+      todas as colunas em zero ("outras").
+
+    As árvores (LightGBM, XGBoost) usam `scale="none"`: elas não precisam da escala, e a conta da
+    escala em float32 no ONNX (float64 no Python) muda um pouco o valor e põe uma linha do outro lado
+    de um corte de árvore. A escala é das redes e dos modelos de distância (grupos, PCA).
+    """
+    from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, StandardScaler
+
+    numbers = [c for c in x_train.columns if kinds[c] == "number"]
+    categories = [c for c in x_train.columns if kinds[c] == "category"]
+    parts = []
+    if numbers:
+        if impute == "zero":
+            imputer = SimpleImputer(strategy="constant", fill_value=0.0, keep_empty_features=True)
+        else:
+            imputer = SimpleImputer(strategy=impute if impute in ("mean", "median") else "median",
+                                    keep_empty_features=True)
+        steps = [("vazios", imputer)]
+        if scale == "standard":
+            steps.append(("escala", StandardScaler()))
+        elif scale == "minmax":
+            steps.append(("escala", MinMaxScaler()))
+        parts.append(("numeros", Pipeline(steps), numbers))
+    if categories:
+        frequent = frequent_categories(x_train[categories], kinds, rare)
+        parts.append(("categorias", OneHotEncoder(categories=[frequent[c] for c in categories],
+                                                  handle_unknown="ignore", sparse_output=False,
+                                                  dtype=np.float32), categories))
+    if not parts:
+        raise ValueError("Nenhuma coluna de número ou de categoria para o modelo.")
+    return ColumnTransformer(parts, remainder="drop", verbose_feature_names_out=False)
+
+
+# ---------------------------------------------------------------- o inspect
+
+
+def inspect(job: dict) -> dict:
+    """O que a aba Dados mostra: as colunas, os tipos, o resumo, os avisos, a prévia e a marca."""
+    source = job["source"]
+    path = Path(source["path"])
+    kind = kind_of_file(path)
+    info: dict = {"format": kind}
+    if kind == "sqlite":
+        info["tables"] = sqlite_tables(path)
+        if not (source.get("table") or source.get("query")) and len(info["tables"]) != 1:
+            return info  # a tela pede a tabela antes de ler
+    if kind == "excel":
+        info["sheets"] = sheets(path)
+    df = read_table(source)
+    kinds = detect_kinds(df)
+    kinds.update({c: k for c, k in (job.get("kinds") or {}).items() if c in kinds and k in KINDS})
+    target = job.get("target") or None
+    if target is not None and target not in df.columns:
+        raise ValueError(f"A tabela não tem a coluna \"{target}\".")
+    preview = int(job.get("preview", 50))
+    head = df.head(preview)
+    info.update(
+        columns=list(df.columns),
+        kinds=kinds,
+        summary=summary(df, kinds),
+        warnings=warnings(df, kinds, target),
+        preview=[["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)],
+        fingerprint=fingerprint(df),
+        suggested_target=_suggest_target(df, kinds),
+    )
+    if target:
+        info["problem"] = problem_type(df[target], kinds.get(target))
+    return info
+
+
+def _suggest_target(df: pd.DataFrame, kinds: dict[str, str]) -> str | None:
+    """A última coluna que possa ser prevista (número ou categoria)."""
+    for col in reversed(df.columns):
+        if kinds.get(col) in ("number", "category"):
+            return col
+    return None
+
+
+def run_inspect(job: dict) -> None:
+    from .events import emit
+
+    emit("table", **inspect(job))
+
+
+def ascii_name(name: str) -> str:
+    """Um nome só com letras, números e _ (as entradas do ONNX)."""
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"[^0-9A-Za-z_]+", "_", text).strip("_") or "coluna"
+    return "c_" + text if text[0].isdigit() else text
+
+
+def input_names(columns: list[str]) -> dict[str, str]:
+    """O nome da entrada do ONNX de cada coluna (sem acentos e sem repetir)."""
+    out: dict[str, str] = {}
+    used: set[str] = set()
+    for col in columns:
+        base = ascii_name(col)
+        name, i = base, 2
+        while name.lower() in used:
+            name, i = f"{base}_{i}", i + 1
+        used.add(name.lower())
+        out[col] = name
+    return out
+

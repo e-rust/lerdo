@@ -1,4 +1,4 @@
-"""Entrada: `python -I -m lerdo_trainer env`, `... train --job job.json`, `... predict`, `... preview`, `... suggest`, `... segment`, `... watch` ou `... dataset`."""
+"""Entrada: `python -I -m lerdo_trainer env`, `... train --job job.json`, `... predict`, `... preview`, `... suggest`, `... segment`, `... watch`, `... dataset` ou `... inspect`."""
 
 import argparse
 import json
@@ -27,6 +27,8 @@ def main() -> int:
     watch.add_argument("--job", required=True, help="o JSON com o onnx, a fonte, a regra dos alertas e a pasta das fotos")
     dataset = sub.add_parser("dataset", help="baixa um dataset do Hugging Face no formato de um projeto")
     dataset.add_argument("--job", required=True, help="o JSON com o dataset, a pasta, a tarefa e o limite")
+    inspect = sub.add_parser("inspect", help="lê uma tabela (CSV, Excel, Parquet, SQLite): os tipos, o resumo e os avisos")
+    inspect.add_argument("--job", required=True, help="o JSON com a fonte, a coluna a prever e os tipos escolhidos")
     args = parser.parse_args()
 
     try:
@@ -47,6 +49,11 @@ def main() -> int:
             from .predict import run as predict_run
 
             predict_run(job)
+            return 0
+        if args.command == "inspect":
+            from .tabdata import run_inspect
+
+            run_inspect(job)
             return 0
         if args.command == "dataset":
             from .hubdata import run as dataset_run

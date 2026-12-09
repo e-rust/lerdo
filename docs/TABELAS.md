@@ -1,0 +1,318 @@
+# Plano: modelos de tabela no Lerdo
+
+Hoje o Lerdo só treina com imagens e vídeos. Este plano acrescenta os **dados de tabela** (um CSV, um
+Excel, um Parquet) em três tarefas novas. Em todas, o usuário dá a tabela e o Lerdo treina, mostra o
+resultado e exporta o ONNX, como já faz com as imagens.
+
+Legenda: **a fazer**, **em andamento**, **feito**.
+
+| Fase | Tarefa nova (Novo projeto) | Pergunta que responde | Exemplo | Situação |
+|---|---|---|---|---|
+| 1 | **Tabela** | "Qual o valor desta coluna?" | o cliente que vai cancelar, o preço de um imóvel, a peça que vai falhar | a fazer |
+| 2 | **Série no tempo** | "Quanto vai ser daqui a N dias?" | as vendas do mês que vem, o consumo de amanhã por loja | a fazer |
+| 3 | **Padrões** | "Que grupos existem? O que foge do normal?" | separar clientes em grupos, achar compras suspeitas | a fazer |
+
+As três ficam prontas antes da release, nesta ordem: cada fase usa o que a anterior deixou (a
+leitura da tabela, a aba Dados, o ONNX com as colunas na entrada e as bibliotecas do Preparar).
+
+## A base comum (antes das três fases)
+
+### A tabela e os tipos das colunas
+
+- Arquivos: `.csv` (o separador e a codificação descobertos sozinhos: `,` ou `;`, UTF-8 ou
+  Latin-1, a vírgula decimal do Brasil), `.xlsx` (a primeira aba ou a escolhida), `.parquet` e
+  **SQLite** (`.sqlite`, `.sqlite3`, `.db`).
+- No **SQLite**, o Lerdo lista as tabelas e as visões do banco para escolher uma, ou aceita uma
+  **consulta** (`SELECT ... JOIN ...`) quando os dados estão em várias tabelas. O resultado vira
+  uma tabela como as outras. O banco é aberto **só para leitura** (`mode=ro`): nem uma consulta com
+  `DELETE` muda nada. Vem do `sqlite3` da biblioteca padrão do Python, sem biblioteca nova.
+- Como um banco recebe linhas novas, **cada treino guarda quantas linhas leu e uma marca dos dados**
+  (um hash); o Comparar avisa quando dois treinos não viram os mesmos dados. Vale também para os
+  arquivos, que podem ser trocados entre um treino e outro.
+- O tipo de cada coluna é descoberto e pode ser trocado: **número**, **categoria**, **data**,
+  **texto** (fica fora do treino nesta versão) e **identificador** (fica fora do treino).
+- A leitura é toda no Python (pandas + pyarrow), pelo comando novo `inspect`, para o Excel, o
+  Parquet, o CSV e o SQLite saírem iguais. O Rust guarda só o caminho, a tabela ou a consulta e o
+  que o `inspect` devolve: nenhum banco é aberto no código da tela (a regra do AGENTS.md).
+- Depois desta versão, pelo mesmo caminho: DuckDB, PostgreSQL e MySQL (pedem bibliotecas a mais e o
+  usuário e a senha guardados como as chaves de acesso).
+
+### A aba Dados (as três tarefas)
+
+No lugar da Galeria, um frame novo (`fratabela`):
+
+- a **grade** com as primeiras linhas (a DataGrid com o ClientDataSet, como o Comparar);
+- o **resumo das colunas**: o tipo, os vazios, os valores diferentes, o menor e o maior, e uma
+  caixa para tirar a coluna do treino;
+- o **gráfico** da coluna escolhida (as barras das categorias, o histograma dos números, a linha
+  da série no tempo);
+- os **avisos**: coluna quase toda vazia, coluna que é um ID, coluna que entrega a resposta
+  (vazamento), classes muito desequilibradas, datas fora de ordem ou com buracos.
+
+Abas que somem nas três tarefas: Galeria, Anotar, Cópias, Trechos e Câmera.
+
+### O ONNX das tabelas
+
+O ONNX recebe **uma entrada por coluna**, com o nome da coluna (texto nas categorias, número nas
+outras), e faz o preparo por dentro: os vazios, as categorias viram números e a escala dos números.
+O programa que usar o ONNX passa as colunas como estão na tabela, sem refazer o preparo. O `.json`
+ao lado guarda as colunas, os tipos, as categorias e as métricas, como nos ONNX de imagem.
+
+Como: o preparo é um `ColumnTransformer` do scikit-learn exportado pelo `skl2onnx`. Os modelos do
+scikit-learn, do LightGBM e do XGBoost entram no mesmo pipeline (`skl2onnx` + `onnxmltools`); as
+redes do PyTorch são exportadas pelo `torch.onnx` e juntadas ao grafo do preparo com
+`onnx.compose.merge_models`. **Em todas as tarefas**, um teste confere que o ONNX dá a mesma
+resposta que o Python em todas as linhas da validação.
+
+Duas regras que a etapa 1 mostrou:
+
+- **As árvores não usam a escala dos números.** O ONNX faz a conta da escala em float32 e o Python em
+  float64: a diferença é pequena, mas põe uma linha do outro lado de um corte de árvore (no XGBoost,
+  8 de 400 linhas com a probabilidade até 0,12 diferente). Sem a escala, a diferença cai para 1e-7.
+  A escala fica para as redes e os modelos de distância (grupos, PCA), que precisam dela.
+- **A conferência compara com a entrada em float32.** O Python roda o modelo com os números já
+  arredondados para float32, como o ONNX recebe.
+
+### O Preparar
+
+O Preparar instala também `scikit-learn`, `lightgbm`, `xgboost`, `pandas`, `openpyxl`, `skl2onnx` e
+`onnxmltools` (uns 150 MB). Versões testadas na etapa 1: scikit-learn 1.9.1, lightgbm 4.7.0,
+xgboost 3.4.1, pandas 3.1.2, openpyxl 3.1.5, skl2onnx 1.20.0 e onnxmltools 1.16.0 (com o onnx 1.23.2
+e o onnxruntime 1.32.0 que já vinham). Os pesos do Chronos (fase 2) são baixados no primeiro uso, como os
+pesos base dos modelos de imagem. Quem já tem o Lerdo clica em Preparar de novo.
+
+## Fase 1: Tabela (prever uma coluna)
+
+### Como o usuário usa
+
+1. **Novo projeto** → **Tabela**: o arquivo e a **coluna a prever** (a última é sugerida).
+2. O Lerdo descobre se a resposta é **uma categoria** (sim/não, tipo A/B/C) ou **um número** (o
+   preço, a temperatura); dá para trocar.
+3. **Dados**: a tabela, o resumo e os avisos (a base comum).
+4. **Avançado** e **Treino**: as opções e o modelo (ou **Automático**); as curvas por época, ou por
+   rodada nas árvores, e o log.
+5. **Testar**: abre outra tabela (ou usa a validação) e mostra a grade com a **previsão** e a
+   **confiança** de cada linha; se a tabela tiver a resposta, marca os erros. **Salvar com as
+   previsões** grava um CSV com as colunas novas.
+6. **Padrões da previsão** (no Testar): a **importância de cada coluna** (quanto pesa na resposta),
+   a matriz de confusão nas categorias e o gráfico previsto × real nos números.
+7. **Comparar**: igual ao de hoje, com as métricas da tabela.
+
+### Os modelos
+
+| Modelo | Por quê |
+|---|---|
+| **LightGBM** (padrão) | Árvores: em tabelas costumam acertar mais que as redes e treinam em segundos na CPU |
+| **XGBoost** | A outra árvore popular; às vezes ganha do LightGBM |
+| **Rede neural (MLP, PyTorch)** | Usa a GPU; ganha quando a tabela é grande e tem muitas colunas |
+| **Automático** | Treina os três e fica com o melhor na validação |
+
+Ficam de fora desta versão: o TabPFN (a licença dos pesos para uso comercial precisa ser
+conferida, e o download é grande) e o CatBoost.
+
+### As métricas
+
+- **Categoria**: o acerto, o F1 (a média por classe), a AUC (com duas classes) e a matriz de
+  confusão (a `resultado_por_classe_com_a_matriz` que já existe).
+- **Número**: o erro médio (MAE), a raiz do erro quadrático (RMSE) e o R² (quanto da variação o
+  modelo explica).
+- Na lista de projetos: "treinado há 2 dias, F1 91%" ou "R² 0,87".
+
+### As opções do Avançado
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| Separar a validação | aleatória (20%) | Aleatória, **pela coluna de data** (a validação fica com o fim, para não prever o passado com o futuro) ou **por uma coluna de grupo** (o cliente, a máquina) |
+| Validação cruzada | desligada | 5 partes: o acerto fica mais confiável em tabelas pequenas, e o treino demora 5× |
+| Equilibrar as classes | automático | Dá mais peso à classe rara (fraude, defeito) |
+| Vazios nos números | a mediana | A mediana, a média ou zero (as árvores usam o vazio como está) |
+| Categorias raras | juntar abaixo de 1% | Junta as categorias raras em "outras" |
+| Taxa, rodadas, profundidade, folhas | as do LightGBM | Os parâmetros das árvores (o Treino mostra só os do modelo escolhido) |
+
+## Fase 2: Série no tempo (prever o futuro)
+
+### Como o usuário usa
+
+1. **Novo projeto** → **Série no tempo**: o arquivo, a **coluna da data**, a **coluna do valor** e,
+   se houver várias séries na mesma tabela (uma por loja, por máquina), a **coluna da série**.
+2. O Lerdo descobre o **intervalo** (hora, dia, semana, mês) e avisa os buracos e as datas
+   repetidas; dá para trocar.
+3. **Dados**: a linha da série escolhida, o resumo e os avisos.
+4. **Treino**: o **horizonte** (quantos passos à frente) e o modelo. A validação é sempre o fim da
+   série (o último horizonte), nunca aleatória.
+5. **Testar**: escolhe a série e vê o **gráfico** com o passado, a previsão e a **faixa de
+   incerteza** (o Chart com a área entre duas séries). Dá para prever a partir de uma tabela nova
+   (os dados mais recentes) e salvar a previsão num CSV.
+6. **Comparar**: os modelos lado a lado, com a métrica da série.
+
+### Os modelos
+
+| Modelo | Por quê |
+|---|---|
+| **LightGBM com os atrasos** (padrão) | O valor de ontem, da semana passada, as médias móveis e o calendário (o dia da semana, o mês, o feriado) viram colunas; reaproveita a fase 1 e treina rápido. A faixa vem de dois modelos de quantil (10% e 90%) |
+| **Chronos-Bolt** (Amazon, Apache 2.0, PyTorch) | Já vem treinado em milhares de séries: prevê **sem treinar** e já dá a faixa. O ajuste fino com os dados do usuário é uma opção |
+| **Ingênuo sazonal** | Repete o último ciclo (a semana, o ano). Não é para usar: é a régua que os outros precisam vencer |
+| **Automático** | Treina os três e fica com o melhor no fim da série |
+
+### O ONNX
+
+- **LightGBM**: a entrada é a janela dos últimos valores e as colunas do calendário; um modelo por
+  passo do horizonte (a previsão direta). O `.json` diz o tamanho da janela, o intervalo e o
+  horizonte.
+- **Chronos-Bolt**: exportado com a janela de tamanho fixo. **A conferir na etapa:** se a
+  exportação do T5 dele sai sem perder a resposta (o teste de igualdade); se não sair, o Chronos
+  fica só para prever dentro do Lerdo, e o ONNX sai só do LightGBM.
+
+### As métricas
+
+O erro médio (MAE), o erro percentual (sMAPE) e o **MASE** (quantas vezes o erro é menor que o do
+ingênuo sazonal: abaixo de 1 o modelo ganhou da régua). A faixa é medida pela **cobertura** (quantos
+valores reais caíram dentro dela; o certo é perto de 80%).
+
+### As opções do Avançado
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| Horizonte | 7 passos | Quantos passos à frente prever |
+| Janela | 4 × o horizonte | Quantos valores do passado o modelo olha |
+| Ciclo | o do intervalo (7 nos dias, 12 nos meses) | O ciclo do ingênuo sazonal e das médias |
+| Vazios na série | repetir o anterior | Repetir o anterior, interpolar ou zero |
+| Validações no fim | 3 | Quantas vezes o fim é usado como validação (o backtest), para o erro ficar mais confiável |
+| Feriados | Brasil | Os feriados nacionais como coluna do calendário |
+
+## Fase 3: Padrões (grupos e linhas fora do normal)
+
+Uma tarefa só, porque as duas perguntas usam a mesma tabela sem resposta. O projeto escolhe o
+**modo**: **Grupos**, **Fora do normal** ou os dois.
+
+### Como o usuário usa
+
+1. **Novo projeto** → **Padrões**: o arquivo e as colunas que entram (os IDs saem sozinhos).
+2. **Dados**: a tabela, o resumo e os avisos.
+3. **Treino**:
+   - **Grupos**: o número de grupos, ou **Automático** (o Lerdo testa de 2 a 10 e fica com o que
+     separa melhor, pela silhueta, mostrada num gráfico).
+   - **Fora do normal**: a porcentagem esperada de linhas estranhas (o padrão é 1%).
+4. **Testar**:
+   - **Grupos**: o **mapa** das linhas em 2D (a dispersão do Chart, uma cor por grupo), o tamanho
+     de cada grupo e **o que cada grupo tem de diferente** ("grupo 2: renda 3× a média, idade
+     abaixo de 30"). Clicar num ponto mostra a linha.
+   - **Fora do normal**: a grade com a **nota** de cada linha, das mais estranhas para as menos, e
+     quais colunas puxaram a nota (como o Testar da anomalia de imagem, com "mais duvidosas
+     primeiro").
+   - Uma tabela nova recebe o grupo e a nota de cada linha, e **Salvar** grava o CSV.
+5. **Comparar**: a silhueta e o tamanho dos grupos; nas linhas estranhas, a separação das notas.
+
+### Os modelos
+
+| Modo | Modelo | ONNX |
+|---|---|---|
+| Grupos | **k-means** (padrão) | `skl2onnx` |
+| Grupos | **Mistura gaussiana** (os grupos podem ter formas e tamanhos diferentes; dá a chance de cada grupo) | `skl2onnx` |
+| Fora do normal | **Isolation Forest** (padrão) | `skl2onnx` |
+| Fora do normal | **Autoencoder (PyTorch)** (o mesmo jeito da anomalia de imagem; para tabelas grandes) | `torch.onnx` |
+| Mapa 2D | **PCA** (só para o gráfico) | vai junto, para o mapa de linhas novas |
+
+O HDBSCAN e o UMAP ficam de fora: não exportam para ONNX, e o UMAP pede bibliotecas pesadas.
+
+### Sem resposta certa, como medir
+
+- **Grupos**: a **silhueta** (de −1 a 1: perto de 1, os grupos são bem separados) e o tamanho de
+  cada um (um grupo com quase tudo é um aviso).
+- **Fora do normal**: se a tabela tiver uma coluna que marca as linhas estranhas de verdade (uma
+  fraude conhecida), ela é usada **só para medir** (a AUC e a precisão nas mais estranhas), nunca no
+  treino, como as pastas de defeito na anomalia de imagem.
+
+### As opções do Avançado
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| Número de grupos | automático (2 a 10) | Fixo ou escolhido pela silhueta |
+| Escala dos números | padronizar | Padronizar, de 0 a 1, ou como estão (sem escala, a coluna de números grandes manda nos grupos) |
+| Linhas estranhas esperadas | 1% | Onde fica o limiar da nota |
+| Coluna só para medir | nenhuma | A coluna com as estranhas conhecidas |
+
+## O que muda no código
+
+### Python (`trainer/lerdo_trainer/`)
+
+| Arquivo | Fase | O que faz |
+|---|---|---|
+| `tabdata.py` (novo) | base | Lê a tabela (CSV, Excel, Parquet e SQLite, com a lista das tabelas e a consulta), descobre os tipos, o resumo e os avisos (comando `inspect`), a marca dos dados; o preparo comum (`ColumnTransformer`) |
+| `tabonnx.py` (novo) | base | A exportação com o preparo dentro, a junção com as redes e o teste de igualdade |
+| `tabular.py` (novo) | 1 | O treino da Tabela: LightGBM, XGBoost, MLP e o Automático; a importância das colunas (a do modelo e a por permutação) |
+| `forecast.py` (novo) | 2 | Os atrasos e o calendário, o LightGBM por passo, o Chronos-Bolt, o ingênuo sazonal e o backtest |
+| `patterns.py` (novo) | 3 | k-means, mistura gaussiana, Isolation Forest, o autoencoder, o PCA e o "o que cada grupo tem de diferente" |
+| `predict.py` | 1–3 | Rodar o ONNX numa tabela e devolver a previsão, a faixa, o grupo ou a nota de cada linha |
+| `__main__.py` | 1–3 | `tabular`, `forecast` e `patterns` no `train`; o comando `inspect` |
+| `hubdata.py` | 1–3 | Baixar tabelas do Hugging Face (já vêm em parquet) e do OpenML |
+
+### Rust (`rust/src/`)
+
+| Onde | O que muda |
+|---|---|
+| `store.rs` | `Task::Tabular`, `Task::Forecast` e `Task::Patterns`; `DataKind::Table`; o projeto ganha o arquivo (e, no SQLite, a tabela ou a consulta), os tipos das colunas e, por tarefa, a coluna a prever, as colunas da data/valor/série ou o modo dos padrões; os modelos e o padrão do treino de cada uma |
+| `scan.rs` | Verificar os dados de uma tabela pelo `inspect` |
+| `options.rs` | As opções das três tarefas, com o padrão e a faixa de cada uma |
+| `runs.rs` | As métricas das três no histórico e no Comparar; as linhas lidas e a marca dos dados de cada treino, e o aviso quando dois treinos não viram os mesmos dados |
+| `pyenv.rs` | As bibliotecas novas no Preparar |
+| `datasets.rs` / `extsets.rs` | A busca de tabelas: Hugging Face (`tabular-classification`, `tabular-regression`, `time-series-forecasting`), Kaggle (já busca), **OpenML** (fonte nova, só de tabelas, sem chave) e as bases conhecidas (abaixo) |
+| `mcp.rs` | `create_project` com as três tarefas, `inspect_table`, `predict_table` (a previsão, a faixa, o grupo ou a nota) e `explain` (a importância das colunas ou o que cada grupo tem) |
+| `watch.rs`, `video.rs`, `gallery.rs` | Recusar as tabelas com uma mensagem clara, como já recusam o Movimento |
+
+### Forms (pela IDE do Aylis)
+
+| Form | Fase | O que muda |
+|---|---|---|
+| `novo_projeto` | 1–3 | Os três tipos; no SQLite, o combo das tabelas e o campo da consulta; os campos de cada tipo (a coluna a prever; a data, o valor e a série; as colunas e o modo) |
+| `projeto` / `fradados` | 1–3 | O arquivo, as colunas com o tipo e "ignorar", e os campos da tarefa |
+| `fratabela` (novo) | base | A aba Dados |
+| `fratreino` | 1–3 | Os modelos de cada tarefa e os parâmetros do modelo escolhido; o horizonte (2); o número de grupos e as estranhas esperadas (3); o gráfico da silhueta (3) |
+| `fratestar` | 1–3 | O modo tabela: a grade com a previsão e a confiança; o gráfico da série com a faixa; o mapa dos grupos e a grade das notas; salvar o CSV |
+| `fracomparar` | 1–3 | As colunas das métricas de cada tarefa |
+
+## Os dados de teste
+
+**Gerados no próprio teste (sem rede)**, cada um com uma resposta conhecida:
+
+| Fase | Tabela gerada | O teste confere |
+|---|---|---|
+| 1 | Categorias: a classe depende de duas colunas; números: `y = 3a − 2b + ruído` | O modelo acha a regra, a importância aponta `a` e `b`, o ONNX responde igual |
+| 2 | Três séries diárias com tendência, ciclo semanal e ruído | O LightGBM e o Chronos ganham do ingênuo (MASE < 1), a faixa cobre perto de 80%, o ONNX responde igual |
+| 3 | Três nuvens de pontos separadas e 1% de pontos longe delas | Acha 3 grupos sozinho, as estranhas ficam no topo da nota, o ONNX responde igual |
+
+**Datasets de verdade, para olhar na tela** (as licenças conferidas antes de entrar nas bases
+conhecidas):
+
+| Fase | Dataset | O que prever ou achar |
+|---|---|---|
+| 1 | Adult (UCI, CC BY 4.0) | A renda (categoria) |
+| 1 | California Housing (scikit-learn) | O preço (número) |
+| 2 | ETT (ETDataset, CC BY-ND 4.0) ou Electricity Load (UCI, CC BY 4.0) | A carga das próximas horas |
+| 2 | Air Passengers | O clássico de série mensal |
+| 3 | Wholesale Customers (UCI, CC BY 4.0) | Os grupos de clientes |
+| 3 | Credit Card Fraud (Kaggle, DbCL) | As compras estranhas (a fraude só para medir) |
+
+## A ordem do trabalho
+
+| Etapa | O que fica pronto | Como confere |
+|---|---|---|
+| 1. Base no Python (**feito**) | `tabdata.py` e `tabonnx.py`: ler (CSV, Excel, Parquet e SQLite), os tipos, o resumo, a marca dos dados, o preparo e a exportação | `pytest` com as tabelas geradas, gravadas nos quatro formatos (no SQLite, também uma consulta com JOIN e a recusa de escrever no banco) |
+| 2. Preparar | As bibliotecas novas no Python do Lerdo | Preparar numa pasta limpa |
+| 3. Base no app | `DataKind::Table`, o `inspect` no `scan.rs` e a aba Dados | Testes Rust + abrir o Adult no app |
+| 4. Fase 1 no Python | `tabular.py` e o `predict` da tabela | `pytest`: a regra, a importância e o ONNX igual |
+| 5. Fase 1 no app | O Novo projeto, o Treino, o Avançado, o Testar com os padrões e o Comparar | Treinar o Adult e o California Housing pela tela |
+| 6. Fase 2 no Python | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida | `pytest`: MASE < 1, a cobertura e o ONNX igual |
+| 7. Fase 2 no app | Os campos da série, o horizonte, o gráfico com a faixa e o Comparar | Treinar o ETT ou o Electricity pela tela |
+| 8. Fase 3 no Python | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
+| 9. Fase 3 no app | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
+| 10. Datasets prontos | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |
+| 11. MCP | As ferramentas das três tarefas | Um agente cria, treina e testa um projeto de cada tarefa |
+| 12. Fim | README, ROTEIRO, os prints de **todas** as telas e a release | |
+
+Os testes do treinador ficam em `trainer/tests` e rodam com o Python do ambiente de treino:
+`runtime\python
+`runtime\python\runtime\python.exe -m pytest trainer\tests -q`.
+
+Cada etapa termina com os testes passando e um commit. Os prints e a release só saem na etapa 12,
+com tudo pronto.

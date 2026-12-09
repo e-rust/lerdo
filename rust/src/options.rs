@@ -46,8 +46,10 @@ const DRAW_BOXES: &[Task] = &[Task::Detection, Task::Keypoints];
 const SUGGEST: &[Task] = &[Task::Detection, Task::Segmentation, Task::Keypoints];
 /// A anotação assistida (o SAM): as caixas e os contornos.
 const ASSIST: &[Task] = &[Task::Detection, Task::Segmentation];
-const ALL: &[Task] = &Task::ALL;
+/// As tarefas de imagem e de vídeo (as tabelas têm as opções delas).
+const IMAGES: &[Task] = &Task::IMAGES;
 const MOTION: &[Task] = &[Task::Motion];
+const TABLE: &[Task] = &[Task::Tabular];
 /// As tarefas que separam a validação sorteando imagens (a semelhança separa por identidade).
 const SPLIT: &[Task] = &[Task::Classification, Task::MultiLabel, Task::Detection, Task::Segmentation, Task::Keypoints, Task::Anomaly];
 
@@ -102,7 +104,16 @@ pub const GROUPS: &[&str] = &[
     "Anotação",
     "Sugestões na anotação",
     "Movimento",
+    "Tabela",
 ];
+
+pub const TABLE_SPLITS: &[(&str, &str)] = &[
+    ("random", "Aleatória"),
+    ("date", "Pela coluna de data (a validação fica com o fim)"),
+    ("group", "Por uma coluna de grupo"),
+];
+pub const TABLE_BALANCES: &[(&str, &str)] = &[("auto", "Automático"), ("none", "Não")];
+pub const TABLE_IMPUTES: &[(&str, &str)] = &[("median", "A mediana"), ("mean", "A média"), ("zero", "Zero")];
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -488,7 +499,7 @@ pub const SPECS: &[Spec] = &[
         up: "",
         down: "",
         kind: Kind::Choice(PRECISIONS),
-        tasks: ALL,
+        tasks: IMAGES,
     },
     Spec {
         key: "tiles",
@@ -694,6 +705,74 @@ pub const SPECS: &[Spec] = &[
         down: "Só os bem parecidos com a referência.",
         kind: Kind::Float { min: 0.02, max: 2.0, decimals: 2 },
         tasks: MOTION,
+    },
+    Spec {
+        key: "tab_split",
+        label: "Separar a validação",
+        group: "Tabela",
+        hint: "Aleatória: 20% das linhas, sorteadas. Pela coluna de data: a validação fica com as linhas mais recentes, \
+               para o modelo não prever o passado olhando o futuro (use quando as linhas são do tempo). Por uma \
+               coluna de grupo: as linhas do mesmo cliente ou da mesma máquina ficam todas de um lado, para a \
+               validação medir clientes que o modelo nunca viu. Escolha a coluna em Coluna da separação.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(TABLE_SPLITS),
+        tasks: TABLE,
+    },
+    Spec {
+        key: "tab_split_column",
+        label: "Coluna da separação",
+        group: "Tabela",
+        hint: "A coluna da data ou do grupo, quando a separação não é aleatória (vazio: a primeira coluna de data).",
+        up: "",
+        down: "",
+        kind: Kind::Text,
+        tasks: TABLE,
+    },
+    Spec {
+        key: "tab_cv",
+        label: "Validação cruzada",
+        group: "Tabela",
+        hint: "A tabela é dividida em 5 partes, e cada uma serve de validação uma vez. O acerto fica mais confiável \
+               em tabelas pequenas, e o treino demora 5 vezes mais. O modelo final é treinado com tudo.",
+        up: "O acerto é a média de 5 validações: mais confiável em tabelas pequenas, e o treino demora 5 vezes mais.",
+        down: "Uma validação só: o treino mais rápido.",
+        kind: Kind::Bool,
+        tasks: TABLE,
+    },
+    Spec {
+        key: "tab_balance",
+        label: "Equilibrar as classes",
+        group: "Tabela",
+        hint: "Quando uma classe é rara (a fraude, o defeito), o modelo pode aprender a nunca responder ela. \
+               Automático: dá mais peso à classe rara quando a diferença é grande. Só vale quando a coluna \
+               a prever é uma categoria.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(TABLE_BALANCES),
+        tasks: TABLE,
+    },
+    Spec {
+        key: "tab_impute",
+        label: "Vazios nos números",
+        group: "Tabela",
+        hint: "O que entra no lugar de um número vazio: a mediana da coluna, a média ou zero. As árvores \
+               (LightGBM e XGBoost) usam o vazio como está e não precisam disso; vale para a rede neural.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(TABLE_IMPUTES),
+        tasks: TABLE,
+    },
+    Spec {
+        key: "tab_rare",
+        label: "Categorias raras",
+        group: "Tabela",
+        hint: "As categorias que aparecem em menos que essa fração das linhas viram \"outras\" (0,01 é 1%). \
+               Evita que um valor visto duas vezes vire uma coluna inteira do modelo.",
+        up: "Mais categorias viram \"outras\": o modelo fica mais simples e perde os detalhes das raras.",
+        down: "Mais categorias ficam com o nome delas; 0 guarda todas.",
+        kind: Kind::Float { min: 0.0, max: 0.2, decimals: 3 },
+        tasks: TABLE,
     },
 ];
 

@@ -323,6 +323,7 @@ pub fn extract(video: &Path, dest: &Path, options: &Options, progress: Progress)
 pub fn destination(project: &Project, category: &str) -> Result<PathBuf, String> {
     match project.task.data() {
         DataKind::Videos => Err("O movimento usa os vídeos inteiros: marque os trechos na aba Trechos.".into()),
+        DataKind::Table => Err("Um projeto de tabela não recebe quadros de vídeo.".into()),
         DataKind::Folders => {
             let category = category.trim();
             if category.is_empty() {

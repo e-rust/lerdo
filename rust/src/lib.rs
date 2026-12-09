@@ -54,6 +54,8 @@ pub mod scan;
 pub mod session;
 /// Os projetos de treino no disco.
 pub mod store;
+/// As tabelas: o `inspect` do worker (as colunas, os tipos, o resumo e os avisos).
+pub mod tables;
 /// O worker Python embutido no executável.
 pub mod trainer;
 /// Os quadros dos vídeos como imagens do projeto (pelo FFmpeg LGPL, carregado como no NoOBS).

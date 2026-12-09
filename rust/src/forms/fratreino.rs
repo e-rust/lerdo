@@ -51,6 +51,7 @@ pub fn how_to_read(task: Task) -> String {
         Task::Anomaly => "o AUROC e o F1 (a anomalia treina numa passada só)",
         Task::Similarity => "o acerto da busca",
         Task::Motion => "o acerto e o F1 das janelas de tempo (o F1 sem o \"nada\")",
+        Task::Tabular => "o acerto e o F1 (numa categoria) ou o R² (num número)",
     };
     format!(
         "Embaixo: a época (uma passada por todas as imagens).\n\
@@ -163,8 +164,19 @@ fn curves(task: Task) -> &'static [Curve] {
         Task::Anomaly => ANOMALY_CURVES,
         Task::Similarity => SIMILARITY_CURVES,
         Task::Motion => MOTION_CURVES,
+        Task::Tabular => TABULAR_CURVES,
     }
 }
+
+/// Tabela: a perda por rodada (nas árvores) ou por época (na rede); à direita, o acerto e o F1
+/// numa categoria, o R² num número (a curva que não vem fica de fora).
+const TABULAR_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+    Curve { key: "val_acc", label: "Acerto ↑", right: true },
+    Curve { key: "val_f1", label: "F1 ↑", right: true },
+    Curve { key: "val_r2", label: "R² ↑", right: true },
+];
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -427,6 +439,11 @@ impl FraTreino {
 
     fn start(&mut self, ui: &mut Ui) -> Result<(), String> {
         Self::check_ready()?;
+        if session::task().table() {
+            pyenv::tables_ready()?;
+            // TODO(tabelas, etapa 4): o `tabular.py` e o treino da tabela.
+            return Err("O treino das tabelas ainda está sendo feito: por enquanto, veja os dados na aba Dados.".into());
+        }
         let train = self.read_settings(ui);
         session::change(|p| p.train = train);
         let started = store::now();
@@ -667,6 +684,7 @@ impl FraTreino {
                     Task::Anomaly => num(v, "auroc").map(|m| format!("AUROC {}", store::decimal(m, 3))),
                     Task::Similarity => percent("val_recall1", "acerto no 1º vizinho"),
                     Task::Motion => percent("val_f1", "F1 dos movimentos"),
+                    Task::Tabular => percent("val_f1", "F1").or_else(|| num(v, "val_r2").map(|r| format!("R² {}", store::decimal(r, 3)))),
                 }
                 .unwrap_or_default();
                 // A velocidade medida no fim (vazia se não deu para medir) entra no resumo.

@@ -73,6 +73,9 @@ pub mod fracamera;
 #[path = "../src/forms/fratrechos.rs"]
 pub mod fratrechos;
 
+#[path = "../src/forms/fratabela.rs"]
+pub mod fratabela;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -256,4 +259,10 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraTrechos.vpTreVideo_end", aylis::prelude::instances::form_handler(FraTrechos::vpTreVideo_end));
     ui.register_handler("fraTrechos.vpTreVideo_error", aylis::prelude::instances::form_handler(FraTrechos::vpTreVideo_error));
     ui.register_handler("fraTrechos.vpTreVideo_frame", aylis::prelude::instances::form_handler(FraTrechos::vpTreVideo_frame));
+    ui.register_form_class("fraTabela", FraTabela::bind);
+    ui.register_handler("fraTabela.cbAlvo_change", aylis::prelude::instances::form_handler(FraTabela::cbAlvo_change));
+    ui.register_handler("fraTabela.btnTabelaLer_click", aylis::prelude::instances::form_handler(FraTabela::btnTabelaLer_click));
+    ui.register_handler("fraTabela.cbTipoColuna_change", aylis::prelude::instances::form_handler(FraTabela::cbTipoColuna_change));
+    ui.register_handler("fraTabela.chkUsarColuna_change", aylis::prelude::instances::form_handler(FraTabela::chkUsarColuna_change));
+    ui.register_handler("fraTabela.cdsColunas_after_scroll", aylis::prelude::instances::form_handler(FraTabela::cdsColunas_after_scroll));
 }

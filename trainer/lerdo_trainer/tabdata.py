@@ -293,6 +293,23 @@ def problem_type(s: pd.Series, kind: str | None = None) -> str:
 # ---------------------------------------------------------------- o resumo e os avisos
 
 
+TOP_VALUES = 10
+HIST_BINS = 12
+
+
+def histogram(values: pd.Series, bins: int = HIST_BINS) -> dict:
+    """As faixas e quantas linhas caem em cada uma (o gráfico da coluna na aba Dados)."""
+    arr = values.to_numpy(dtype="float64")
+    arr = arr[np.isfinite(arr)]
+    if not len(arr):
+        return {"edges": [], "counts": []}
+    lo, hi = float(arr.min()), float(arr.max())
+    if lo == hi:
+        return {"edges": [lo, hi], "counts": [int(len(arr))]}
+    counts, edges = np.histogram(arr, bins=min(bins, max(1, len(np.unique(arr)))))
+    return {"edges": [float(e) for e in edges], "counts": [int(c) for c in counts]}
+
+
 def summary(df: pd.DataFrame, kinds: dict[str, str]) -> list[dict]:
     out = []
     for col in df.columns:
@@ -308,12 +325,13 @@ def summary(df: pd.DataFrame, kinds: dict[str, str]) -> list[dict]:
             values = to_number(s).dropna()
             if len(values):
                 item.update(min=float(values.min()), max=float(values.max()), mean=float(values.mean()))
+                item["hist"] = histogram(values)
         elif kind == "date":
             values = to_date(s).dropna()
             if len(values):
                 item.update(min=values.min().isoformat(), max=values.max().isoformat())
         elif kind == "category":
-            top = to_category(s).value_counts().head(5)
+            top = to_category(s).value_counts().head(TOP_VALUES)
             item["top"] = [{"value": str(v), "count": int(c)} for v, c in top.items()]
         out.append(item)
     return out
@@ -491,7 +509,9 @@ def inspect(job: dict) -> dict:
     df = read_table(source)
     kinds = detect_kinds(df)
     kinds.update({c: k for c, k in (job.get("kinds") or {}).items() if c in kinds and k in KINDS})
-    target = job.get("target") or None
+    suggested = _suggest_target(df, kinds)
+    # Sem a coluna escolhida, os avisos e o tipo do problema saem da sugerida.
+    target = job.get("target") or suggested
     if target is not None and target not in df.columns:
         raise ValueError(f"A tabela não tem a coluna \"{target}\".")
     preview = int(job.get("preview", 50))
@@ -503,7 +523,7 @@ def inspect(job: dict) -> dict:
         warnings=warnings(df, kinds, target),
         preview=[["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)],
         fingerprint=fingerprint(df),
-        suggested_target=_suggest_target(df, kinds),
+        suggested_target=suggested,
     )
     if target:
         info["problem"] = problem_type(df[target], kinds.get(target))

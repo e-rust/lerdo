@@ -1,0 +1,266 @@
+//! As tabelas (docs/TABELAS.md): o `inspect` do worker Python lê o arquivo (CSV, Excel, Parquet
+//! ou SQLite) e devolve as colunas, os tipos, o resumo, os avisos, a prévia e a marca dos dados.
+//! Nenhum banco é aberto aqui: quem lê é o Python, e o SQLite só para leitura.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde_json::{Value, json};
+
+use crate::store::{self, DataSource, Project};
+use crate::worker::{self, Output};
+
+/// Quantas linhas a prévia da aba Dados mostra.
+pub const PREVIEW_ROWS: usize = 200;
+
+/// Os avisos que impedem o treino (os outros só avisam).
+const BLOCKING: &[&str] = &["empty", "one_class"];
+
+/// O último `inspect` (o job e a resposta): a conferência e a aba Dados leem o mesmo, sem rodar
+/// o Python duas vezes.
+static LAST: Mutex<Option<(String, Value)>> = Mutex::new(None);
+static JOBS: AtomicU64 = AtomicU64::new(0);
+
+/// O job do `inspect` para os dados de um projeto.
+pub fn job(data: &DataSource) -> Value {
+    json!({
+        "source": data.table_source(),
+        "target": data.target.trim(),
+        "kinds": data.kinds,
+        "preview": PREVIEW_ROWS,
+    })
+}
+
+/// O `inspect` de `data` (o guardado, se os dados são os mesmos e o arquivo não mudou).
+pub fn inspect(data: &DataSource) -> Result<Value, String> {
+    let job = job(data);
+    let key = format!("{job}|{}", modified(&data.file));
+    if let Some((k, v)) = LAST.lock().ok().and_then(|l| l.clone()) {
+        if k == key {
+            return Ok(v);
+        }
+    }
+    let info = run_inspect(&job)?;
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some((key, info.clone()));
+    }
+    Ok(info)
+}
+
+/// Esquece o último `inspect` (o usuário pediu para verificar de novo).
+pub fn forget() {
+    if let Ok(mut last) = LAST.lock() {
+        *last = None;
+    }
+}
+
+/// A data de mudança do arquivo, para o guardado não valer depois que ele muda.
+fn modified(path: &str) -> u64 {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Roda o `inspect` do worker e espera o evento `table` (ou o erro).
+fn run_inspect(job: &Value) -> Result<Value, String> {
+    crate::pyenv::tables_ready()?;
+    if !crate::pyenv::python_exe().is_file() {
+        return Err("O ambiente de treino não está pronto: clique em Ambiente.".into());
+    }
+    crate::trainer::install()?;
+    let dir = store::app_dir().join("tables");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Não foi possível criar {}: {e}", dir.display()))?;
+    let n = JOBS.fetch_add(1, Ordering::Relaxed);
+    let path = dir.join(format!("inspect-{}-{n}.json", std::process::id()));
+    std::fs::write(&path, job.to_string()).map_err(|e| e.to_string())?;
+    let mut cmd = crate::pyenv::python();
+    cmd.args(["-m", crate::trainer::PACKAGE, "inspect", "--job"]).arg(&path);
+    let result = worker::spawn(cmd).map_err(|e| format!("Não foi possível iniciar o Python: {e}"));
+    let (_process, rx) = match result {
+        Ok(spawned) => spawned,
+        Err(e) => {
+            let _ = std::fs::remove_file(&path);
+            return Err(e);
+        }
+    };
+    let (mut info, mut error, mut last_lines) = (None, None, Vec::<String>::new());
+    while let Ok(output) = rx.recv() {
+        match output {
+            Output::Event(v) => match v.get("type").and_then(Value::as_str).unwrap_or_default() {
+                "table" => info = Some(v),
+                "error" => error = Some(worker::text(&v, "message")),
+                _ => {}
+            },
+            Output::Line(line) => {
+                last_lines.push(line);
+                if last_lines.len() > 5 {
+                    last_lines.remove(0);
+                }
+            }
+            Output::Exit(_) => break,
+        }
+    }
+    let _ = std::fs::remove_file(&path);
+    match (info, error) {
+        (Some(v), _) => Ok(v),
+        (None, Some(e)) => Err(e),
+        (None, None) => Err(format!("O Python parou sem ler a tabela. {}", last_lines.join(" | "))),
+    }
+}
+
+/// O texto de um tipo de coluna ("número", "categoria"...).
+pub fn kind_label(kind: &str) -> &'static str {
+    match kind {
+        "number" => "número",
+        "category" => "categoria",
+        "date" => "data",
+        "text" => "texto",
+        "id" => "identificador",
+        _ => "?",
+    }
+}
+
+/// O plural do tipo ("números", "categorias"...).
+pub fn kind_plural(kind: &str) -> &'static str {
+    match kind {
+        "number" => "números",
+        "category" => "categorias",
+        "date" => "datas",
+        "text" => "textos",
+        "id" => "identificadores",
+        _ => "?",
+    }
+}
+
+/// "1.234" (o ponto dos milhares, como se lê no Brasil).
+pub fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// "-1.234" (com o sinal).
+pub fn thousands_signed(n: i64) -> String {
+    let text = thousands(n.unsigned_abs());
+    if n < 0 { format!("-{text}") } else { text }
+}
+
+/// Os nomes das colunas de um `inspect`.
+pub fn columns(info: &Value) -> Vec<String> {
+    info.get("columns").and_then(Value::as_array).into_iter().flatten().filter_map(|c| c.as_str().map(str::to_string)).collect()
+}
+
+/// O tipo de cada coluna (o descoberto, com as trocas do projeto já aplicadas pelo Python).
+pub fn kind_of(info: &Value, column: &str) -> String {
+    info.pointer(&format!("/kinds/{}", column.replace('~', "~0").replace('/', "~1")))
+        .and_then(Value::as_str)
+        .unwrap_or("category")
+        .to_string()
+}
+
+/// A coluna a prever: a do projeto ou a sugerida.
+pub fn target(info: &Value, data: &DataSource) -> String {
+    let wanted = data.target.trim();
+    if !wanted.is_empty() {
+        return wanted.to_string();
+    }
+    worker::text(info, "suggested_target")
+}
+
+/// As colunas que entram no treino: sem a resposta, sem as tiradas, sem texto e sem IDs.
+pub fn features(info: &Value, data: &DataSource) -> Vec<String> {
+    let target = target(info, data);
+    columns(info)
+        .into_iter()
+        .filter(|c| *c != target && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category" | "date"))
+        .collect()
+}
+
+/// A conferência dos dados de um projeto de tabela: a primeira linha é o resumo; depois, os
+/// avisos. `ok` falso quando não dá para treinar.
+pub fn summary(project: &Project) -> (bool, String) {
+    let data = &project.data;
+    if let Err(e) = data.check(project.task) {
+        return (false, e);
+    }
+    let info = match inspect(data) {
+        Ok(info) => info,
+        Err(e) => return (false, e),
+    };
+    summary_of(&info, data)
+}
+
+/// O resumo de um `inspect` já feito.
+pub fn summary_of(info: &Value, data: &DataSource) -> (bool, String) {
+    let columns = columns(info);
+    if columns.is_empty() {
+        // O SQLite com várias tabelas e nenhuma escolhida: o Python só listou as tabelas.
+        let names: Vec<String> = info
+            .get("tables")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t.get("name")?.as_str().map(str::to_string))
+            .collect();
+        return (
+            false,
+            if names.is_empty() {
+                "O banco não tem tabelas.".into()
+            } else {
+                format!("Escolha a tabela do banco (na aba Projeto) ou escreva uma consulta. As tabelas: {}.", names.join(", "))
+            },
+        );
+    }
+    let rows = info.pointer("/fingerprint/rows").and_then(Value::as_u64).unwrap_or(0);
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for c in &columns {
+        let kind = kind_of(info, c);
+        match counts.iter_mut().find(|(k, _)| *k == kind) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((kind, 1)),
+        }
+    }
+    let kinds: Vec<String> = counts.iter().map(|(k, n)| store::plural(*n, kind_label(k), kind_plural(k))).collect();
+    let target = target(info, data);
+    let mut ok = true;
+    let mut text = format!(
+        "{} linhas, {} ({}).",
+        thousands(rows),
+        store::plural(columns.len(), "coluna", "colunas"),
+        kinds.join(", ")
+    );
+    if target.is_empty() {
+        ok = false;
+        text.push_str(" Nenhuma coluna dá para prever (números ou categorias).");
+    } else if !columns.contains(&target) {
+        ok = false;
+        text.push_str(&format!(" A tabela não tem a coluna \"{target}\": escolha a coluna a prever."));
+    } else {
+        let problem = match worker::text(info, "problem").as_str() {
+            "number" => "um número",
+            "category" => "uma categoria",
+            _ => "a resposta",
+        };
+        let n = features(info, data).len();
+        text.push_str(&format!(" Prever \"{target}\" ({problem}) com {}.", store::plural(n, "coluna", "colunas")));
+        if n == 0 {
+            ok = false;
+        }
+    }
+    for w in info.get("warnings").and_then(Value::as_array).into_iter().flatten() {
+        let code = worker::text(w, "code");
+        if BLOCKING.contains(&code.as_str()) {
+            ok = false;
+        }
+        text.push_str(&format!("\n⚠ {}", worker::text(w, "message")));
+    }
+    (ok, text)
+}

@@ -50,7 +50,7 @@
     "fraDados.btnClasses_click": 1,
     "fraDados.btnDesfazerProjeto_click": 1,
     "fraDados.btnExcluir_click": 1,
-    "fraDados.btnImagens_click": 1,
+    "fraDados.btnImagens_click": 2,
     "fraDados.btnOnnxDir_click": 1,
     "fraDados.btnPastaBase_click": 1,
     "fraDados.btnSalvarProjeto_click": 1,
@@ -77,6 +77,11 @@
     "fraOpcao.dlgPastaOpcao_select": 2,
     "fraOpcao.edtValor_change": 2,
     "fraOpcao.nbValor_change": 2,
+    "fraTabela.btnTabelaLer_click": 1,
+    "fraTabela.cbAlvo_change": 1,
+    "fraTabela.cbTipoColuna_change": 1,
+    "fraTabela.cdsColunas_after_scroll": 1,
+    "fraTabela.chkUsarColuna_change": 1,
     "fraTestar.btnEscolherTeste_click": 1,
     "fraTestar.btnTestarAmostra_click": 2,
     "fraTestar.btnTestarPasta_click": 1,
@@ -137,8 +142,8 @@
     "frmNovoProjeto.btnAnotacoes_click": 2,
     "frmNovoProjeto.btnCancelar_click": 1,
     "frmNovoProjeto.btnClasses_click": 1,
-    "frmNovoProjeto.btnCriar_click": 6,
-    "frmNovoProjeto.btnImagens_click": 1,
+    "frmNovoProjeto.btnCriar_click": 7,
+    "frmNovoProjeto.btnImagens_click": 2,
     "frmNovoProjeto.btnPastaBase_click": 1,
     "frmNovoProjeto.dlgArquivo_select": 1,
     "frmNovoProjeto.dlgPasta_select": 1,
@@ -265,6 +270,11 @@
         "fraOpcao/dlgPastaOpcao.on_select": "dlgPastaOpcao_select",
         "fraOpcao/edtValor.on_change": "edtValor_change",
         "fraOpcao/nbValor.on_change": "nbValor_change",
+        "fraTabela/btnTabelaLer.on_click": "btnTabelaLer_click",
+        "fraTabela/cbAlvo.on_change": "cbAlvo_change",
+        "fraTabela/cbTipoColuna.on_change": "cbTipoColuna_change",
+        "fraTabela/cdsColunas.after_scroll": "cdsColunas_after_scroll",
+        "fraTabela/chkUsarColuna.on_change": "chkUsarColuna_change",
         "fraTestar/btnEscolherTeste.on_click": "btnEscolherTeste_click",
         "fraTestar/btnTestarAmostra.on_click": "btnTestarAmostra_click",
         "fraTestar/btnTestarPasta.on_click": "btnTestarPasta_click",
@@ -574,8 +584,8 @@
           "seen": 1
         },
         "fraDados.btnImagens_click": {
-          "hash": "v2:5750e29f4abb2f42",
-          "seen": 1
+          "hash": "v2:32a01c067ebf6e4d",
+          "seen": 2
         },
         "fraDados.btnOnnxDir_click": {
           "hash": "v2:ef3da793ce5a2e9a",
@@ -680,6 +690,26 @@
         "fraOpcao.nbValor_change": {
           "hash": "v2:8293b72aab16e057",
           "seen": 2
+        },
+        "fraTabela.btnTabelaLer_click": {
+          "hash": "v2:16551e41b394ae61",
+          "seen": 1
+        },
+        "fraTabela.cbAlvo_change": {
+          "hash": "v2:431e4dd0c0f81a54",
+          "seen": 1
+        },
+        "fraTabela.cbTipoColuna_change": {
+          "hash": "v2:6a5fab9fbcc81e70",
+          "seen": 1
+        },
+        "fraTabela.cdsColunas_after_scroll": {
+          "hash": "v2:a348f1dd89c6a305",
+          "seen": 1
+        },
+        "fraTabela.chkUsarColuna_change": {
+          "hash": "v2:b2d144efa9cf7faa",
+          "seen": 1
         },
         "fraTestar.btnEscolherTeste_click": {
           "hash": "v2:2a8957bdfc531fc7",
@@ -926,12 +956,12 @@
           "seen": 1
         },
         "frmNovoProjeto.btnCriar_click": {
-          "hash": "v2:1676830ee4e82eb2",
-          "seen": 6
+          "hash": "v2:6da799f012729590",
+          "seen": 7
         },
         "frmNovoProjeto.btnImagens_click": {
-          "hash": "v2:a097af65580d4ecb",
-          "seen": 1
+          "hash": "v2:37cd024d3d636b37",
+          "seen": 2
         },
         "frmNovoProjeto.btnPastaBase_click": {
           "hash": "v2:aee09c1c80c0992f",
@@ -1144,6 +1174,7 @@
     "btnSemObjetos",
     "btnSomarLotesPadrao",
     "btnSugerir",
+    "btnTabelaLer",
     "btnTamanhoImagemPadrao",
     "btnTaxaPadrao",
     "btnTestarAmostra",
@@ -1162,6 +1193,7 @@
     "btnValidarPadrao",
     "btnVerificar",
     "cbAcelerador",
+    "cbAlvo",
     "cbCadeia",
     "cbCategoriaDestino",
     "cbCategoriaVideo",
@@ -1178,9 +1210,12 @@
     "cbRecorteProp",
     "cbTamanhoImagem",
     "cbTarefa",
+    "cbTipoColuna",
     "cbTreClasse",
     "cbTrePose",
     "cbValor",
+    "cdsColunas",
+    "cdsPrevia",
     "cdsTreinos",
     "chkComercial",
     "chkCopias",
@@ -1192,11 +1227,15 @@
     "chkSoAnotadas",
     "chkTesteGiro",
     "chkTreReferencia",
+    "chkUsarColuna",
     "chkValor",
     "chkVariacaoPadrao",
     "chkVariarCores",
+    "chtColuna",
     "chtComparar",
     "chtMetricas",
+    "dgColunas",
+    "dgPrevia",
     "dgTreinos",
     "dlgArquivo",
     "dlgArquivoProj",
@@ -1207,6 +1246,8 @@
     "dlgPastaTeste",
     "dlgTeste",
     "dlgVideos",
+    "dsColunas",
+    "dsPrevia",
     "dsTreinos",
     "edtAlinhar",
     "edtAngulos",
@@ -1256,6 +1297,7 @@
     "frPrevia",
     "frPreviaTeste",
     "frProjeto",
+    "frTabela",
     "frTestar",
     "frTrechos",
     "frTreino",
@@ -1272,6 +1314,7 @@
     "fraMiniatura",
     "fraOpcao",
     "fraPonto",
+    "fraTabela",
     "fraTestar",
     "fraTrechos",
     "fraTreino",
@@ -1313,6 +1356,7 @@
     "lblAjudaTexto",
     "lblAjudaTitulo",
     "lblAlinhar",
+    "lblAlvo",
     "lblAmbiente",
     "lblAmpliada",
     "lblAmpliadaInfo",
@@ -1355,6 +1399,7 @@
     "lblClasses",
     "lblClassesDica",
     "lblClassesTitulo",
+    "lblColunaNome",
     "lblComoLer",
     "lblComparar",
     "lblContraste",
@@ -1444,6 +1489,8 @@
     "lblSomarLotes",
     "lblSubtitulo",
     "lblSugestoes",
+    "lblTabelaAvisos",
+    "lblTabelaResumo",
     "lblTamanho",
     "lblTamanhoImagem",
     "lblTaxa",
@@ -1451,6 +1498,7 @@
     "lblTeste",
     "lblTesteOpcoes",
     "lblTipo",
+    "lblTipoColuna",
     "lblTipoDescricao",
     "lblTipoProj",
     "lblTitulo",
@@ -1525,6 +1573,7 @@
     "lyClassesLinha",
     "lyClassesProj",
     "lyClassificacao",
+    "lyColunas",
     "lyCompararTopo",
     "lyConteudo",
     "lyContraste",
@@ -1611,6 +1660,7 @@
     "lySomarLotes",
     "lySomarLotesRotulo",
     "lySugestoes",
+    "lyTabelaTopo",
     "lyTamanho",
     "lyTamanhoDisp",
     "lyTamanhoImagem",
@@ -1620,6 +1670,7 @@
     "lyTaxaRotulo",
     "lyTesteOpcoes",
     "lyTesteTopo",
+    "lyTipoColuna",
     "lyTituloLinha",
     "lyTitulos",
     "lyTopo",
@@ -1676,6 +1727,7 @@
     "pnlCamFoto",
     "pnlCard",
     "pnlCartao",
+    "pnlColuna",
     "pnlDetalhe",
     "pnlFiltros",
     "pnlLateral",
@@ -1701,6 +1753,8 @@
     "sbProjeto",
     "sbTeste",
     "sbTreTempo",
+    "splColunas",
+    "splPrevia",
     "tabAmbiente",
     "tabAmpliada",
     "tabAnotar",
@@ -1713,6 +1767,7 @@
     "tabNovo",
     "tabPaginaProjeto",
     "tabProjeto",
+    "tabTabela",
     "tabTestar",
     "tabTodas",
     "tabTrechos",

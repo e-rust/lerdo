@@ -16,7 +16,14 @@ enum Target {
     Labels,
     Annotations,
     Classes,
+    /// O arquivo da tabela (CSV, Excel, Parquet ou SQLite).
+    TableFile,
 }
+
+/// O filtro do diálogo de arquivo das anotações e o das tabelas.
+const ANNOTATION_FILTER: &str = "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*";
+const TABLE_FILTER: &str =
+    "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db|Todos os arquivos|*.*";
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -74,6 +81,17 @@ impl FrmNovoProjeto {
     fn show_format(&mut self, ui: &mut Ui) {
         let task = self.task(ui);
         let kind = task.data();
+        let table = kind == DataKind::Table;
+        self.btnAnotacoes.set_visible(ui, !table);
+        self.btnClasses.set_visible(ui, !table);
+        if table {
+            self.show_table_rows(ui);
+            return;
+        }
+        self.lblImagens.set_text(ui, "Pasta das imagens");
+        self.edtImagens.set_placeholder(ui, "C:\\dados\\imagens");
+        self.edtClasses.set_placeholder(ui, "Procurado sozinho se ficar vazio");
+        self.lblClasses.set_text(ui, "Nomes das classes (opcional: classes.txt, obj.names ou data.yaml)");
         let csv = kind == DataKind::Csv;
         let coco = self.format(ui) == AnnFormat::Coco;
         let here = !csv && self.annotate_here(ui);
@@ -104,10 +122,28 @@ impl FrmNovoProjeto {
         self.pnlCartao.set_height(
             ui,
             match kind {
-                DataKind::Folders | DataKind::Videos => 414.0,
-                _ => 304.0 + detection,
+                DataKind::Folders | DataKind::Videos => 446.0,
+                _ => 336.0 + detection,
             },
         );
+    }
+
+    /// A tabela: o arquivo, a tabela (ou a aba, ou a consulta) e a coluna a prever, nas três
+    /// linhas da detecção (sem o formato e sem os botões das duas de baixo).
+    fn show_table_rows(&mut self, ui: &mut Ui) {
+        self.rgFormato.set_visible(ui, false);
+        self.lblImagens.set_text(ui, "Arquivo da tabela: CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db)");
+        self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv");
+        self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
+        self.edtAnotacoes.set_placeholder(ui, "Opcional: vazio, a primeira (ou a única)");
+        self.lyAnotacoes.set_visible(ui, true);
+        self.lblClasses.set_text(ui, "A coluna a prever (dá para trocar depois, na aba Dados)");
+        self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última que dá para prever");
+        self.lblClasses.set_visible(ui, true);
+        self.lyClasses.set_visible(ui, true);
+        let rows = 210.0;
+        self.lyDeteccao.set_height(ui, rows);
+        self.pnlCartao.set_height(ui, 336.0 + rows);
     }
 
     fn pick_folder(&mut self, ui: &mut Ui, target: Target) {
@@ -117,6 +153,8 @@ impl FrmNovoProjeto {
 
     fn pick_file(&mut self, ui: &mut Ui, target: Target) {
         self.data.target = target;
+        let filter = if matches!(target, Target::TableFile) { TABLE_FILTER } else { ANNOTATION_FILTER };
+        self.dlgArquivo.set_filter(ui, filter);
         self.dlgArquivo.execute(ui);
     }
 
@@ -146,6 +184,13 @@ impl FrmNovoProjeto {
                 data.images = text(self.edtImagens, ui);
                 data.annotations = text(self.edtAnotacoes, ui);
                 data.check(task)?;
+            }
+            DataKind::Table => {
+                data.file = text(self.edtImagens, ui);
+                data.set_table_or_query(self.edtAnotacoes.text(ui).trim());
+                data.target = text(self.edtClasses, ui);
+                data.check(task)?;
+                crate::pyenv::tables_ready()?;
             }
             DataKind::Annotated => {
                 data.format = self.format(ui);
@@ -205,7 +250,11 @@ impl FrmNovoProjeto {
 
     pub fn btnImagens_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
-        self.pick_folder(ui, Target::Images);
+        if self.task(ui).table() {
+            self.pick_file(ui, Target::TableFile);
+        } else {
+            self.pick_folder(ui, Target::Images);
+        }
     }
 
     pub fn btnAnotacoes_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
@@ -226,14 +275,20 @@ impl FrmNovoProjeto {
         let Some(path) = value.into_iter().next() else { return };
         let edit = match self.data.target {
             Target::BaseDir => self.edtPastaBase,
-            Target::Images => self.edtImagens,
+            Target::Images | Target::TableFile => self.edtImagens,
             Target::Labels | Target::Annotations => self.edtAnotacoes,
             Target::Classes => self.edtClasses,
         };
         edit.set_text(ui, path.clone());
-        // Sem nome ainda: o da pasta escolhida serve de sugestão.
-        if self.edtNome.text(ui).trim().is_empty() && matches!(self.data.target, Target::BaseDir | Target::Images) {
-            if let Some(name) = std::path::Path::new(&path).file_name().and_then(|n| n.to_str()) {
+        // Sem nome ainda: o da pasta (ou o do arquivo da tabela, sem a extensão) serve de sugestão.
+        if self.edtNome.text(ui).trim().is_empty() {
+            let path = std::path::Path::new(&path);
+            let name = match self.data.target {
+                Target::BaseDir | Target::Images => path.file_name(),
+                Target::TableFile => path.file_stem(),
+                _ => None,
+            };
+            if let Some(name) = name.and_then(|n| n.to_str()) {
                 self.edtNome.set_text(ui, name);
             }
         }

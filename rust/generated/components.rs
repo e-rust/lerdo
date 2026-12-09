@@ -334,12 +334,13 @@ pub enum FormName {
     FraPonto,
     FraCamera,
     FraTrechos,
+    FraTabela,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom", "fraOpcao", "fraGrupoOpcoes", "fraAvancado", "fraAnotar", "frmDatasets", "fraForma", "fraPonto", "fraCamera", "fraTrechos"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom", "fraOpcao", "fraGrupoOpcoes", "fraAvancado", "fraAnotar", "frmDatasets", "fraForma", "fraPonto", "fraCamera", "fraTrechos", "fraTabela"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom, Self::FraOpcao, Self::FraGrupoOpcoes, Self::FraAvancado, Self::FraAnotar, Self::FrmDatasets, Self::FraForma, Self::FraPonto, Self::FraCamera, Self::FraTrechos].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom, Self::FraOpcao, Self::FraGrupoOpcoes, Self::FraAvancado, Self::FraAnotar, Self::FrmDatasets, Self::FraForma, Self::FraPonto, Self::FraCamera, Self::FraTrechos, Self::FraTabela].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -723,6 +724,23 @@ pub enum SeekBarStyle {
 }
 
 impl aylis::prelude::PropEnum for SeekBarStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SplitterStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for SplitterStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
@@ -1397,6 +1415,7 @@ include!("components/classes/RadioGroup.rs");
 include!("components/classes/Rectangle.rs");
 include!("components/classes/ScrollBox.rs");
 include!("components/classes/SeekBar.rs");
+include!("components/classes/Splitter.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/Timer.rs");
@@ -1423,3 +1442,4 @@ include!("components/forms/fraforma.rs");
 include!("components/forms/fraponto.rs");
 include!("components/forms/fracamera.rs");
 include!("components/forms/fratrechos.rs");
+include!("components/forms/fratabela.rs");

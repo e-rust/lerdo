@@ -20,7 +20,8 @@ pub enum Mode {
 pub fn mode(project: &Project) -> Mode {
     match project.task.data() {
         // O movimento não anota imagens (a aba Trechos marca os vídeos): a aba Anotar fica escondida.
-        DataKind::Folders | DataKind::Videos => Mode::Folders,
+        // A tabela também não anota imagens (as colunas mudam na aba Dados).
+        DataKind::Folders | DataKind::Videos | DataKind::Table => Mode::Folders,
         DataKind::Csv => Mode::Labels,
         DataKind::Annotated => Mode::Shapes,
     }

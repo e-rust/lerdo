@@ -41,7 +41,7 @@
           {
             "class": "Label",
             "name": "lblExplica",
-            "text": "Escolha o tipo e onde estão as imagens.",
+            "text": "Escolha o tipo e onde estão os dados.",
             "left": 8,
             "top": 8,
             "align": "client",
@@ -114,11 +114,11 @@
                 "class": "RadioGroup",
                 "name": "rgTipo",
                 "caption": "Tipo",
-                "items": "Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Movimento",
+                "items": "Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Movimento;Tabela",
                 "item_index": 0,
                 "columns": 4,
                 "on_change": "rgTipo_change",
-                "height": 92,
+                "height": 124,
                 "align": "top",
                 "margins": [0, 12, 0, 0],
                 "tag_string": "data.task"

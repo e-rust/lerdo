@@ -79,6 +79,24 @@
           },
           {
             "class": "TabItem",
+            "name": "tabTabela",
+            "caption": "Dados",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frTabela",
+                "form": "fraTabela",
+                "left": 8,
+                "top": 8,
+                "width": 1156,
+                "height": 660,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
             "name": "tabAnotar",
             "caption": "Anotar",
             "children": [

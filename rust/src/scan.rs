@@ -89,6 +89,10 @@ pub fn scan(project: &Project) -> Summary {
         (_, DataKind::Csv, _) => multilabel(project),
         (_, DataKind::Annotated, AnnFormat::Yolo) => yolo(project),
         (_, DataKind::Annotated, AnnFormat::Coco) => coco(project),
+        (_, DataKind::Table, _) => {
+            let (ok, text) = crate::tables::summary(project);
+            Summary { ok, text }
+        }
     }
 }
 

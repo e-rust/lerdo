@@ -126,6 +126,8 @@ pub enum Task {
     Similarity,
     /// A sequência dos pontos do corpo nos vídeos vira uma classe de movimento.
     Motion,
+    /// Uma tabela (CSV, Excel, Parquet ou SQLite): prever o valor de uma coluna.
+    Tabular,
 }
 
 /// De onde vêm os dados de cada tarefa.
@@ -139,11 +141,13 @@ pub enum DataKind {
     Csv,
     /// Uma pasta de vídeos e os trechos marcados em cada um (o movimento).
     Videos,
+    /// Um arquivo de tabela (CSV, Excel, Parquet) ou um banco SQLite (a tabela ou a consulta).
+    Table,
 }
 
 impl Task {
-    /// Na ordem da tela (Novo projeto).
-    pub const ALL: [Task; 8] = [
+    /// As tarefas de imagem e de vídeo (as opções e as abas delas não servem às tabelas).
+    pub const IMAGES: [Task; 8] = [
         Task::Classification,
         Task::MultiLabel,
         Task::Detection,
@@ -153,6 +157,24 @@ impl Task {
         Task::Similarity,
         Task::Motion,
     ];
+
+    /// Na ordem da tela (Novo projeto).
+    pub const ALL: [Task; 9] = [
+        Task::Classification,
+        Task::MultiLabel,
+        Task::Detection,
+        Task::Segmentation,
+        Task::Keypoints,
+        Task::Anomaly,
+        Task::Similarity,
+        Task::Motion,
+        Task::Tabular,
+    ];
+
+    /// Os dados são uma tabela (a aba Dados no lugar da Galeria).
+    pub fn table(self) -> bool {
+        self.data() == DataKind::Table
+    }
 
     pub fn label(self) -> &'static str {
         match self {
@@ -164,6 +186,7 @@ impl Task {
             Task::Anomaly => "Anomalia",
             Task::Similarity => "Semelhança",
             Task::Motion => "Movimento",
+            Task::Tabular => "Tabela",
         }
     }
 
@@ -178,6 +201,7 @@ impl Task {
             Task::Anomaly => "Treina só com peças boas e aponta o que foge do normal.",
             Task::Similarity => "Imagens parecidas ficam perto: \"essa parece com quais?\".",
             Task::Motion => "O movimento de uma pessoa nos vídeos (pegar, cair, acenar), pelos pontos do corpo.",
+            Task::Tabular => "O valor de uma coluna de uma tabela (CSV, Excel, Parquet ou SQLite): o cliente que vai cancelar, o preço.",
         }
     }
 
@@ -192,6 +216,7 @@ impl Task {
             Task::Anomaly => "anomaly",
             Task::Similarity => "similarity",
             Task::Motion => "motion",
+            Task::Tabular => "tabular",
         }
     }
 
@@ -207,6 +232,7 @@ impl Task {
             Task::Detection | Task::Segmentation | Task::Keypoints => DataKind::Annotated,
             Task::MultiLabel => DataKind::Csv,
             Task::Motion => DataKind::Videos,
+            Task::Tabular => DataKind::Table,
         }
     }
 
@@ -291,6 +317,40 @@ pub struct DataSource {
     /// YOLO: só as imagens com `.txt` entram no treino (as outras ainda não foram vistas na aba
     /// Anotar). Desligado, uma imagem sem `.txt` conta como "sem objetos".
     pub skip_unseen: bool,
+    /// Tabelas: o arquivo (`.csv`, `.xlsx`, `.parquet`, `.sqlite`/`.db`).
+    pub file: String,
+    /// Tabelas: a aba do Excel ou a tabela (ou visão) do SQLite (vazio: a primeira ou a única).
+    pub table: String,
+    /// Tabelas no SQLite: a consulta (`SELECT ... JOIN ...`) no lugar da tabela.
+    pub query: String,
+    /// Tabelas: a coluna a prever (vazio: a sugerida pelo `inspect`).
+    pub target: String,
+    /// Tabelas: o tipo trocado de cada coluna (`number`, `category`, `date`, `text`, `id`); as que
+    /// não estão aqui ficam com o tipo descoberto.
+    pub kinds: std::collections::BTreeMap<String, String>,
+    /// Tabelas: as colunas tiradas do treino.
+    pub ignored: Vec<String>,
+}
+
+/// Os tipos de coluna de uma tabela (os do `tabdata.py`), com o texto da tela.
+pub const COLUMN_KINDS: &[(&str, &str)] = &[
+    ("number", "Número"),
+    ("category", "Categoria"),
+    ("date", "Data"),
+    ("text", "Texto (fora do treino)"),
+    ("id", "Identificador (fora do treino)"),
+];
+
+/// O formato de um arquivo de tabela pela extensão (`None`: não é tabela).
+pub fn table_format(path: &str) -> Option<&'static str> {
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "csv" | "tsv" | "txt" => "csv",
+        "xlsx" | "xlsm" => "excel",
+        "parquet" | "pq" => "parquet",
+        "sqlite" | "sqlite3" | "db" => "sqlite",
+        _ => return None,
+    })
 }
 
 impl DataSource {
@@ -332,14 +392,68 @@ impl DataSource {
                     return Err(format!("A pasta dos vídeos não existe: {}", self.dir));
                 }
             }
+            DataKind::Table => {
+                if !file(&self.file) {
+                    return Err(if self.file.trim().is_empty() {
+                        "Escolha o arquivo da tabela (CSV, Excel, Parquet ou SQLite).".into()
+                    } else {
+                        format!("O arquivo da tabela não existe: {}", self.file)
+                    });
+                }
+                if table_format(&self.file).is_none() {
+                    return Err("O Lerdo lê tabelas em CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db).".into());
+                }
+                if !self.query.trim().is_empty() && table_format(&self.file) != Some("sqlite") {
+                    return Err("A consulta só vale num banco SQLite.".into());
+                }
+            }
         }
         Ok(())
+    }
+
+    /// Tabelas: a origem como o `tabdata.py` lê (`job["source"]`).
+    pub fn table_source(&self) -> serde_json::Value {
+        serde_json::json!({
+            "path": self.file,
+            "sheet": self.table,
+            "table": self.table,
+            "query": self.query.trim(),
+        })
+    }
+
+    /// Tabelas: o campo único da tela (a aba, a tabela ou a consulta) nos dois campos gravados.
+    pub fn set_table_or_query(&mut self, text: &str) {
+        let text = text.trim();
+        let first = text.split_whitespace().next().unwrap_or_default();
+        let query = first.eq_ignore_ascii_case("select") || first.eq_ignore_ascii_case("with");
+        (self.table, self.query) = if query { (String::new(), text.to_string()) } else { (text.to_string(), String::new()) };
+    }
+
+    /// Tabelas: o que o campo único da tela mostra (a consulta, se houver; senão a tabela).
+    pub fn table_or_query(&self) -> &str {
+        if self.query.trim().is_empty() { &self.table } else { &self.query }
+    }
+
+    /// Tabelas: o texto da origem ("dados.sqlite · clientes" ou "· consulta").
+    pub fn table_text(&self) -> String {
+        let name = Path::new(&self.file).file_name().map_or(self.file.clone(), |n| n.to_string_lossy().into_owned());
+        if !self.query.trim().is_empty() {
+            format!("{name} · consulta")
+        } else if !self.table.trim().is_empty() {
+            format!("{name} · {}", self.table.trim())
+        } else {
+            name
+        }
     }
 
     /// Os dados como o worker Python lê (`job["data"]`).
     /// A pasta das imagens (a base, nas tarefas de uma pasta por categoria).
     pub fn folder(&self, task: Task) -> &str {
-        if matches!(task.data(), DataKind::Folders | DataKind::Videos) { &self.dir } else { &self.images }
+        match task.data() {
+            DataKind::Folders | DataKind::Videos => &self.dir,
+            DataKind::Table => &self.file,
+            DataKind::Annotated | DataKind::Csv => &self.images,
+        }
     }
 
     pub fn job(&self, task: Task) -> serde_json::Value {
@@ -355,6 +469,12 @@ impl DataSource {
                 AnnFormat::Coco => json!({ "format": "coco", "images": self.images, "annotations": self.annotations, "val_fraction": 0.2 }),
             },
             DataKind::Videos => json!({ "dir": self.dir, "segments": self.segments_path() }),
+            DataKind::Table => json!({
+                "source": self.table_source(),
+                "target": self.target,
+                "kinds": self.kinds,
+                "ignored": self.ignored,
+            }),
         }
     }
 
@@ -415,8 +535,17 @@ pub const ANOMALY_MODELS: &[ModelChoice] = &[
     ModelChoice { key: "mobilenetv4_conv_small.e2400_r224_in1k", label: "MobileNetV4 Small (o mais leve)" },
 ];
 
+/// Tabela: as árvores (na CPU, em segundos), a rede do PyTorch e o Automático (`tabular.py`).
+pub const TABULAR_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "lightgbm", label: "LightGBM (rápido, o melhor na maioria das tabelas)" },
+    ModelChoice { key: "xgboost", label: "XGBoost (a outra árvore; às vezes ganha)" },
+    ModelChoice { key: "mlp", label: "Rede neural (PyTorch, usa a GPU; tabelas grandes)" },
+    ModelChoice { key: "auto", label: "Automático (treina os três e fica com o melhor)" },
+];
+
 pub fn models(task: Task) -> &'static [ModelChoice] {
     match task {
+        Task::Tabular => TABULAR_MODELS,
         Task::Classification | Task::MultiLabel | Task::Similarity => CLASSIFICATION_MODELS,
         Task::Detection => DETECTION_MODELS,
         Task::Segmentation => SEGMENTATION_MODELS,
@@ -556,6 +685,18 @@ pub struct Advanced {
     pub suggest_max: u32,
     /// Quantas imagens já anotadas entram no Medir.
     pub suggest_measure: u32,
+    /// Tabela: como separar a validação (`random`, `date` ou `group`).
+    pub tab_split: String,
+    /// Tabela: a coluna da data ou do grupo da separação.
+    pub tab_split_column: String,
+    /// Tabela: a validação cruzada (5 partes).
+    pub tab_cv: bool,
+    /// Tabela: o peso da classe rara (`auto` ou `none`).
+    pub tab_balance: String,
+    /// Tabela: os vazios nos números (`median`, `mean` ou `zero`).
+    pub tab_impute: String,
+    /// Tabela: as categorias abaixo desta fração viram "outras".
+    pub tab_rare: f64,
 }
 
 impl Default for Advanced {
@@ -623,6 +764,12 @@ impl Advanced {
             suggest_batch: 10,
             suggest_max: 50,
             suggest_measure: 30,
+            tab_split: "random".into(),
+            tab_split_column: String::new(),
+            tab_cv: false,
+            tab_balance: "auto".into(),
+            tab_impute: "median".into(),
+            tab_rare: 0.01,
         }
     }
 }
@@ -664,6 +811,9 @@ impl TrainSettings {
             Task::Anomaly => Self { model: ANOMALY_MODELS[0].key.into(), epochs: 1, batch_size: 16, ..base },
             // A rede do movimento é pequena: o lote grande e a taxa maior.
             Task::Motion => Self { model: MOTION_MODELS[0].key.into(), epochs: 40, batch_size: 64, lr: 1e-3, ..base },
+            // Nas árvores, as "épocas" são as rodadas (com a parada quando a validação não melhora);
+            // o lote e a taxa valem para a rede.
+            Task::Tabular => Self { model: TABULAR_MODELS[0].key.into(), epochs: 500, batch_size: 256, lr: 0.05, patience: 50, ..base },
         }
     }
 }
@@ -895,6 +1045,8 @@ impl Copies {
             // Na anomalia, uma cópia com filtro pode parecer defeito: só o espelho. O movimento
             // espelha as janelas no treino (a opção dele), sem cópias de imagens.
             Task::Anomaly | Task::Motion => {}
+            // A tabela não tem imagens: nenhuma cópia.
+            Task::Tabular => return Self { enabled: false, recipes: Vec::new() },
         }
         Self { enabled: true, recipes }
     }

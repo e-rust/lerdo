@@ -48,6 +48,12 @@ impl FraDados {
         self.edtAnotacoes.set_text(ui, if file { p.data.annotations.clone() } else { p.data.labels.clone() });
         self.edtClasses.set_text(ui, p.data.classes.clone());
         self.chkSoAnotadas.set_checked(ui, p.data.skip_unseen);
+        if p.task.table() {
+            // A tabela usa as três linhas das imagens: o arquivo, a tabela (ou a consulta) e a coluna.
+            self.edtImagens.set_text(ui, p.data.file.clone());
+            self.edtAnotacoes.set_text(ui, p.data.table_or_query().to_string());
+            self.edtClasses.set_text(ui, p.data.target.clone());
+        }
         self.edtOnnxDir.set_text(ui, p.onnx_dir.clone());
         self.show_rows(ui);
     }
@@ -74,6 +80,26 @@ impl FraDados {
         let (label, placeholder) = task.annotation_texts(coco);
         self.lblAnotacoes.set_text(ui, label);
         self.edtAnotacoes.set_placeholder(ui, placeholder);
+        let table = kind == DataKind::Table;
+        self.btnAnotacoes.set_visible(ui, !table);
+        self.btnClasses.set_visible(ui, !table);
+        self.btnAbrirClasses.set_visible(ui, !table);
+        if table {
+            self.rgFormato.set_visible(ui, false);
+            self.lyClassesProj.set_visible(ui, true);
+            self.chkSoAnotadas.set_visible(ui, false);
+            self.lblImagens.set_text(ui, "Arquivo da tabela: CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db)");
+            self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv");
+            self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
+            self.edtAnotacoes.set_placeholder(ui, "Vazio: a primeira (ou a única)");
+            self.lblClasses.set_text(ui, "A coluna a prever");
+            self.edtClasses.set_placeholder(ui, "Vazio: a última que dá para prever");
+        } else {
+            self.lblImagens.set_text(ui, "Pasta das imagens");
+            self.edtImagens.set_placeholder(ui, "C:\\dados\\imagens");
+            self.lblClasses.set_text(ui, "Nomes das classes (classes.txt, obj.names ou data.yaml)");
+            self.edtClasses.set_placeholder(ui, "Vazio: procurado sozinho");
+        }
         self.update_onnx_target(ui);
     }
 
@@ -113,6 +139,16 @@ impl FraDados {
                 data.annotations = text(self.edtAnotacoes);
                 data.check(task)?;
             }
+            DataKind::Table => {
+                // Os tipos trocados e as colunas tiradas (da aba Dados) continuam.
+                let old = session::project().data;
+                data.kinds = old.kinds;
+                data.ignored = old.ignored;
+                data.file = text(self.edtImagens);
+                data.set_table_or_query(self.edtAnotacoes.text(ui).trim());
+                data.target = text(self.edtClasses);
+                data.check(task)?;
+            }
             DataKind::Annotated => {
                 data.format = self.format(ui);
                 data.images = text(self.edtImagens);
@@ -150,6 +186,12 @@ impl FraDados {
         if folder {
             self.dlgPastaProj.execute(ui);
         } else {
+            let filter = if session::task().table() {
+                "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db|Todos os arquivos|*.*"
+            } else {
+                "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*"
+            };
+            self.dlgArquivoProj.set_filter(ui, filter);
             self.dlgArquivoProj.execute(ui);
         }
     }
@@ -241,7 +283,8 @@ impl FraDados {
 
     pub fn btnImagens_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
-        self.pick_path(ui, self.edtImagens, true);
+        let table = session::task().table();
+        self.pick_path(ui, self.edtImagens, !table);
     }
 
     pub fn btnAnotacoes_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {

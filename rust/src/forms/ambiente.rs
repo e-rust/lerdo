@@ -62,7 +62,7 @@ impl FrmAmbiente {
                 pyenv::env_dir().display()
             ),
         );
-        self.lblEstado.set_text(ui, saved.as_ref().map_or_else(|| "Ainda não preparado.".to_string(), EnvStatus::describe));
+        self.lblEstado.set_text(ui, saved.as_ref().map_or_else(|| "Ainda não preparado.".to_string(), EnvStatus::describe_all));
         self.pbAmbiente.set_value(ui, if saved.as_ref().is_some_and(|s| s.ready) { 1.0 } else { 0.0 });
         self.lblPlaca.set_text(ui, "Procurando a placa de vídeo...");
         let form = self.form.id;
@@ -120,7 +120,7 @@ impl FrmAmbiente {
         self.cbAcelerador.set_enabled(ui, true);
         match result {
             Ok(status) => {
-                self.lblEstado.set_text(ui, status.describe());
+                self.lblEstado.set_text(ui, status.describe_all());
                 self.pbAmbiente.set_value(ui, 1.0);
                 if status.device != "gpu" && status.accel != Accel::Cpu {
                     let _ = message_dlg(

@@ -298,8 +298,8 @@ conhecidas):
 | Etapa | O que fica pronto | Como confere |
 |---|---|---|
 | 1. Base no Python (**feito**) | `tabdata.py` e `tabonnx.py`: ler (CSV, Excel, Parquet e SQLite), os tipos, o resumo, a marca dos dados, o preparo e a exportação | `pytest` com as tabelas geradas, gravadas nos quatro formatos (no SQLite, também uma consulta com JOIN e a recusa de escrever no banco) |
-| 2. Preparar | As bibliotecas novas no Python do Lerdo | Preparar numa pasta limpa |
-| 3. Base no app | `DataKind::Table`, o `inspect` no `scan.rs` e a aba Dados | Testes Rust + abrir o Adult no app |
+| 2. Preparar (**feito, falta conferir**) | As bibliotecas novas no Python do Lerdo, com as versões fixas; o `env` diz se elas estão (o `tables` do `env.json`), e quem preparou antes é avisado para preparar de novo | Preparar numa pasta limpa |
+| 3. Base no app (**feito e testado; falta abrir o Adult no app**) | `Task::Tabular` e `DataKind::Table`; o arquivo, a tabela ou a consulta e a coluna a prever no Novo projeto e na aba Projeto; o `inspect` na conferência (`tables.rs`); a aba Dados (`fratabela`); as opções da Tabela no Avançado. O treino ainda recusa com uma mensagem | `cargo test` (`tests/tabelas.rs`) + abrir o Adult no app |
 | 4. Fase 1 no Python | `tabular.py` e o `predict` da tabela | `pytest`: a regra, a importância e o ONNX igual |
 | 5. Fase 1 no app | O Novo projeto, o Treino, o Avançado, o Testar com os padrões e o Comparar | Treinar o Adult e o California Housing pela tela |
 | 6. Fase 2 no Python | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida | `pytest`: MASE < 1, a cobertura e o ONNX igual |
@@ -311,7 +311,6 @@ conhecidas):
 | 12. Fim | README, ROTEIRO, os prints de **todas** as telas e a release | |
 
 Os testes do treinador ficam em `trainer/tests` e rodam com o Python do ambiente de treino:
-`runtime\python
 `runtime\python\runtime\python.exe -m pytest trainer\tests -q`.
 
 Cada etapa termina com os testes passando e um commit. Os prints e a release só saem na etapa 12,

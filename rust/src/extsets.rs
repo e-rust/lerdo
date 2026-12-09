@@ -248,6 +248,7 @@ fn kaggle_words(task: Option<Task>) -> &'static str {
         Some(Task::Anomaly) => "anomaly detection images",
         Some(Task::Similarity) => "images",
         Some(Task::Motion) => "action recognition video",
+        Some(Task::Tabular) => "tabular csv",
         None => "images",
     }
 }

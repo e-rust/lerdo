@@ -65,6 +65,7 @@ pub fn list(project: &Project) -> Result<Listing, String> {
     match (project.task, project.task.data(), project.data.format) {
         (Task::Anomaly, ..) => anomaly(Path::new(&project.data.dir)),
         (_, DataKind::Videos, _) => Err("O movimento usa vídeos: veja e marque na aba Trechos.".into()),
+        (_, DataKind::Table, _) => Err("A tabela não tem imagens: veja as linhas na aba Dados.".into()),
         (_, DataKind::Folders, _) => classification(Path::new(&project.data.dir)),
         (_, DataKind::Csv, _) => multilabel(project),
         (_, DataKind::Annotated, AnnFormat::Yolo) => yolo(project),

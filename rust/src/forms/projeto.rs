@@ -9,7 +9,10 @@
 use aylis::prelude::*;
 
 use crate::generated::principal::with_embedded;
-use crate::generated::{TabItem, FraAnotar, FraAvancado, FraCamera, FraComparar, FraCopias, FraDados, FraGaleria, FraTestar, FraTreino, FraTrechos, Frame, FrmPrincipal, FrmProjeto};
+use crate::generated::{
+    FraAnotar, FraAvancado, FraCamera, FraComparar, FraCopias, FraDados, FraGaleria, FraTabela, FraTestar, FraTreino, FraTrechos, Frame, FrmPrincipal,
+    FrmProjeto, TabItem,
+};
 use crate::store::{Project, Task};
 use crate::{scan, session};
 
@@ -17,13 +20,15 @@ use crate::{scan, session};
 const TAB_PROJECT: i64 = 0;
 const TAB_SEGMENTS: i64 = 1;
 const TAB_GALLERY: i64 = 2;
-const TAB_ANNOTATE: i64 = 3;
-const TAB_COPIES: i64 = 4;
+/// A aba Dados das tabelas (no lugar da Galeria).
+const TAB_TABLE: i64 = 3;
+const TAB_ANNOTATE: i64 = 4;
+const TAB_COPIES: i64 = 5;
 /// O Avançado vem antes do Treino: as opções são escolhidas antes de treinar.
-const TAB_ADVANCED: i64 = 5;
-const TAB_TEST: i64 = 7;
-const TAB_COMPARE: i64 = 8;
-const TAB_CAMERA: i64 = 9;
+const TAB_ADVANCED: i64 = 6;
+const TAB_TEST: i64 = 8;
+const TAB_COMPARE: i64 = 9;
+const TAB_CAMERA: i64 = 10;
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -42,7 +47,12 @@ fn tab<T: 'static>(ui: &mut Ui, frame: Frame, job: impl FnOnce(&mut T, &mut Ui) 
 /// na aba Câmera), e a Trechos só serve ao movimento.
 fn redirect(task: Task, tab: i64) -> Option<i64> {
     let motion = task == Task::Motion;
+    let table = task.table();
     match tab {
+        // A tabela não tem imagens: a aba Dados no lugar da galeria, da anotação, das cópias,
+        // dos trechos e da câmera. O Testar da tabela chega com o treino (docs/TABELAS.md).
+        TAB_SEGMENTS | TAB_GALLERY | TAB_ANNOTATE | TAB_COPIES | TAB_TEST | TAB_CAMERA if table => Some(TAB_TABLE),
+        TAB_TABLE if !table => Some(TAB_GALLERY),
         TAB_GALLERY | TAB_ANNOTATE | TAB_COPIES | TAB_TEST if motion => Some(TAB_SEGMENTS),
         // A Anotar só serve às caixas, aos contornos e aos pontos (na classificação, na
         // anomalia e na semelhança, as categorias mudam pela Galeria).
@@ -81,7 +91,10 @@ impl FrmProjeto {
         tab(ui, self.frTreino, |f: &mut FraTreino, ui| f.load(ui));
         tab(ui, self.frAvancado, |f: &mut FraAvancado, ui| f.load(ui));
         tab(ui, self.frTestar, |f: &mut FraTestar, ui| f.load(ui));
-        tab(ui, self.frGaleria, |f: &mut FraGaleria, ui| f.load(ui));
+        // A tabela não tem imagens: a galeria fica sem ler (a aba Dados lê na conferência).
+        if !session::task().table() {
+            tab(ui, self.frGaleria, |f: &mut FraGaleria, ui| f.load(ui));
+        }
         if annotate {
             tab(ui, self.frAnotar, |f: &mut FraAnotar, ui| f.load(ui));
         }
@@ -94,11 +107,12 @@ impl FrmProjeto {
     }
 
     /// Todas as abas, na ordem do form (o índice é a constante `TAB_*`).
-    fn all_tabs(&self) -> [TabItem; 10] {
+    fn all_tabs(&self) -> [TabItem; 11] {
         [
             self.tabProjeto,
             self.tabTrechos,
             self.tabGaleria,
+            self.tabTabela,
             self.tabAnotar,
             self.tabCopias,
             self.tabAvancado,
@@ -177,6 +191,10 @@ impl FrmProjeto {
         let mark = if summary.ok { "" } else { "⚠ " };
         let text = format!("{mark}Os dados: {}", summary.text);
         tab(ui, self.frDados, move |f: &mut FraDados, ui| f.show_summary(ui, text));
+        if project.task.table() {
+            // O `inspect` da conferência fica guardado: a aba Dados mostra sem ler de novo.
+            tab(ui, self.frTabela, |f: &mut FraTabela, ui| f.load(ui));
+        }
         // Um projeto anotado no Lerdo começa sem caixas, e um de movimento sem trechos (marcados
         // na aba Trechos): o aviso fica na linha de cima, sem diálogo.
         let annotating = (project.data.skip_unseen && crate::annotate::kind_of(project.task).is_some()) || project.task == Task::Motion;
@@ -202,7 +220,9 @@ impl FrmProjeto {
         self.show_title(ui);
         if data_changed {
             self.rescan(ui);
-            tab(ui, self.frGaleria, |f: &mut FraGaleria, ui| f.load(ui));
+            if !session::task().table() {
+                tab(ui, self.frGaleria, |f: &mut FraGaleria, ui| f.load(ui));
+            }
             if crate::annotate::kind_of(session::task()).is_some() {
                 tab(ui, self.frAnotar, |f: &mut FraAnotar, ui| f.load(ui));
             }

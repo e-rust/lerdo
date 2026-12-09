@@ -1,0 +1,339 @@
+
+/// O form fraTabela: os componentes (resolvidos ao abrir; os que só existem em algumas
+/// plataformas são `Option`) e o estado dele (`Data`, no arquivo do form). Cada janela
+/// aberta tem a sua; os handlers são métodos dela.
+pub struct FraTabela {
+    pub form: Form,
+    pub lyTabelaTopo: Layout,
+    pub lblAlvo: Label,
+    pub cbAlvo: ComboBox,
+    pub btnTabelaLer: Button,
+    pub lblTabelaResumo: Label,
+    pub lblTabelaAvisos: Label,
+    pub lyColunas: Layout,
+    pub pnlColuna: Panel,
+    pub lblColunaNome: Label,
+    pub lyTipoColuna: Layout,
+    pub lblTipoColuna: Label,
+    pub cbTipoColuna: ComboBox,
+    pub chkUsarColuna: CheckBox,
+    pub chtColuna: Chart,
+    pub splColunas: Splitter,
+    pub dgColunas: DataGrid,
+    pub splPrevia: Splitter,
+    pub lblPrevia: Label,
+    pub dgPrevia: DataGrid,
+    pub cdsColunas: ClientDataSet,
+    pub dsColunas: DataSource,
+    pub cdsPrevia: ClientDataSet,
+    pub dsPrevia: DataSource,
+    pub data: super::fratabela::Data,
+}
+
+/// Os componentes do fraTabela sem o estado, para o código fora dos handlers
+/// (`FraTabela::components(ui)`): uma cópia, que se usa à vontade com o `ui`.
+#[derive(Clone, Copy, Debug)]
+pub struct FraTabelaComponents {
+    pub form: Form,
+    pub lyTabelaTopo: Layout,
+    pub lblAlvo: Label,
+    pub cbAlvo: ComboBox,
+    pub btnTabelaLer: Button,
+    pub lblTabelaResumo: Label,
+    pub lblTabelaAvisos: Label,
+    pub lyColunas: Layout,
+    pub pnlColuna: Panel,
+    pub lblColunaNome: Label,
+    pub lyTipoColuna: Layout,
+    pub lblTipoColuna: Label,
+    pub cbTipoColuna: ComboBox,
+    pub chkUsarColuna: CheckBox,
+    pub chtColuna: Chart,
+    pub splColunas: Splitter,
+    pub dgColunas: DataGrid,
+    pub splPrevia: Splitter,
+    pub lblPrevia: Label,
+    pub dgPrevia: DataGrid,
+    pub cdsColunas: ClientDataSet,
+    pub dsColunas: DataSource,
+    pub cdsPrevia: ClientDataSet,
+    pub dsPrevia: DataSource,
+}
+
+impl std::ops::Deref for FraTabela {
+    type Target = Form;
+    fn deref(&self) -> &Form {
+        &self.form
+    }
+}
+
+impl FraTabela {
+    /// Monta a instância de um fraTabela recém-criado (o `register` liga). Um componente que
+    /// sumiu do form ou mudou de classe impede o form de abrir, com a lista do que não bate.
+    pub fn bind(ui: &mut Ui, root: ComponentId) -> Result<Box<dyn std::any::Any>, String> {
+        #[allow(unused_mut)] // um form sem componentes não acrescenta nada
+        let mut problems: Vec<String> = Vec::new();
+        let instance = Self {
+            form: Form { id: root },
+            lyTabelaTopo: Layout { id: handles::resolve(ui, root, "lyTabelaTopo", "Layout", &mut problems) },
+            lblAlvo: Label { id: handles::resolve(ui, root, "lblAlvo", "Label", &mut problems) },
+            cbAlvo: ComboBox { id: handles::resolve(ui, root, "cbAlvo", "ComboBox", &mut problems) },
+            btnTabelaLer: Button { id: handles::resolve(ui, root, "btnTabelaLer", "Button", &mut problems) },
+            lblTabelaResumo: Label { id: handles::resolve(ui, root, "lblTabelaResumo", "Label", &mut problems) },
+            lblTabelaAvisos: Label { id: handles::resolve(ui, root, "lblTabelaAvisos", "Label", &mut problems) },
+            lyColunas: Layout { id: handles::resolve(ui, root, "lyColunas", "Layout", &mut problems) },
+            pnlColuna: Panel { id: handles::resolve(ui, root, "pnlColuna", "Panel", &mut problems) },
+            lblColunaNome: Label { id: handles::resolve(ui, root, "lblColunaNome", "Label", &mut problems) },
+            lyTipoColuna: Layout { id: handles::resolve(ui, root, "lyTipoColuna", "Layout", &mut problems) },
+            lblTipoColuna: Label { id: handles::resolve(ui, root, "lblTipoColuna", "Label", &mut problems) },
+            cbTipoColuna: ComboBox { id: handles::resolve(ui, root, "cbTipoColuna", "ComboBox", &mut problems) },
+            chkUsarColuna: CheckBox { id: handles::resolve(ui, root, "chkUsarColuna", "CheckBox", &mut problems) },
+            chtColuna: Chart { id: handles::resolve(ui, root, "chtColuna", "Chart", &mut problems) },
+            splColunas: Splitter { id: handles::resolve(ui, root, "splColunas", "Splitter", &mut problems) },
+            dgColunas: DataGrid { id: handles::resolve(ui, root, "dgColunas", "DataGrid", &mut problems) },
+            splPrevia: Splitter { id: handles::resolve(ui, root, "splPrevia", "Splitter", &mut problems) },
+            lblPrevia: Label { id: handles::resolve(ui, root, "lblPrevia", "Label", &mut problems) },
+            dgPrevia: DataGrid { id: handles::resolve(ui, root, "dgPrevia", "DataGrid", &mut problems) },
+            cdsColunas: ClientDataSet { id: handles::resolve(ui, root, "cdsColunas", "ClientDataSet", &mut problems) },
+            dsColunas: DataSource { id: handles::resolve(ui, root, "dsColunas", "DataSource", &mut problems) },
+            cdsPrevia: ClientDataSet { id: handles::resolve(ui, root, "cdsPrevia", "ClientDataSet", &mut problems) },
+            dsPrevia: DataSource { id: handles::resolve(ui, root, "dsPrevia", "DataSource", &mut problems) },
+            data: Default::default(),
+        };
+        if !problems.is_empty() {
+            return Err(format!("o form fraTabela não bate com o código: {}", problems.join("; ")));
+        }
+        ui.set_form_components(root, Box::new(FraTabelaComponents {
+            form: instance.form,
+            lyTabelaTopo: instance.lyTabelaTopo,
+            lblAlvo: instance.lblAlvo,
+            cbAlvo: instance.cbAlvo,
+            btnTabelaLer: instance.btnTabelaLer,
+            lblTabelaResumo: instance.lblTabelaResumo,
+            lblTabelaAvisos: instance.lblTabelaAvisos,
+            lyColunas: instance.lyColunas,
+            pnlColuna: instance.pnlColuna,
+            lblColunaNome: instance.lblColunaNome,
+            lyTipoColuna: instance.lyTipoColuna,
+            lblTipoColuna: instance.lblTipoColuna,
+            cbTipoColuna: instance.cbTipoColuna,
+            chkUsarColuna: instance.chkUsarColuna,
+            chtColuna: instance.chtColuna,
+            splColunas: instance.splColunas,
+            dgColunas: instance.dgColunas,
+            splPrevia: instance.splPrevia,
+            lblPrevia: instance.lblPrevia,
+            dgPrevia: instance.dgPrevia,
+            cdsColunas: instance.cdsColunas,
+            dsColunas: instance.dsColunas,
+            cdsPrevia: instance.cdsPrevia,
+            dsPrevia: instance.dsPrevia,
+        }));
+        Ok(Box::new(instance))
+    }
+
+    /// Os componentes do fraTabela aberto (o primeiro, se houver dois), sem o estado: valem
+    /// também enquanto um handler dele roda, quando o `get` dá `None`. É o caminho no
+    /// código que um handler do próprio fraTabela chama (no handler mesmo, o `self`).
+    pub fn components(ui: &Ui) -> Option<FraTabelaComponents> {
+        ui.form_components(ui.find_path("fraTabela")?)
+    }
+
+    /// Cria o fraTabela (ou devolve o que já está criado); mostrar é com
+    /// `ui.show`.
+    pub fn create(ui: &mut Ui) -> Result<ComponentId, aylis::prelude::Error> {
+        ui.create_form("fraTabela")
+    }
+
+    /// Cria mais um fraTabela dentro de `parent` (uma linha, um cartão: cada um com a sua
+    /// instância e os handlers falando com ela) e devolve os componentes dele. O nome
+    /// segue livre no form de `parent` (`fraTabela`, `fraTabela2`...).
+    pub fn create_in(ui: &mut Ui, parent: ComponentId) -> Result<FraTabelaComponents, aylis::prelude::Error> {
+        let root = ui.create_form_instance("fraTabela")?;
+        let name = ui.free_name_in(parent, "fraTabela");
+        if let Err(e) = ui.set_name(root, &name).and_then(|_| ui.set_parent(root, Some(parent))) {
+            ui.free(root);
+            return Err(e);
+        }
+        // Como o componente Frame: sem `fill` próprio, transparente (G05).
+        if matches!(ui.get_prop(root, "fill"), Ok(aylis::prelude::PropValue::Null)) {
+            let _ = ui.set_prop(root, "fill", aylis::prelude::Color::TRANSPARENT);
+        }
+        ui.form_components(root).ok_or(aylis::prelude::Error::InvalidId)
+    }
+
+    /// Os componentes de uma instância do fraTabela (a raiz dela: o `form.id` de um
+    /// [`create_in`](Self::create_in)).
+    pub fn components_of(ui: &Ui, root: ComponentId) -> Option<FraTabelaComponents> {
+        ui.form_components(root)
+    }
+
+    /// O fraTabela aberto (o primeiro, se houver dois), para outro form ler ou mexer nele.
+    ///
+    /// Dentro de um handler do próprio fraTabela, dá `None`: a instância está emprestada ao
+    /// handler que roda. Ali, use o `self` do handler ou, no código chamado por ele,
+    /// [`components`](Self::components) (em debug, o `None` por empréstimo avisa no stderr).
+    pub fn get(ui: &Ui) -> Option<&FraTabela> {
+        ui.form_instance(ui.find_path("fraTabela")?)
+    }
+
+    pub fn get_mut(ui: &mut Ui) -> Option<&mut FraTabela> {
+        let form = ui.find_path("fraTabela")?;
+        ui.form_instance_mut(form)
+    }
+
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnTabelaLer" => Some(self.btnTabelaLer),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
+    /// O Chart deste form com o nome (`None` se não há um Chart com ele).
+    pub fn find_chart(&self, name: &str) -> Option<Chart> {
+        match name {
+            "chtColuna" => Some(self.chtColuna),
+            _ => None,
+        }
+    }
+
+    /// O Chart que disparou o evento (`None` se o `sender` não é um Chart deste form).
+    pub fn sender_as_chart(&self, ui: &Ui, sender: ComponentId) -> Option<Chart> {
+        self.find_chart(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkUsarColuna" => Some(self.chkUsarColuna),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
+    }
+
+    /// O ClientDataSet deste form com o nome (`None` se não há um ClientDataSet com ele).
+    pub fn find_client_data_set(&self, name: &str) -> Option<ClientDataSet> {
+        match name {
+            "cdsColunas" => Some(self.cdsColunas),
+            "cdsPrevia" => Some(self.cdsPrevia),
+            _ => None,
+        }
+    }
+
+    /// O ClientDataSet que disparou o evento (`None` se o `sender` não é um ClientDataSet deste form).
+    pub fn sender_as_client_data_set(&self, ui: &Ui, sender: ComponentId) -> Option<ClientDataSet> {
+        self.find_client_data_set(ui.name(sender)?)
+    }
+
+    /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
+    pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
+        match name {
+            "cbAlvo" => Some(self.cbAlvo),
+            "cbTipoColuna" => Some(self.cbTipoColuna),
+            _ => None,
+        }
+    }
+
+    /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
+    pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
+        self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O DataGrid deste form com o nome (`None` se não há um DataGrid com ele).
+    pub fn find_data_grid(&self, name: &str) -> Option<DataGrid> {
+        match name {
+            "dgColunas" => Some(self.dgColunas),
+            "dgPrevia" => Some(self.dgPrevia),
+            _ => None,
+        }
+    }
+
+    /// O DataGrid que disparou o evento (`None` se o `sender` não é um DataGrid deste form).
+    pub fn sender_as_data_grid(&self, ui: &Ui, sender: ComponentId) -> Option<DataGrid> {
+        self.find_data_grid(ui.name(sender)?)
+    }
+
+    /// O DataSource deste form com o nome (`None` se não há um DataSource com ele).
+    pub fn find_data_source(&self, name: &str) -> Option<DataSource> {
+        match name {
+            "dsColunas" => Some(self.dsColunas),
+            "dsPrevia" => Some(self.dsPrevia),
+            _ => None,
+        }
+    }
+
+    /// O DataSource que disparou o evento (`None` se o `sender` não é um DataSource deste form).
+    pub fn sender_as_data_source(&self, ui: &Ui, sender: ComponentId) -> Option<DataSource> {
+        self.find_data_source(ui.name(sender)?)
+    }
+
+    /// O Label deste form com o nome (`None` se não há um Label com ele).
+    pub fn find_label(&self, name: &str) -> Option<Label> {
+        match name {
+            "lblAlvo" => Some(self.lblAlvo),
+            "lblTabelaResumo" => Some(self.lblTabelaResumo),
+            "lblTabelaAvisos" => Some(self.lblTabelaAvisos),
+            "lblColunaNome" => Some(self.lblColunaNome),
+            "lblTipoColuna" => Some(self.lblTipoColuna),
+            "lblPrevia" => Some(self.lblPrevia),
+            _ => None,
+        }
+    }
+
+    /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
+    pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
+        self.find_label(ui.name(sender)?)
+    }
+
+    /// O Layout deste form com o nome (`None` se não há um Layout com ele).
+    pub fn find_layout(&self, name: &str) -> Option<Layout> {
+        match name {
+            "lyTabelaTopo" => Some(self.lyTabelaTopo),
+            "lyColunas" => Some(self.lyColunas),
+            "lyTipoColuna" => Some(self.lyTipoColuna),
+            _ => None,
+        }
+    }
+
+    /// O Layout que disparou o evento (`None` se o `sender` não é um Layout deste form).
+    pub fn sender_as_layout(&self, ui: &Ui, sender: ComponentId) -> Option<Layout> {
+        self.find_layout(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlColuna" => Some(self.pnlColuna),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
+    }
+
+    /// O Splitter deste form com o nome (`None` se não há um Splitter com ele).
+    pub fn find_splitter(&self, name: &str) -> Option<Splitter> {
+        match name {
+            "splColunas" => Some(self.splColunas),
+            "splPrevia" => Some(self.splPrevia),
+            _ => None,
+        }
+    }
+
+    /// O Splitter que disparou o evento (`None` se o `sender` não é um Splitter deste form).
+    pub fn sender_as_splitter(&self, ui: &Ui, sender: ComponentId) -> Option<Splitter> {
+        self.find_splitter(ui.name(sender)?)
+    }
+}

@@ -38,7 +38,21 @@ const CPU_INDEX: &str = "https://download.pytorch.org/whl/cpu";
 /// O `onnxscript` é o exportador de ONNX que o PyTorch 2.9 usa por padrão.
 /// O transformers vem com o RF-DETR; fica preso porque as sugestões da aba Anotar (OWLv2,
 /// Grounding DINO) usam as classes dele, que mudam entre as versões.
-const LIBRARIES: &[&str] = &["rfdetr[train,onnx]==1.12.1", "timm==1.0.31", "transformers==5.24.1", "onnxscript", "pyyaml"];
+const LIBRARIES: &[&str] = &[
+    "rfdetr[train,onnx]==1.12.1",
+    "timm==1.0.31",
+    "transformers==5.24.1",
+    "onnxscript",
+    "pyyaml",
+    // As tabelas (docs/TABELAS.md): as versões testadas na etapa 1.
+    "scikit-learn==1.9.1",
+    "lightgbm==4.7.0",
+    "xgboost==3.4.1",
+    "pandas==3.1.2",
+    "openpyxl==3.1.5",
+    "skl2onnx==1.20.0",
+    "onnxmltools==1.16.0",
+];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[serde(rename_all = "snake_case")]
@@ -77,6 +91,9 @@ pub struct EnvStatus {
     pub backend: String,
     pub gpu_error: String,
     pub checked: u64,
+    /// As bibliotecas das tabelas (scikit-learn, LightGBM, XGBoost, pandas, skl2onnx...) estão
+    /// instaladas. Quem preparou antes da 0.8 tem as imagens prontas e as tabelas não.
+    pub tables: bool,
 }
 
 impl EnvStatus {
@@ -92,6 +109,30 @@ impl EnvStatus {
         } else {
             format!("Pronto, mas a GPU falhou e o treino vai na CPU: {}", self.gpu_error)
         }
+    }
+
+    /// A descrição com o aviso das tabelas, para a tela do ambiente.
+    pub fn describe_all(&self) -> String {
+        let text = self.describe();
+        if self.ready && !self.tables {
+            format!("{text} As tabelas pedem o Preparar de novo.")
+        } else {
+            text
+        }
+    }
+}
+
+/// As chaves do evento `env` que precisam vir preenchidas para as tarefas de tabela.
+const TABLE_PACKAGES: [&str; 6] = ["sklearn", "lightgbm", "xgboost", "pandas", "skl2onnx", "onnxmltools"];
+
+/// O ambiente pronto para as tabelas; senão, a mensagem para o usuário.
+pub fn tables_ready() -> Result<(), String> {
+    match status() {
+        Some(s) if s.ready && s.tables => Ok(()),
+        Some(s) if s.ready => {
+            Err("As bibliotecas das tabelas ainda não estão no ambiente de treino: clique em Ambiente e em Preparar de novo.".into())
+        }
+        _ => Err("Ambiente de treino não preparado: clique em Ambiente.".into()),
     }
 }
 
@@ -375,7 +416,7 @@ pub fn prepare(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<
     report(Msg::Progress(0.7));
 
     // O resto não pode trocar o PyTorch da placa por outro do PyPI.
-    report(Msg::Step("Instalando o timm e o RF-DETR".into()));
+    report(Msg::Step("Instalando o timm, o RF-DETR e as bibliotecas das tabelas".into()));
     let mut versions = python();
     versions.args(["-c", "import torch, torchvision; print(torch.__version__); print(torchvision.__version__)"]);
     let lines = run(versions, report, stop)?;
@@ -416,6 +457,7 @@ pub fn check(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<En
         backend: text("backend"),
         gpu_error: text("gpu_error"),
         checked: store::now(),
+        tables: TABLE_PACKAGES.iter().all(|k| !text(*k).is_empty()),
     };
     save_status(&status)?;
     Ok(status)

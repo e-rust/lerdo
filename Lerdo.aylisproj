@@ -113,6 +113,11 @@
       "name": "fraTrechos",
       "file": "forms/fratrechos.json",
       "auto_create": false
+    },
+    {
+      "name": "fraTabela",
+      "file": "forms/fratabela.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/lerdo.json",

@@ -74,10 +74,18 @@ pub fn metrics(task: Task) -> &'static [Metric] {
             Metric { key: "val_recall1", label: "Acerto no 1º vizinho ↑", higher: true },
             Metric { key: "val_map_r", label: "mAP@R ↑", higher: true },
             Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
-        ],        Task::Motion => &[
+        ],
+        Task::Motion => &[
             Metric { key: "val_f1", label: "F1 dos movimentos ↑", higher: true },
             Metric { key: "val_acc", label: "Acerto das janelas ↑", higher: true },
             Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
+        ],
+        // Uma categoria tem o F1 e o acerto; um número, o R² e o erro médio (a outra dupla fica vazia).
+        Task::Tabular => &[
+            Metric { key: "val_f1", label: "F1 ↑", higher: true },
+            Metric { key: "val_acc", label: "Acerto ↑", higher: true },
+            Metric { key: "val_r2", label: "R² ↑", higher: true },
+            Metric { key: "val_mae", label: "Erro médio (MAE) ↓", higher: false },
         ],
     }
 }

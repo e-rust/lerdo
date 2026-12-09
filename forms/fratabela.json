@@ -1,0 +1,213 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraTabela",
+    "caption": "fraTabela",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyTabelaTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblAlvo",
+            "text": "Coluna a prever",
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbAlvo",
+            "on_change": "cbAlvo_change",
+            "width": 260,
+            "align": "left",
+            "margins": [0, 3, 12, 3],
+            "hint": "A coluna que o modelo vai aprender a prever. Fica fora das colunas de entrada."
+          },
+          {
+            "class": "Button",
+            "name": "btnTabelaLer",
+            "text": "Ler de novo",
+            "align": "left",
+            "margins": [0, 3, 16, 3],
+            "hint": "Lê a tabela outra vez (o arquivo ou o banco pode ter mudado).",
+            "on_click": "btnTabelaLer_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblTabelaResumo",
+            "text": "Lendo a tabela...",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblTabelaAvisos",
+        "wrap": true,
+        "height": 44,
+        "align": "top",
+        "margins": [0, 0, 0, 8]
+      },
+      {
+        "class": "Layout",
+        "name": "lyColunas",
+        "height": 300,
+        "align": "top",
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlColuna",
+            "width": 360,
+            "align": "right",
+            "padding": 8,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblColunaNome",
+                "text": "Escolha uma coluna na lista",
+                "height": 24,
+                "align": "top",
+                "font_weight": "bold"
+              },
+              {
+                "class": "Layout",
+                "name": "lyTipoColuna",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblTipoColuna",
+                    "text": "Tipo",
+                    "width": 50,
+                    "align": "left"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cbTipoColuna",
+                    "on_change": "cbTipoColuna_change",
+                    "align": "client",
+                    "margins": [0, 3],
+                    "hint": "Número, categoria e data entram no treino. Texto e identificador ficam fora."
+                  }
+                ]
+              },
+              {
+                "class": "CheckBox",
+                "name": "chkUsarColuna",
+                "text": "Entra no treino",
+                "on_change": "chkUsarColuna_change",
+                "height": 28,
+                "align": "top",
+                "hint": "Desmarque para tirar a coluna do treino (um código interno, uma coluna que só existe depois da resposta)."
+              },
+              {
+                "class": "Chart",
+                "name": "chtColuna",
+                "legend": false,
+                "animate": false,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "Splitter",
+            "name": "splColunas",
+            "align": "right"
+          },
+          {
+            "class": "DataGrid",
+            "name": "dgColunas",
+            "data_source": "dsColunas",
+            "columns": [
+              {
+                "field": "nome",
+                "title": "Coluna",
+                "width": 200.0
+              },
+              {
+                "field": "tipo",
+                "title": "Tipo",
+                "width": 110.0
+              },
+              {
+                "field": "treino",
+                "title": "Treino",
+                "width": 90.0
+              },
+              {
+                "field": "vazios",
+                "title": "Vazios",
+                "width": 70.0
+              },
+              {
+                "field": "diferentes",
+                "title": "Valores diferentes",
+                "width": 120.0
+              },
+              {
+                "field": "faixa",
+                "title": "Menor · maior (ou os mais comuns)",
+                "width": 320.0
+              }
+            ],
+            "read_only": true,
+            "empty_text": "Nenhuma coluna lida ainda.",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splPrevia",
+        "align": "top"
+      },
+      {
+        "class": "Label",
+        "name": "lblPrevia",
+        "text": "As primeiras linhas",
+        "height": 24,
+        "align": "top",
+        "style": "muted"
+      },
+      {
+        "class": "DataGrid",
+        "name": "dgPrevia",
+        "data_source": "dsPrevia",
+        "read_only": true,
+        "empty_text": "Sem linhas para mostrar.",
+        "align": "client"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsColunas",
+        "read_only": true,
+        "after_scroll": "cdsColunas_after_scroll"
+      },
+      {
+        "class": "DataSource",
+        "name": "dsColunas",
+        "data_set": "cdsColunas"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsPrevia",
+        "read_only": true
+      },
+      {
+        "class": "DataSource",
+        "name": "dsPrevia",
+        "data_set": "cdsPrevia"
+      }
+    ]
+  }
+}

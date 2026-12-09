@@ -313,3 +313,22 @@ def test_inspect_pede_a_tabela_do_banco(tmp_path):
     info = tabdata.inspect({"source": {"path": str(banco)}})
     assert [t["name"] for t in info["tables"]] == ["a", "b"]
     assert "columns" not in info
+
+
+def test_inspect_sem_coluna_usa_a_sugerida(fontes):
+    info = tabdata.inspect({"source": fontes["csv"]})
+    assert info["suggested_target"] == "classe"
+    assert info["problem"] == "category"
+    # Os avisos da resposta também saem da sugerida (a coluna da resposta fica sem aviso de ID).
+    assert not any(w["code"] == "id" and w["column"] == "classe" for w in info["warnings"])
+
+
+def test_resumo_tem_o_histograma_e_os_mais_comuns():
+    df = tabela()
+    kinds = tabdata.detect_kinds(df)
+    resumo = {c["name"]: c for c in tabdata.summary(df, kinds)}
+    hist = resumo["b"]["hist"]
+    assert len(hist["edges"]) == len(hist["counts"]) + 1
+    assert sum(hist["counts"]) == df["b"].notna().sum()
+    assert [t["value"] for t in resumo["cor"]["top"]][:2] in (["azul", "verde"], ["verde", "azul"])
+    assert tabdata.histogram(pd.Series([5.0, 5.0])) == {"edges": [5.0, 5.0], "counts": [2]}

@@ -270,6 +270,7 @@ pub fn hf_task(task: Task) -> Option<&'static str> {
         Task::Keypoints => Some("keypoint-detection"),
         Task::Similarity => Some("image-feature-extraction"),
         Task::Motion => Some("video-classification"),
+        Task::Tabular => Some("tabular-classification"),
         Task::Anomaly => None,
     }
 }
@@ -814,6 +815,7 @@ pub fn create_project(name: &str, done: &Value) -> Result<crate::store::Project,
         annotations: text("annotations"),
         classes: text("classes"),
         skip_unseen: false,
+        ..DataSource::default()
     };
     source.check(task)?;
     let project = Project::new(name.to_string(), task, source);

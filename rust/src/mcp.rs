@@ -331,6 +331,7 @@ fn tasks_text() -> String {
                 store::DataKind::Annotated => "`images` e as anotações (YOLO: `labels`/`classes` opcionais; COCO: `annotations`, o .json)",
                 store::DataKind::Csv => "`images` e `annotations` (o CSV arquivo,rotulos)",
                 store::DataKind::Videos => "`dir` (a pasta dos vídeos; os trechos no `annotations`, padrão trechos.json nela, marcados pelo set_segments)",
+                store::DataKind::Table => "`file` (CSV, Excel, Parquet ou SQLite), `table` ou `query` no SQLite e `target` (a coluna a prever)",
             };
             format!("{} ({}): {} Dados: {data}.", t.key(), t.label(), t.describe())
         })
@@ -348,7 +349,11 @@ fn data_properties() -> Value {
         "labels": { "type": "string", "description": "YOLO: a pasta dos .txt (vazio: junto das imagens ou em labels)." },
         "classes": { "type": "string", "description": "YOLO: o arquivo com os nomes das classes (vazio: procura sozinho)." },
         "annotations": { "type": "string", "description": "COCO: o .json. Vários rótulos: o CSV (arquivo,rotulos; rótulos separados por ; ou |)." },
-        "onnx_dir": { "type": "string", "description": "A pasta onde o ONNX é gravado (vazio: a do projeto)." }
+        "onnx_dir": { "type": "string", "description": "A pasta onde o ONNX é gravado (vazio: a do projeto)." },
+        "file": { "type": "string", "description": "Tabela: o arquivo (.csv, .xlsx, .parquet, .sqlite ou .db)." },
+        "table": { "type": "string", "description": "Tabela: a aba do Excel ou a tabela (ou visão) do SQLite (vazio: a primeira ou a única)." },
+        "query": { "type": "string", "description": "Tabela no SQLite: uma consulta SELECT no lugar da tabela (o banco é aberto só para leitura)." },
+        "target": { "type": "string", "description": "Tabela: a coluna a prever (vazio: a última que dá para prever)." }
     })
 }
 
@@ -1191,7 +1196,17 @@ fn apply_data(project: &mut Project, args: &Value) -> Result<Vec<String>, String
     let mut changed = Vec::new();
     let text = |key: &str| args.get(key).and_then(Value::as_str).map(|s| s.trim().trim_matches('"').to_string());
     let d = &mut project.data;
-    for (key, field) in [("dir", &mut d.dir), ("images", &mut d.images), ("labels", &mut d.labels), ("classes", &mut d.classes), ("annotations", &mut d.annotations)] {
+    for (key, field) in [
+        ("dir", &mut d.dir),
+        ("images", &mut d.images),
+        ("labels", &mut d.labels),
+        ("classes", &mut d.classes),
+        ("annotations", &mut d.annotations),
+        ("file", &mut d.file),
+        ("table", &mut d.table),
+        ("query", &mut d.query),
+        ("target", &mut d.target),
+    ] {
         if let Some(value) = text(key) {
             *field = value;
             changed.push(key.to_string());
@@ -2112,6 +2127,7 @@ fn environment() -> Value {
     let status = pyenv::status();
     json!({
         "ready": status.as_ref().is_some_and(|s| s.ready),
+        "tables_ready": status.as_ref().is_some_and(|s| s.ready && s.tables),
         "description": status.as_ref().map(|s| s.describe()),
         "status": status,
         "dir": pyenv::env_dir().display().to_string(),

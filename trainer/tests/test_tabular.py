@@ -144,7 +144,7 @@ def test_previsao_numa_tabela(tmp_path):
     res = tabular.predict({"onnx": str(tmp_path / "modelo.onnx"), "source": {"path": str(csv)},
                            "max_rows": 5, "save": str(saida)})
     assert res["rows"] == len(df)
-    assert res["columns"][-3:] == ["previsão", "confiança", "acertou"]
+    assert res["columns"][-4:] == ["previsão", "confiança", "acertou", "por quê"]
     assert len(res["preview"]) == 5
     assert res["accuracy"] > 0.9
     assert sum(map(sum, res["confusion"])) == len(df)
@@ -160,7 +160,7 @@ def test_previsao_numa_tabela(tmp_path):
     sem = tmp_path / "novas.csv"
     df.drop(columns=["cancelou"]).head(10).to_csv(sem, index=False)
     res = tabular.predict({"onnx": str(tmp_path / "modelo.onnx"), "source": {"path": str(sem)}})
-    assert "accuracy" not in res and res["columns"][-1] == "confiança"
+    assert "accuracy" not in res and res["columns"][-2:] == ["confiança", "por quê"]
     # Faltando uma coluna do modelo: a mensagem diz qual.
     df.drop(columns=["cor"]).to_csv(sem, index=False)
     with pytest.raises(ValueError, match="\"cor\""):

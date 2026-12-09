@@ -8,7 +8,7 @@ Treino de modelos de imagem, com o modelo pronto em **ONNX** no fim: **classific
 **vários rótulos**, **detecção** (retângulos), **segmentação** (contornos), **pontos-chave**,
 **anomalia** (treina só com peças boas), **semelhança** (busca por imagens parecidas) e
 **movimento** (o que cada pessoa faz num vídeo, pelos pontos do corpo), e de **tabela**
-(um CSV, um Excel, um Parquet ou um SQLite): **tabela** (prever uma coluna), **série no tempo**
+(um CSV, um Excel, um Parquet, um SQLite, um DuckDB ou um PostgreSQL ou MySQL): **tabela** (prever uma coluna), **série no tempo**
 (os próximos dias de cada série, com a faixa) e **padrões** (os grupos e as linhas fora do
 normal). Feito
 com o [Aylis](../aylis); o treino usa só bibliotecas de licença livre (Apache 2.0), sem a AGPL
@@ -59,19 +59,47 @@ ganha o formato escrito na coluna (`aaaammdd`, `dd-mmm-aa`).
 **Colunas calculadas**: colunas novas feitas das outras, no fim da tabela. As partes de uma data
 (ano, trimestre, mês, semana do ano, dia, dia da semana, fim de semana, hora) viram
 `quando_ano`, `quando_dia_semana`...; uma conta usa os nomes das colunas (`preco / area_m2`,
-`log(renda)`, `[valor total] - desconto`, e `fim - inicio` dá os dias entre duas datas). Elas entram
+`log(renda)`, `[valor total] - desconto`, e `fim - inicio` dá os dias entre duas datas). A conta
+também decide e junta texto: `se(idade < 18, "menor", "adulto")`, `faixa(renda, 2000, 5000)`
+("menos de 2000", "2000 a 5000", "5000 ou mais"), `se(cidade = "Recife" e plano = "premium", 1, 0)`,
+`minusculas(nome)`, `inicio(cep, 2)`, `contem(obs, "urgente")`, `tamanho(obs)`, `cidade + "/" + uf`
+(também `texto`, `numero`, `maiusculas`, `fim`, `troca` e `vazio`). Elas entram
 no treino como as outras, e o Testar numa tabela nova as calcula sozinho. Uma conta que usa a
 coluna a prever ganha um aviso (ela entregaria a resposta).
 
 ![Dados: as colunas calculadas da data](docs/images/dados-calculadas.webp)
 
 **Filtros**: tiram do treino as linhas com ruído ou com dados errados. Cada filtro tira as linhas
-em que a coluna é `=`, `≠`, `<`, `≤`, `>`, `≥` um valor, `contém` um texto ou `está vazia`; um
-número compara como número, uma data como data. A lista diz quantas linhas cada um tira. Os
+em que a coluna é `=`, `≠`, `<`, `≤`, `>`, `≥` um valor, `contém` ou `não contém` um texto, `é um de`
+uma lista (`a; b; c`) ou `está vazia`; um número compara como número, uma data como data. Uma linha
+sai se algum filtro a pegar (um **ou** o outro); marcado **e o de cima**, o filtro só tira as linhas
+que o de cima também pega (`loja = teste` **e** `valor < 0`). A lista diz quantas linhas cada um tira. Os
 filtros valem no treino e no Testar na tabela do projeto; numa tabela nova, todas as linhas
 recebem a previsão.
 
 ![Dados: os filtros e quantas linhas cada um tira](docs/images/dados-filtros.webp)
+
+**Juntar tabelas**: traz colunas de outra tabela (um arquivo ou um banco) pela chave, como o PROCV
+do Excel: cada linha ganha as colunas da linha de lá com a mesma chave (`cliente` = `codigo`); sem
+par, ficam vazias, e uma chave repetida lá vale a primeira. A lista diz quantas linhas acharam par.
+A junção vale no treino e no Testar numa tabela nova, e vem antes das colunas calculadas e dos
+filtros (eles podem usar as colunas trazidas).
+
+**Tirar as linhas repetidas**: a aba Dados avisa quando há linhas iguais em todas as colunas (uma
+cópia cai no treino e outra na validação, e o acerto sai melhor do que é) e quando linhas iguais nas
+colunas de entrada têm respostas diferentes; a caixa tira as cópias.
+
+**Texto livre**: uma coluna de frases (um comentário, uma descrição) entra no treino pelas palavras
+(as mais comuns, pesadas pelo TF-IDF), por dentro do ONNX: passe o texto como está.
+
+**Bancos**: além do SQLite, um arquivo DuckDB (`.duckdb`) ou o endereço de um PostgreSQL ou MySQL
+(`postgresql://usuario@servidor:5432/banco`, `mysql://usuario@servidor:3306/banco`), com a tabela ou
+uma consulta (`SELECT ...`, só leitura). A senha vai na linha **Senha do banco** da aba Dados e fica só
+neste computador, com as chaves do Lerdo (`~/.lerdo/keys/bancos.json`); o projeto guarda só o
+endereço. Numa máquina que já tinha o Ambiente pronto, o **Preparar de novo** instala as bibliotecas
+dos bancos.
+
+![Dados: juntar as colunas de outra tabela, os filtros e as repetidas](docs/images/dados-juntar.webp)
 
 **4. Galeria**: as imagens do projeto, com as caixas da anotação.
 
@@ -119,6 +147,20 @@ colunas): a previsão de cada linha com a confiança, o acerto ou o erro, a matr
 previsto × real) e quanto cada coluna pesa. **Salvar com as previsões...** grava o CSV.
 
 ![Testar numa tabela: a previsão de cada linha e o peso das colunas](docs/images/testar-tabela.webp)
+
+A coluna **por quê** diz as três colunas que mais puxaram aquela previsão, com quanto cada uma
+mudou a chance da classe prevista (ou o número): `renda = 1.200 (+18%)`, `plano = básico (+9%)`;
+num texto livre, a palavra que mais pesou: `comentario: "quebrado" (+70%)`. A conta troca a coluna
+pelo valor típico do treino (a mediana, a categoria mais comum, o texto vazio) e mede a diferença.
+
+Numa categoria de **duas classes**, o **ponto de corte** diz a partir de que chance o modelo
+responde a classe rara (a "positiva"): abaixo de 0,5, avisa mais e erra mais para o lado do aviso
+(acha mais fraudes, com mais alarmes falsos); acima, avisa menos. A linha diz, na validação, quanto
+ele avisa, quantos dos avisados eram (a precisão) e quantos dos que eram ele acha (a revocação).
+**O de melhor F1** escolhe o corte do melhor equilíbrio. O corte fica no `.json` do ONNX
+(`threshold`), continua no próximo treino e vale no Testar, no Salvar e no MCP.
+
+![Testar: o porquê de cada previsão e o ponto de corte](docs/images/testar-porque.webp)
 
 Na **série no tempo**, o gráfico mostra o fim de cada série, a última validação e o futuro com a
 faixa (de 10% a 90%), e o erro comparado com repetir a última estação (o MASE).
@@ -187,10 +229,10 @@ para uma pessoa revisar (Confirmar ou Descartar).
      - Os primeiros pesos (ViTPose e RT-DETR, cerca de 450 MB) vêm do Hugging Face no primeiro
        treino.
    - **Tabela**, **Série no tempo** e **Padrões**: o arquivo da tabela (`.csv`, `.xlsx`,
-     `.parquet` ou SQLite, com a tabela ou uma consulta `SELECT ... JOIN ...`; o banco é aberto
-     só para leitura) e a coluna a prever (nos padrões, a coluna **só para medir**: as linhas
+     `.parquet`, SQLite ou DuckDB) ou o endereço de um PostgreSQL ou MySQL, com a tabela ou uma
+     consulta `SELECT ... JOIN ...` (o banco é aberto só para leitura) e a coluna a prever (nos padrões, a coluna **só para medir**: as linhas
      estranhas já conhecidas, que ficam fora do treino). O **Preparar** do Ambiente instala as
-     bibliotecas das tabelas (scikit-learn, LightGBM, XGBoost, skl2onnx; o Chronos-Bolt para as
+     bibliotecas das tabelas (scikit-learn, LightGBM, XGBoost, skl2onnx, DuckDB, psycopg, PyMySQL; o Chronos-Bolt para as
      séries baixa os pesos no primeiro treino).
      - **Tabela**: categoria ou número, pelo LightGBM, o XGBoost ou uma rede pequena; o **Automático** treina os candidatos e fica com o melhor na validação.
      - **Série no tempo**: a data, o valor e, se houver várias, a coluna da série (uma loja, um
@@ -438,7 +480,7 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | Ferramenta | O que faz |
 |---|---|
 | `list_projects`, `get_project` | Os projetos e os dados de cada um (a conferência das imagens) |
-| `create_project`, `update_project` | Cria um projeto de qualquer tarefa e muda o nome, os dados, a pasta do ONNX, os parâmetros, as opções avançadas e as cópias; nas tabelas, também os tipos, as colunas fora do treino, o formato das datas, as colunas calculadas e os filtros |
+| `create_project`, `update_project` | Cria um projeto de qualquer tarefa e muda o nome, os dados, a pasta do ONNX, os parâmetros, as opções avançadas e as cópias; nas tabelas, também os tipos, as colunas fora do treino, o formato das datas, as colunas calculadas, os filtros, as junções e as repetidas |
 | `list_options` | As opções avançadas da tarefa do projeto, com o padrão, o valor atual, a faixa, a dica e o que muda ao subir ou baixar cada uma |
 | `field_help` | O texto do modo de ajuda dos outros campos (Treino, Cópias, Testar, Projeto, Novo projeto, Ambiente, Anotar, Importar vídeos): o que cada um é e o que muda ao subir ou baixar |
 | `list_runs` | Os treinos de um projeto, com o resultado e os ms por imagem |
@@ -450,8 +492,8 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | `suggest_annotations` | Caixas, contornos ou pontos sugeridos (o modelo do projeto, OWLv2, Grounding DINO, SAM 3, Qwen3-VL, ViTPose, MediaPipe), sem gravar: o agente confere e grava com `set_annotations`. As perguntas em inglês de cada classe mudam em `edit_classes` (`prompts`) |
 | `measure_suggestions` | Mede uma ou mais fontes nas imagens já anotadas: precisão, recall e F1 no limiar das opções, o melhor limiar e o recall sem olhar a classe |
 | `import_videos` | Tira imagens de vídeos para o projeto, como o **Importar vídeos...** da Galeria (o intervalo, o lado maior e a categoria) |
-| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas, se os dados servem para a tarefa e quantas linhas cada filtro tira |
-| `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; `save` grava o CSV |
+| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas, se os dados servem para a tarefa, quantas linhas cada filtro tira, quantas acharam par em cada junção e quantas repetidas saíram |
+| `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; o porquê de cada previsão na tabela; `threshold` muda o ponto de corte (duas classes); `save` grava o CSV |
 | `explain` | O que o modelo de tabela aprendeu: o peso de cada coluna, as métricas, o erro da série ou o que cada grupo tem de diferente e o normal de cada coluna |
 | `search_datasets` | Procura datasets prontos (Hugging Face, OpenML nas tarefas de tabela, bases conhecidas e, com a chave, Roboflow Universe e Kaggle) pelo texto e pela tarefa, com a licença e se pode usar comercialmente (`commercial`: yes, conditions, no, unknown); `download_id` é o que passar ao `download_dataset` |
 | `download_dataset` | Baixa um dataset (Hugging Face, OpenML, Roboflow, Kaggle ou uma base conhecida de tabela) e cria o projeto, como o **Baixar e criar projeto** (`max_images`: 1000 por padrão, 0 o inteiro; `plan`: true só mostra o que viria, sem baixar) |
@@ -522,7 +564,10 @@ Os ONNX de **tabela** recebem **uma entrada por coluna**, com o nome dela (`[N, 
 categorias, float32 nos números) e fazem o preparo por dentro (os vazios, as categorias, a
 escala): passe as colunas como estão na tabela. O `.json` ao lado diz as colunas e as métricas.
 As colunas calculadas são entradas como as outras: o `derived` do `.json` diz como calcular cada
-uma (a parte da data ou a conta), para quem usa o ONNX fora do Lerdo.
+uma (a parte da data ou a conta), e o `joins` diz as tabelas juntadas (sem a senha), para quem
+usa o ONNX fora do Lerdo. Uma coluna de texto livre é uma entrada de texto como as categorias. Numa
+categoria de duas classes, o `threshold` diz o ponto de corte escolhido: o `label` do ONNX usa 0,5;
+quem quiser o corte compara `probabilities` da classe `threshold.positive` com `threshold.value`.
 
 | Tarefa | Saída do ONNX |
 |---|---|
@@ -542,7 +587,7 @@ uma (a parte da data ou a conta), para quem usa o ONNX fora do Lerdo.
 | `rust/src/help.rs` | O modo de ajuda (o cursor com "?", o campo sob o mouse pelo `tag_string`) e o texto de cada campo das telas (o das opções vem do `options.rs`) |
 | `rust/src/datasets.rs` | A busca de datasets prontos (a API do Hugging Face e as bases conhecidas), a leitura de cada licença (se deixa o uso comercial) e o download que cria o projeto |
 | `rust/src/tables.rs`, `rust/src/forms/fratabela.rs`, `fratestetabela.rs` | As tabelas: o `inspect`, a aba Dados e o Testar das três tarefas |
-| `trainer/lerdo_trainer/tabdata.py`, `tabular.py`, `tabonnx.py`, `forecast.py`, `patterns.py` | A leitura das tabelas (os tipos, as datas, o SQLite) e o treino da Tabela, da Série no tempo e dos Padrões |
+| `trainer/lerdo_trainer/tabdata.py`, `tabular.py`, `tabonnx.py`, `forecast.py`, `patterns.py` | A leitura das tabelas (os tipos, as datas, as junções, os bancos) e o treino da Tabela, da Série no tempo e dos Padrões |
 | `trainer/lerdo_trainer/tabhub.py` | O download das tabelas (Hugging Face, OpenML, Kaggle e as bases conhecidas) |
 | `docs/TABELAS.md` | O plano e as decisões das tarefas de tabela |
 | `trainer/lerdo_trainer/hubdata.py` | O download de um dataset do Hugging Face (o comando `dataset` do worker): o plano, a amostra e a conversão para pastas, YOLO ou COCO |

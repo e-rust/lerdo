@@ -65,9 +65,9 @@ def test_conta_com_as_colunas():
 @pytest.mark.parametrize("formula, erro", [
     ("preco +", "bem escrita"),
     ("nao_existe * 2", "não tem a coluna"),
-    ("__import__('os')", "só aceita"),
+    ("__import__('os')", "não conheço a função"),
     ("preco.real", "só aceita"),
-    ("loja * 2", "não é uma coluna de números"),
+    ("loja * 2", "com texto, a conta só junta"),
     ("2 + 3", "não usa nenhuma coluna"),
     ("data + 1", "subtrai"),
 ])

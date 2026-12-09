@@ -88,9 +88,9 @@ impl FraDados {
             self.rgFormato.set_visible(ui, false);
             self.lyClassesProj.set_visible(ui, true);
             self.chkSoAnotadas.set_visible(ui, false);
-            self.lblImagens.set_text(ui, "Arquivo da tabela: CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db)");
+            self.lblImagens.set_text(ui, "A tabela: CSV, Excel, Parquet, SQLite, DuckDB ou o endereço de um PostgreSQL ou MySQL");
             self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv");
-            self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
+            self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do banco ou uma consulta (SELECT ... JOIN ...); a senha do banco, na aba Dados");
             self.edtAnotacoes.set_placeholder(ui, "Vazio: a primeira (ou a única)");
             if session::task() == Task::Patterns {
                 self.lblClasses.set_text(ui, "A coluna só para medir: as linhas estranhas já conhecidas (fica fora do treino)");
@@ -145,10 +145,10 @@ impl FraDados {
                 data.check(task)?;
             }
             DataKind::Table => {
-                // Os tipos trocados e as colunas tiradas (da aba Dados) continuam.
-                let old = session::project().data;
-                data.kinds = old.kinds;
-                data.ignored = old.ignored;
+                // O que se ajusta na aba Dados continua: os tipos, as colunas tiradas, o formato
+                // das datas, as colunas calculadas, os filtros, as junções, as repetidas e a data
+                // e a série das séries no tempo.
+                data = session::project().data;
                 data.file = text(self.edtImagens);
                 data.set_table_or_query(self.edtAnotacoes.text(ui).trim());
                 data.target = text(self.edtClasses);
@@ -192,7 +192,7 @@ impl FraDados {
             self.dlgPastaProj.execute(ui);
         } else {
             let filter = if session::task().table() {
-                "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db|Todos os arquivos|*.*"
+                "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db;*.duckdb|Todos os arquivos|*.*"
             } else {
                 "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*"
             };

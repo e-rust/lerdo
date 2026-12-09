@@ -68,7 +68,9 @@ Cada projeto gera um ONNX. Vários casos pedem um depois do outro.
 |---|---|---|
 | Tabela, Série no tempo e Padrões | feito | Três tarefas para dados de tabela (CSV, Excel, Parquet, SQLite): prever uma coluna, prever os próximos passos de cada série com a faixa, achar os grupos e as linhas fora do normal. A aba Dados, o Testar de cada uma, os datasets de tabela (Hugging Face, OpenML, Kaggle, bases conhecidas) e as ferramentas `inspect_table`, `predict_table` e `explain` no MCP. O plano e as decisões estão em [TABELAS.md](TABELAS.md). |
 | Colunas calculadas e filtros | feito | Na aba Dados: as partes de uma data (ano, mês, dia, dia da semana...) e as contas com as colunas viram colunas novas, que a previsão calcula sozinha numa tabela nova; os filtros tiram do treino as linhas com ruído ou erradas. Também no MCP (`update_project`). |
-| Outros bancos | a fazer | DuckDB, PostgreSQL e MySQL pelo mesmo caminho do SQLite (pedem bibliotecas a mais e o usuário e a senha guardados como as chaves de acesso). |
+| Outros bancos | feito | DuckDB (`.duckdb`), PostgreSQL e MySQL (o endereço `postgresql://` ou `mysql://`) pelo mesmo caminho do SQLite, só leitura; a senha fica nas chaves do Lerdo (`bancos.json`), nunca no projeto. |
+| Juntar, repetidas, contas e filtros novos | feito | Na aba Dados: juntar colunas de outra tabela pela chave, tirar as linhas repetidas (e o aviso das respostas que brigam), as contas com `se`, `faixa` e as funções de texto, os filtros com **e o de cima**, `não contém` e `é um de`. |
+| Texto livre, porquê e ponto de corte | feito | Uma coluna de frases entra pelas palavras (TF-IDF dentro do ONNX); o Testar diz por que cada previsão saiu assim; nas duas classes, o ponto de corte com a precisão e a revocação de cada um. |
 
 ## 6. Casos discutidos
 

@@ -2,7 +2,8 @@
 que ele responde igual ao Python.
 
 As entradas têm o nome da coluna sem acentos (`tabdata.input_names`), uma linha por exemplo e uma
-coluna (`[N, 1]`): `float` nos números (o vazio é NaN) e `string` nas categorias (o vazio é "").
+coluna (`[N, 1]`): `float` nos números (o vazio é NaN) e `string` nas categorias e no texto livre (o
+vazio é ""). O texto livre usa o `Tokenizer` do domínio `com.microsoft` (o onnxruntime tem).
 
 As saídas têm sempre os mesmos nomes, venha o modelo do scikit-learn, das árvores ou do PyTorch:
 
@@ -91,12 +92,28 @@ def with_input_names(model, names: dict[str, str]):
     ct = model.steps[0][1] if isinstance(model, Pipeline) else model
     if not isinstance(ct, ColumnTransformer):
         return model
-    rename = lambda cols: [names.get(c, c) for c in cols] if isinstance(cols, (list, tuple)) else cols  # noqa: E731
+    def rename(cols):
+        if isinstance(cols, str):  # o texto livre: a coluna sozinha
+            return names.get(cols, cols)
+        return [names.get(c, c) for c in cols] if isinstance(cols, (list, tuple)) else cols
+
     ct.transformers_ = [(n, t, rename(cols)) for n, t, cols in ct.transformers_]
     ct.transformers = [(n, t, rename(cols)) for n, t, cols in ct.transformers]
     if hasattr(ct, "feature_names_in_"):
         ct.feature_names_in_ = np.array([names.get(c, c) for c in ct.feature_names_in_], dtype=object)
     return model
+
+
+def text_options(model) -> dict:
+    """As opções do skl2onnx para o TF-IDF do texto livre: o mesmo padrão de palavra do Python."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.pipeline import Pipeline
+
+    ct = model.steps[0][1] if isinstance(model, Pipeline) else model
+    if not isinstance(ct, ColumnTransformer):
+        return {}
+    return {id(t): {"tokenexp": tabdata.TEXT_TOKENS} for _, t, _ in ct.transformers_ if isinstance(t, TfidfVectorizer)}
 
 
 def export_pipeline(pipeline, columns: list[str], kinds: dict[str, str], path: Path, classifier: bool) -> dict:
@@ -107,7 +124,10 @@ def export_pipeline(pipeline, columns: list[str], kinds: dict[str, str], path: P
     names = tabdata.input_names(columns)
     pipeline = with_input_names(pipeline, names)
     model = pipeline.steps[-1][1]
-    options = {id(model): {"zipmap": False}} if classifier else None
+    options = text_options(pipeline)
+    if classifier:
+        options[id(model)] = {"zipmap": False}
+    options = options or None
     onx = convert_sklearn(pipeline, initial_types=initial_types(columns, kinds, names),
                           options=options, target_opset=OPSET)
     if not classifier:
@@ -121,8 +141,9 @@ def export_preprocessor(preprocessor, columns: list[str], kinds: dict[str, str])
     from skl2onnx import convert_sklearn
 
     names = tabdata.input_names(columns)
-    onx = convert_sklearn(with_input_names(preprocessor, names), initial_types=initial_types(columns, kinds, names),
-                          target_opset=OPSET)
+    renamed = with_input_names(preprocessor, names)
+    onx = convert_sklearn(renamed, initial_types=initial_types(columns, kinds, names),
+                          options=text_options(renamed) or None, target_opset=OPSET)
     rename_output(onx, onx.graph.output[0].name, "features")
     return onx, names
 

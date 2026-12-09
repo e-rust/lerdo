@@ -31,6 +31,8 @@ pub struct Data {
     selected: Option<String>,
     /// Preenchendo os campos pelo código: as mudanças não gravam.
     filling: bool,
+    /// Os endereços dos bancos na lista da senha (na ordem do ComboBox).
+    servers: Vec<String>,
 }
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -49,6 +51,8 @@ impl FraTabela {
         self.lyFormatoData.set_visible(ui, false);
         self.lblFormatoDica.set_visible(ui, false);
         let data = session::project().data;
+        // A senha do banco aparece antes da leitura: sem ela, a leitura falha.
+        self.fill_passwords(ui, &data);
         if data.check(session::task()).is_err() {
             self.lblTabelaResumo.set_text(ui, "Escolha o arquivo da tabela na aba Projeto.");
             return;
@@ -495,14 +499,31 @@ impl FraTabela {
                 }
             })
             .collect();
+        let joined = info.get("joined").cloned().unwrap_or(Value::Null);
+        let joins: Vec<String> = data
+            .joins
+            .iter()
+            .enumerate()
+            .map(|(i, j)| match joined.pointer(&format!("/{i}/error")).and_then(Value::as_str) {
+                Some(e) => format!("⚠ {} ({e})", j.text()),
+                None => {
+                    let matched = joined.pointer(&format!("/{i}/matched")).and_then(Value::as_u64).unwrap_or(0);
+                    let rows = joined.pointer(&format!("/{i}/rows")).and_then(Value::as_u64).unwrap_or(0);
+                    format!("{}: {} de {} linhas acharam par", j.text(), tables::thousands(matched), tables::thousands(rows))
+                }
+            })
+            .collect();
         self.lbCalculadas.set_items(ui, &derived);
         self.lbFiltros.set_items(ui, &filters);
+        self.lbJuntas.set_items(ui, &joins);
+        self.chkRepetidas.set_checked(ui, data.dedupe);
         let count = |n: usize| if n == 0 { String::new() } else { format!(" ({n})") };
         self.btnCalculadas.set_text(ui, format!("Colunas calculadas{}", count(data.derived.len())));
         self.btnFiltros.set_text(ui, format!("Filtros{}", count(data.filters.len())));
+        self.btnJuntar.set_text(ui, format!("Juntar tabelas{}", count(data.joins.len())));
         // O resumo ao lado dos botões.
         let mut parts = Vec::new();
-        let failed = derived.iter().filter(|d| d.starts_with('⚠')).count() + filters.iter().filter(|f| f.starts_with('⚠')).count();
+        let failed = [&derived, &filters, &joins].iter().map(|l| l.iter().filter(|t| t.starts_with('⚠')).count()).sum::<usize>();
         if !data.filters.is_empty() {
             let before = filtered.get("before").and_then(Value::as_u64).unwrap_or(0);
             let after = filtered.get("after").and_then(Value::as_u64).unwrap_or(before);
@@ -512,13 +533,25 @@ impl FraTabela {
                 tables::thousands(before)
             ));
         }
+        let deduped = info.get("deduped").and_then(Value::as_u64).unwrap_or(0);
+        if data.dedupe {
+            parts.push(if deduped == 0 {
+                "Nenhuma linha repetida.".to_string()
+            } else {
+                format!("{} repetidas saíram.", store::plural(deduped as usize, "linha", "linhas"))
+            });
+        }
         if failed > 0 {
             parts.push(format!("⚠ {} com erro: veja a lista.", store::plural(failed, "item", "itens")));
         }
-        if parts.is_empty() && data.derived.is_empty() {
-            parts.push("Tire o ano ou o dia da semana de uma data, faça uma conta com as colunas ou tire as linhas com ruído.".into());
+        if parts.is_empty() && data.derived.is_empty() && data.joins.is_empty() {
+            parts.push("Tire o ano ou o dia da semana de uma data, faça uma conta, tire as linhas com ruído ou traga colunas de outra tabela.".into());
         }
         self.lblAjustes.set_text(ui, parts.join(" "));
+        let keep = chosen(ui, self.cbJuntarAqui);
+        let columns = tables::columns(info);
+        self.cbJuntarAqui.set_items(ui, &columns);
+        self.cbJuntarAqui.set_item_index(ui, columns.iter().position(|c| *c == keep).map_or(0, |i| i as i64));
         // As colunas: as datas primeiro na parte da data; todas nos filtros.
         let columns = tables::columns(info);
         let mut dates: Vec<String> = columns.iter().filter(|c| tables::kind_of(info, c) == "date").cloned().collect();
@@ -531,22 +564,23 @@ impl FraTabela {
         self.cbFiltroColuna.set_item_index(ui, columns.iter().position(|c| *c == keep).map_or(0, |i| i as i64));
     }
 
-    /// Abre um dos dois painéis (e fecha o outro); o segundo clique fecha.
-    fn toggle_panel(&mut self, ui: &mut Ui, filters: bool) {
-        let (open, other) = if filters { (self.pnlFiltros, self.pnlCalculadas) } else { (self.pnlCalculadas, self.pnlFiltros) };
-        let visible = open.visible(ui);
-        other.set_visible(ui, false);
-        open.set_visible(ui, !visible);
+    /// Abre um dos painéis (e fecha os outros); o segundo clique fecha.
+    fn toggle_panel(&mut self, ui: &mut Ui, which: Panel) {
+        let panels = [(Panel::Derived, self.pnlCalculadas), (Panel::Filters, self.pnlFiltros), (Panel::Joins, self.pnlJuntar)];
+        for (kind, panel) in panels {
+            let visible = panel.visible(ui);
+            panel.set_visible(ui, kind == which && !visible);
+        }
     }
 
     pub fn btnCalculadas_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
-        self.toggle_panel(ui, false);
+        self.toggle_panel(ui, Panel::Derived);
     }
 
     pub fn btnFiltros_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
         let _ = sender;
-        self.toggle_panel(ui, true);
+        self.toggle_panel(ui, Panel::Filters);
     }
 
     /// A parte de uma data pede a coluna e a parte; a conta, o nome e a conta.
@@ -612,10 +646,15 @@ impl FraTabela {
     pub fn btnFiltroAcrescentar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
         let _ = sender;
         let op = usize::try_from(self.cbFiltroCondicao.item_index(ui)).ok().and_then(|i| store::FILTER_OPS.get(i)).map_or("=", |(o, _)| o);
+        let with_previous = self.chkFiltroE.checked(ui);
+        if with_previous && session::project().data.filters.is_empty() {
+            return Err("\"E o de cima\" junta este filtro ao último da lista: acrescente antes o primeiro.".into());
+        }
         let filter = store::RowFilter {
             column: chosen(ui, self.cbFiltroColuna),
             op: op.to_string(),
             value: if op == "empty" { String::new() } else { self.edtFiltroValor.text(ui).trim().to_string() },
+            with_previous,
         };
         filter.check()?;
         if session::project().data.filters.contains(&filter) {
@@ -623,6 +662,7 @@ impl FraTabela {
         }
         self.change_data(ui, move |d| d.filters.push(filter))?;
         self.edtFiltroValor.set_text(ui, "");
+        self.chkFiltroE.set_checked(ui, false);
         Ok(())
     }
 
@@ -637,6 +677,105 @@ impl FraTabela {
             }
         })
     }
+
+    /// A senha do banco: os endereços de servidor do projeto (o principal e os das junções), com
+    /// os que ainda não têm senha primeiro.
+    fn fill_passwords(&mut self, ui: &mut Ui, data: &DataSource) {
+        let mut urls: Vec<String> = std::iter::once(data.file.clone()).chain(data.joins.iter().map(|j| j.path.clone())).filter(|p| store::is_server(p)).collect();
+        urls.dedup();
+        urls.sort_by_key(|u| crate::keys::db_password(u).is_some());
+        self.lySenha.set_visible(ui, !urls.is_empty());
+        let items: Vec<String> = urls
+            .iter()
+            .map(|u| {
+                let key = crate::keys::db_key(u).unwrap_or_else(|| u.clone());
+                let shown = key.split_once("://").map_or(key.as_str(), |(_, r)| r).to_string();
+                if crate::keys::db_password(u).is_some() { format!("{shown} (gravada)") } else { shown }
+            })
+            .collect();
+        self.cbSenhaBanco.set_items(ui, &items);
+        self.cbSenhaBanco.set_item_index(ui, if items.is_empty() { -1 } else { 0 });
+        self.data.servers = urls;
+    }
+
+    pub fn btnSenhaGravar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let Some(url) = usize::try_from(self.cbSenhaBanco.item_index(ui)).ok().and_then(|i| self.data.servers.get(i)).cloned() else {
+            return Err("Escolha o banco.".into());
+        };
+        let password = self.edtSenha.text(ui);
+        crate::keys::set_db_password(&url, &password)?;
+        self.edtSenha.set_text(ui, "");
+        // Com a senha nova, lê de novo.
+        tables::forget();
+        self.load(ui);
+        Ok(())
+    }
+
+    pub fn btnJuntar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.toggle_panel(ui, Panel::Joins);
+    }
+
+    pub fn chkRepetidas_change(&mut self, ui: &mut Ui, sender: crate::generated::CheckBox, value: bool) -> Result<(), String> {
+        let _ = sender;
+        if self.data.filling {
+            return Ok(());
+        }
+        self.change_data(ui, move |d| d.dedupe = value)
+    }
+
+    pub fn btnJuntarProcurar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.dlgJuntarArquivo.execute(ui);
+    }
+
+    pub fn dlgJuntarArquivo_select(&mut self, ui: &mut Ui, sender: crate::generated::OpenDialog, value: Vec<String>) {
+        let _ = sender;
+        if let Some(path) = value.into_iter().next() {
+            self.edtJuntarArquivo.set_text(ui, path);
+        }
+    }
+
+    pub fn btnJuntarAcrescentar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let join = store::TableJoin {
+            path: self.edtJuntarArquivo.text(ui).trim().trim_matches('"').to_string(),
+            table: self.edtJuntarTabela.text(ui).trim().to_string(),
+            left: chosen(ui, self.cbJuntarAqui),
+            right: self.edtJuntarLa.text(ui).trim().to_string(),
+            columns: self.edtJuntarColunas.text(ui).split(';').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect(),
+        };
+        join.check()?;
+        if session::project().data.joins.contains(&join) {
+            return Err("Essa junção já está na lista.".into());
+        }
+        self.change_data(ui, move |d| d.joins.push(join))?;
+        for edit in [self.edtJuntarArquivo, self.edtJuntarTabela, self.edtJuntarLa, self.edtJuntarColunas] {
+            edit.set_text(ui, "");
+        }
+        Ok(())
+    }
+
+    pub fn btnJuntarTirar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let Ok(index) = usize::try_from(self.lbJuntas.item_index(ui)) else {
+            return Err("Escolha na lista a junção a tirar.".into());
+        };
+        self.change_data(ui, move |d| {
+            if index < d.joins.len() {
+                d.joins.remove(index);
+            }
+        })
+    }
+}
+
+/// Os três painéis dos ajustes (um aberto por vez).
+#[derive(Clone, Copy, PartialEq)]
+enum Panel {
+    Derived,
+    Filters,
+    Joins,
 }
 
 /// O item escolhido de uma lista (vazio: nenhum).

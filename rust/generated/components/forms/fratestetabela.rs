@@ -9,6 +9,12 @@ pub struct FraTesteTabela {
     pub btnTesteArquivo: Button,
     pub btnTesteSalvar: Button,
     pub lblTesteResumo: Label,
+    pub lyCorte: Layout,
+    pub lblCorte: Label,
+    pub edtCorte: Edit,
+    pub btnCorteAplicar: Button,
+    pub btnCorteMelhor: Button,
+    pub lblCorteDica: Label,
     pub lySerieTeste: Layout,
     pub lySerieEscolha: Layout,
     pub lblSerieTeste: Label,
@@ -40,6 +46,12 @@ pub struct FraTesteTabelaComponents {
     pub btnTesteArquivo: Button,
     pub btnTesteSalvar: Button,
     pub lblTesteResumo: Label,
+    pub lyCorte: Layout,
+    pub lblCorte: Label,
+    pub edtCorte: Edit,
+    pub btnCorteAplicar: Button,
+    pub btnCorteMelhor: Button,
+    pub lblCorteDica: Label,
     pub lySerieTeste: Layout,
     pub lySerieEscolha: Layout,
     pub lblSerieTeste: Label,
@@ -80,6 +92,12 @@ impl FraTesteTabela {
             btnTesteArquivo: Button { id: handles::resolve(ui, root, "btnTesteArquivo", "Button", &mut problems) },
             btnTesteSalvar: Button { id: handles::resolve(ui, root, "btnTesteSalvar", "Button", &mut problems) },
             lblTesteResumo: Label { id: handles::resolve(ui, root, "lblTesteResumo", "Label", &mut problems) },
+            lyCorte: Layout { id: handles::resolve(ui, root, "lyCorte", "Layout", &mut problems) },
+            lblCorte: Label { id: handles::resolve(ui, root, "lblCorte", "Label", &mut problems) },
+            edtCorte: Edit { id: handles::resolve(ui, root, "edtCorte", "Edit", &mut problems) },
+            btnCorteAplicar: Button { id: handles::resolve(ui, root, "btnCorteAplicar", "Button", &mut problems) },
+            btnCorteMelhor: Button { id: handles::resolve(ui, root, "btnCorteMelhor", "Button", &mut problems) },
+            lblCorteDica: Label { id: handles::resolve(ui, root, "lblCorteDica", "Label", &mut problems) },
             lySerieTeste: Layout { id: handles::resolve(ui, root, "lySerieTeste", "Layout", &mut problems) },
             lySerieEscolha: Layout { id: handles::resolve(ui, root, "lySerieEscolha", "Layout", &mut problems) },
             lblSerieTeste: Label { id: handles::resolve(ui, root, "lblSerieTeste", "Label", &mut problems) },
@@ -110,6 +128,12 @@ impl FraTesteTabela {
             btnTesteArquivo: instance.btnTesteArquivo,
             btnTesteSalvar: instance.btnTesteSalvar,
             lblTesteResumo: instance.lblTesteResumo,
+            lyCorte: instance.lyCorte,
+            lblCorte: instance.lblCorte,
+            edtCorte: instance.edtCorte,
+            btnCorteAplicar: instance.btnCorteAplicar,
+            btnCorteMelhor: instance.btnCorteMelhor,
+            lblCorteDica: instance.lblCorteDica,
             lySerieTeste: instance.lySerieTeste,
             lySerieEscolha: instance.lySerieEscolha,
             lblSerieTeste: instance.lblSerieTeste,
@@ -188,6 +212,8 @@ impl FraTesteTabela {
             "btnTesteValidacao" => Some(self.btnTesteValidacao),
             "btnTesteArquivo" => Some(self.btnTesteArquivo),
             "btnTesteSalvar" => Some(self.btnTesteSalvar),
+            "btnCorteAplicar" => Some(self.btnCorteAplicar),
+            "btnCorteMelhor" => Some(self.btnCorteMelhor),
             _ => None,
         }
     }
@@ -264,10 +290,25 @@ impl FraTesteTabela {
         self.find_data_source(ui.name(sender)?)
     }
 
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtCorte" => Some(self.edtCorte),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
             "lblTesteResumo" => Some(self.lblTesteResumo),
+            "lblCorte" => Some(self.lblCorte),
+            "lblCorteDica" => Some(self.lblCorteDica),
             "lblSerieTeste" => Some(self.lblSerieTeste),
             "lblSerieMetricas" => Some(self.lblSerieMetricas),
             "lblPadroes" => Some(self.lblPadroes),
@@ -284,6 +325,7 @@ impl FraTesteTabela {
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
             "lyTesteTopo" => Some(self.lyTesteTopo),
+            "lyCorte" => Some(self.lyCorte),
             "lySerieTeste" => Some(self.lySerieTeste),
             "lySerieEscolha" => Some(self.lySerieEscolha),
             _ => None,

@@ -357,7 +357,7 @@ treino as linhas com ruído ou com dados errados.
 - **Filtros**: cada um tira as linhas em que a coluna `=`, `≠`, `<`, `≤`, `>`, `≥` um valor,
   `contém` um texto ou `está vazia`. Um número compara como número (aceita a vírgula), uma data como
   data, o resto como texto. Uma linha sai se algum filtro a pegar. A aba Dados diz quantas linhas
-  cada filtro tira.
+  cada filtro tira (e, depois da 0.8.0, os filtros ganharam o **e**: veja abaixo).
 - **Na previsão**: as colunas calculadas que o modelo usa vão no `.json` do ONNX (`derived`), e o
   `predict` as calcula numa tabela nova. O ONNX recebe a coluna calculada como uma entrada qualquer:
   o `.json` diz como calcular quem for usar o ONNX fora do Lerdo. Os filtros não valem para outra
@@ -366,3 +366,42 @@ treino as linhas com ruído ou com dados errados.
   com a lista e o que acrescentar. Cada mudança grava o projeto e lê a tabela de novo.
 - **No MCP**: o `update_project` recebe `derived` e `filters`; o `inspect_table` mostra o que os
   filtros tiraram.
+
+## Depois da 0.8.0: juntar, repetidas, contas, texto, porquê, corte e bancos (**feito**)
+
+A ordem da leitura (`tabdata.read_table`): ler (`read_raw`) → juntar (`apply_joins`) → o formato das
+datas → as colunas calculadas → os filtros → tirar as repetidas. Tudo vale igual na aba Dados, no
+treino e no Testar na tabela do projeto.
+
+- **Juntar** (`data.joins`): `{path, table, left, right, columns}`, como o PROCV. As chaves são
+  comparadas normalizadas (`7`, `"7"` e `7.0` são a mesma); uma chave repetida lá vale a primeira
+  (com aviso); um nome que já existe aqui vira `coluna (tabela)`. O `.json` do ONNX guarda as junções
+  (sem a senha), e o `predict` as aplica numa tabela nova que não as tenha.
+- **Repetidas** (`data.dedupe`): tira as linhas iguais em todas as colunas. O `inspect` avisa as
+  cópias (`duplicates`) e as linhas iguais nas entradas com respostas diferentes (`conflict`).
+- **Filtros**: `with_previous` liga o filtro ao de cima com **e**; os grupos ligados entre si são
+  somados com **ou** (antes, só havia o ou). Operadores novos: `not_contains` e `in` (`a; b; c`).
+- **Contas**: o mesmo `ast`, agora com valores de tipo (número, data, texto, sim/não). `=` compara,
+  `e`/`ou`/`não` ligam as condições, `≠ ≤ ≥ <>` também valem; funções `se`, `faixa`, `texto`,
+  `numero`, `minusculas`, `maiusculas`, `inicio`, `fim`, `tamanho`, `contem`, `troca`, `vazio`;
+  texto + texto junta. Um vazio numa comparação dá vazio (e o `se` também).
+- **Texto livre** (tipo `text`): entra na Tabela (não nos Padrões) por um `TfidfVectorizer` (300
+  palavras de 2 letras ou mais, com acento) no `ColumnTransformer`. O padrão das palavras é escrito
+  por extenso (`[0-9A-Za-zÀ-ÖØ-öø-ÿ]{2,}`) e vai para o skl2onnx (`tokenexp`): o `\w` do re2 do
+  onnxruntime não pega acentos, e as palavras sairiam diferentes. Um texto curto com três palavras
+  ou mais (um comentário) é texto, não identificador.
+- **Por quê** (Tabela): para cada linha, cada coluna é trocada pelo valor típico do treino
+  (`reference` no `.json`: a mediana, a moda, o texto vazio) e a diferença na chance da classe
+  prevista (ou no número) mede o peso; saem as três maiores. Num texto, a palavra que sozinha mais
+  muda contra o texto vazio. Vai na coluna `por quê` da prévia e do CSV gravado.
+- **Ponto de corte** (duas classes): `threshold` no `.json` = `{positive, value, best_f1, curve}`; a
+  curva tem 19 cortes (0,05 a 0,95) com a precisão, a revocação, o F1 e a parte avisada na validação.
+  O valor escolhido continua no próximo treino; o melhor F1 desempata pelo mais perto de 0,5. O app
+  grava o valor no `.json` (`tables::set_threshold`) e o `predict` o aplica.
+- **Bancos**: `.duckdb`/`.ddb` (duckdb, só leitura), `postgresql://` e `mysql://` (psycopg e PyMySQL,
+  a sessão só leitura). A consulta precisa começar com `SELECT` ou `WITH`. A senha vem de
+  `~/.lerdo/keys/bancos.json` (a chave `tipo://usuario@servidor:porta/banco`), posta na `source` pelo
+  Rust na hora do job; o projeto e o `.json` do ONNX não a guardam. Os testes com servidor de verdade
+  rodam com `LERDO_TEST_PG` e `LERDO_TEST_MYSQL`.
+- **No MCP**: `update_project` recebe `joins` e `dedupe`; `inspect_table` diz as junções e as
+  repetidas; `predict_table` aceita `threshold` e devolve o `por quê`.

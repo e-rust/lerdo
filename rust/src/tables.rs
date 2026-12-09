@@ -219,14 +219,67 @@ pub fn target(info: &Value, data: &DataSource) -> String {
     worker::text(info, "suggested_target")
 }
 
-/// As colunas que entram no modelo: sem a resposta, sem as tiradas, sem texto, sem IDs e sem
-/// datas (a data separa a validação e serve às séries no tempo, mas não é entrada do ONNX).
+/// As colunas que entram no modelo: sem a resposta, sem as tiradas, sem IDs e sem datas (a data
+/// separa a validação e serve às séries no tempo, mas não é entrada do ONNX). O texto livre entra
+/// pelas palavras (o TF-IDF do `tabdata`).
 pub fn features(info: &Value, data: &DataSource) -> Vec<String> {
     let target = target(info, data);
     columns(info)
         .into_iter()
-        .filter(|c| *c != target && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category"))
+        .filter(|c| *c != target && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category" | "text"))
         .collect()
+}
+
+/// O ponto de corte de um modelo de duas classes (o `threshold` do `.json` ao lado do ONNX): a
+/// classe positiva, o valor e a curva da validação.
+pub fn threshold(onnx: &std::path::Path) -> Option<Value> {
+    let text = std::fs::read_to_string(onnx.with_extension("json")).ok()?;
+    let meta: Value = serde_json::from_str(&text).ok()?;
+    meta.get("threshold").filter(|t| t.is_object()).cloned()
+}
+
+/// Grava o ponto de corte escolhido no `.json` do modelo: a previsão do Lerdo e quem usar o ONNX
+/// fora dele leem dali (o próximo treino mantém o valor).
+pub fn set_threshold(onnx: &std::path::Path, value: f64) -> Result<(), String> {
+    if !(0.0..=1.0).contains(&value) || value <= 0.0 || value >= 1.0 {
+        return Err("O ponto de corte vai de 0,01 a 0,99.".into());
+    }
+    let path = onnx.with_extension("json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("Não li {}: {e}", path.display()))?;
+    let mut meta: Value = serde_json::from_str(&text).map_err(|e| format!("{} inválido: {e}", path.display()))?;
+    let Some(cut) = meta.get_mut("threshold").filter(|t| t.is_object()) else {
+        return Err("O ponto de corte vale para prever uma categoria de duas classes (treine de novo um modelo antigo).".into());
+    };
+    cut["value"] = json!((value * 1000.0).round() / 1000.0);
+    let text = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| format!("Não gravei {}: {e}", path.display()))
+}
+
+/// O ponto da curva mais perto de `value`: "Em 0,30: avisa 18% das linhas; dos avisados, 72% eram
+/// fraude (precisão); dos que eram, acha 91% (revocação)."
+pub fn threshold_text(cut: &Value, value: f64) -> String {
+    let positive = worker::text(cut, "positive");
+    let point = cut.get("curve").and_then(Value::as_array).and_then(|c| {
+        c.iter().min_by(|a, b| {
+            let d = |p: &Value| (p.get("threshold").and_then(Value::as_f64).unwrap_or(0.0) - value).abs();
+            d(a).total_cmp(&d(b))
+        })
+    });
+    let pct = |p: &Value, k: &str| p.get(k).and_then(Value::as_f64).map_or("—".to_string(), |v| format!("{:.0}%", v * 100.0));
+    let at = |v: f64| format!("{v:.2}").replace('.', ",");
+    match point {
+        Some(p) => {
+            let t = p.get("threshold").and_then(Value::as_f64).unwrap_or(value);
+            format!(
+                "Na validação, em {}: avisa \"{positive}\" em {} das linhas; dos avisados, {} eram (precisão); dos que eram, acha {} (revocação).",
+                at(t),
+                pct(p, "flagged"),
+                pct(p, "precision"),
+                pct(p, "recall")
+            )
+        }
+        None => format!("Responde \"{positive}\" quando a chance passa de {}.", at(value)),
+    }
 }
 
 /// A conferência dos dados de um projeto de tabela: a primeira linha é o resumo; depois, os

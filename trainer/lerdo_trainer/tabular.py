@@ -14,10 +14,11 @@ até parar; 0 não para), `device`, e as opções do Avançado: `tab_split` (`ra
 (`median`, `mean` ou `zero`) e `tab_rare`.
 
 Sai o ONNX com uma entrada por coluna e o preparo dentro (`tabonnx`), conferido contra o Python
-em todas as linhas da validação, e o `.json` ao lado com as colunas, as classes, as métricas e a
-importância de cada coluna.
+em todas as linhas da validação, e o `.json` ao lado com as colunas, as classes, as métricas, a
+importância de cada coluna, o valor típico de cada uma (`reference`, o ponto de partida do "por
+quê") e, com duas classes, o ponto de corte (`threshold`) e a curva da validação.
 
-`predict(job)` roda o ONNX numa tabela (a aba Testar e o MCP).
+`predict(job)` roda o ONNX numa tabela (a aba Testar e o MCP), com o "por quê" de cada linha.
 """
 
 from __future__ import annotations
@@ -102,7 +103,7 @@ def load(data_job: dict) -> Data:
     df = df[known].reset_index(drop=True)
     y_all = y_all[known].reset_index(drop=True)
 
-    columns = tabdata.features(kinds, target=target, ignored=ignored)
+    columns = tabdata.features(kinds, target=target, ignored=ignored, text=True)
     if not columns:
         raise ValueError("Nenhuma coluna de número ou de categoria para prever: confira os tipos e as colunas tiradas do treino.")
     x = tabdata.model_frame(df, columns, kinds)
@@ -565,6 +566,8 @@ def _tree_gain(trained: Trained, data: Data) -> dict[str, float]:
         elif name == "categorias":
             for col, cats in zip(cols, transformer.categories_):
                 owners.extend([col] * len(cats))
+        elif name.startswith("texto"):
+            owners.extend([cols] * len(transformer.vocabulary_))
     if len(owners) != len(gains) or gains.sum() <= 0:
         return {}
     out: dict[str, float] = {}
@@ -610,6 +613,67 @@ def cross_validate(kind: str, data: Data, cfg: dict, best: int) -> dict:
         return {}
     return {"folds": len(values), "mean": float(np.mean(values)), "std": float(np.std(values)),
             "values": [float(v) for v in values], "metric": "val_f1" if data.problem == "category" else "val_r2"}
+
+
+# ---------------------------------------------------------------- o valor típico e o ponto de corte
+
+
+def reference(data: Data, tr: np.ndarray) -> dict:
+    """O valor típico de cada coluna no treino (a mediana, a categoria mais comum, o texto vazio):
+    o "por quê" mede quanto a previsão muda quando a coluna da linha volta a esse valor."""
+    out = {}
+    x = data.x.iloc[tr]
+    for col in data.columns:
+        kind = data.kinds[col]
+        if kind == "number":
+            values = x[col].astype(float)
+            out[col] = float(values.median()) if values.notna().any() else 0.0
+        elif kind == "category":
+            counts = x[col].value_counts()
+            out[col] = str(counts.index[0]) if len(counts) else tabdata.EMPTY
+        else:
+            out[col] = tabdata.EMPTY
+    return out
+
+
+THRESHOLDS = [round(v, 2) for v in np.arange(0.05, 0.951, 0.05)]
+
+
+def threshold_curve(y: np.ndarray, chance: np.ndarray) -> list[dict]:
+    """Para cada ponto de corte: a precisão (dos avisados, quantos eram), a revocação (dos que eram,
+    quantos foram avisados), o F1 e a parte das linhas avisadas. `y` diz se a linha é a positiva."""
+    out = []
+    total = int(y.sum())
+    for t in THRESHOLDS:
+        said = chance >= t
+        tp = int((said & y).sum())
+        fp = int((said & ~y).sum())
+        precision = tp / (tp + fp) if tp + fp else None
+        recall = tp / total if total else None
+        f1 = (2 * precision * recall / (precision + recall)) if precision and recall else 0.0
+        out.append({"threshold": t, "precision": precision, "recall": recall, "f1": f1,
+                    "flagged": float(said.mean()) if len(said) else 0.0, "tp": tp, "fp": fp, "fn": total - tp})
+    return out
+
+
+def threshold_info(data: Data, tr: np.ndarray, va: np.ndarray, proba: np.ndarray, old: dict | None) -> dict | None:
+    """O ponto de corte de duas classes: a classe positiva (a mais rara no treino, ou a do treino
+    anterior), o valor (0,5, ou o que o usuário escolheu antes) e a curva da validação."""
+    if data.problem != "category" or data.classes != 2 or proba is None:
+        return None
+    old = old or {}
+    if old.get("positive") in data.labels:
+        positive = old["positive"]
+    else:
+        counts = np.bincount(data.y[tr], minlength=2)
+        positive = data.labels[int(np.argmin(counts)) if counts[0] != counts[1] else 1]
+    index = data.labels.index(positive)
+    value = float(old.get("value", 0.5)) if old.get("positive") == positive else 0.5
+    y = data.y[va] == index
+    curve = threshold_curve(y, np.asarray(proba)[:, index])
+    # No empate (um modelo muito seguro dá o mesmo F1 em vários cortes), o mais perto de 0,5.
+    best = max(curve, key=lambda c: (round(c["f1"], 6), -abs(c["threshold"] - 0.5)))
+    return {"positive": positive, "value": value, "best_f1": best["threshold"], "curve": curve}
 
 
 # ---------------------------------------------------------------- a exportação
@@ -717,6 +781,14 @@ def run(job: dict) -> None:
     names, _ = export(best, data, onnx_path, out_dir)
     emit("stage", stage="verify", message="Conferindo o ONNX em todas as linhas da validação")
     check = verify(best, data, onnx_path, names, va)
+    meta_path = onnx_path.with_suffix(".json")
+    old_threshold = None
+    if meta_path.is_file():  # o ponto de corte escolhido no treino anterior continua
+        try:
+            old_threshold = json.loads(meta_path.read_text(encoding="utf-8")).get("threshold")
+        except (OSError, ValueError):
+            old_threshold = None
+    threshold = threshold_info(data, tr, va, proba, old_threshold)
 
     metadata = {
         "lerdo": 1,
@@ -728,7 +800,11 @@ def run(job: dict) -> None:
         "columns": [{"name": c, "input": names[c], "kind": data.kinds[c]} for c in data.columns],
         "ignored": data.ignored,
         "derived": job["data"]["source"].get("derived") or [],
-        "outputs": ({"label": "[batch], o índice da classe em labels", "probabilities": "[batch, classes]"}
+        "joins": public_joins(job["data"]["source"].get("joins") or []),
+        "reference": reference(data, tr),
+        "outputs": ({"label": "[batch], o índice da classe em labels (a maior chance; com duas classes, o "
+                              "ponto de corte do threshold vale sobre probabilities)",
+                     "probabilities": "[batch, classes]"}
                     if data.problem == "category" else {"value": "[batch, 1]"}),
         "rounds" if best.name != "mlp" else "epochs": best.best,
         "rows": {"train": int(len(tr)), "val": int(len(va))},
@@ -743,7 +819,8 @@ def run(job: dict) -> None:
         metadata["cv"] = cv
     if data.problem == "category":
         metadata["per_class"] = pc
-    meta_path = onnx_path.with_suffix(".json")
+    if threshold:
+        metadata["threshold"] = threshold
     meta_path.write_text(json.dumps(_finite(metadata), indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "meta.json").write_text(json.dumps({"task": "tabular", "model": best.name, "target": data.target,
                                                   "problem": data.problem}, ensure_ascii=False), encoding="utf-8")
@@ -751,6 +828,11 @@ def run(job: dict) -> None:
     (out_dir / VAL_ROWS_FILE).write_text(json.dumps([int(i) for i in data.origin[va]]), encoding="utf-8")
     emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=_warning(data, {**best_scores, "_pred": pred}, va),
          model=best.name, **best_scores)
+
+
+def public_joins(joins: list[dict]) -> list[dict]:
+    """As junções para o `.json` do modelo, sem a senha do banco."""
+    return [{k: v for k, v in j.items() if k != "password"} for j in joins]
 
 
 def _warning(data: Data, s: dict, va: np.ndarray) -> str:
@@ -850,14 +932,29 @@ def predict(job: dict) -> dict:
     category = meta["problem"] == "category"
     result = df.copy()
     summary: dict = {"rows": int(len(df)), "problem": meta["problem"], "target": target}
+    limit = int(job.get("max_rows", 1000))
     if category:
         labels = meta["labels"]
         proba = np.asarray(out["probabilities"], dtype=np.float64).reshape(len(df), -1)
         index = proba.argmax(axis=1)
+        cut = meta.get("threshold")
+        if cut and len(labels) == 2 and cut.get("positive") in labels:
+            value = float(job["threshold"]) if job.get("threshold") is not None else float(cut.get("value", 0.5))
+            pos = labels.index(cut["positive"])
+            index = np.where(proba[:, pos] >= value, pos, 1 - pos)
+            summary["threshold"] = {**cut, "value": value}
         result["previsão"] = [labels[i] for i in index]
-        result["confiança"] = proba.max(axis=1).round(4)
+        result["confiança"] = proba[np.arange(len(df)), index].round(4)
     else:
+        index = None
         result["previsão"] = np.asarray(out["value"], dtype=np.float64).ravel()
+    if job.get("explain", True) and len(df):
+        # O "por quê": nas linhas mostradas (e em todas, ao gravar).
+        n = len(df) if job.get("save") else min(len(df), limit)
+        base = proba[np.arange(n), index[:n]] if category else result["previsão"].to_numpy()[:n]
+        reasons = explain(onnx_path, x.iloc[:n].reset_index(drop=True), kinds, names, meta, base,
+                          None if index is None else index[:n])
+        result["por quê"] = reasons + [""] * (len(df) - n)
     if target and target in df.columns:
         if category:
             truth = tabdata.to_category(df[target])
@@ -888,17 +985,131 @@ def predict(job: dict) -> dict:
                     pairs = pairs.sample(CHART_ROWS, random_state=SEED)
                 summary["actual"] = [float(v) for v in pairs["real"]]
                 summary["predicted"] = [float(v) for v in pairs["previsto"]]
+    if "por quê" in result.columns:  # o "por quê" fica no fim, depois do acerto
+        result["por quê"] = result.pop("por quê")
     if job.get("save"):
         save = Path(job["save"])
         save.parent.mkdir(parents=True, exist_ok=True)
         result.to_csv(save, index=False, encoding="utf-8-sig")
         summary["saved"] = str(save)
-    limit = int(job.get("max_rows", 1000))
     head = result.head(limit)
     summary["columns"] = [str(c) for c in result.columns]
     summary["importance"] = meta.get("importance", [])
     summary["preview"] = [["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)]
     return _finite(summary)
+
+
+EXPLAIN_BATCH = 60000  # linhas por vez no ONNX do "por quê"
+EXPLAIN_TOP = 3
+
+
+def explain(onnx_path: Path, x: pd.DataFrame, kinds: dict, names: dict, meta: dict, base: np.ndarray,
+            index: np.ndarray | None) -> list[str]:
+    """O "por quê" de cada linha: para cada coluna, quanto a previsão muda quando ela volta ao valor
+    típico do treino (`reference` do `.json`). Saem as 3 que mais mudam, com o sinal: numa
+    categoria, os pontos de chance da classe prevista (+12% = a coluna subiu a chance em 12 pontos);
+    num número, quanto ela somou ao valor previsto."""
+    columns = list(x.columns)
+    ref = dict(meta.get("reference") or {})
+    for col in columns:  # um modelo antigo, sem o valor típico: o da própria tabela
+        if col not in ref:
+            if kinds[col] == "number":
+                v = x[col].astype(float)
+                ref[col] = float(v.median()) if v.notna().any() else 0.0
+            elif kinds[col] == "category":
+                counts = x[col].value_counts()
+                ref[col] = str(counts.index[0]) if len(counts) else tabdata.EMPTY
+            else:
+                ref[col] = tabdata.EMPTY
+    n, k = len(x), len(columns)
+    deltas = np.zeros((n, k))
+    per = max(1, EXPLAIN_BATCH // max(1, k))
+    for start in range(0, n, per):
+        part = x.iloc[start:start + per]
+        m = len(part)
+        frames = []
+        for col in columns:
+            f = part.copy()
+            f[col] = ref[col]
+            frames.append(f)
+        big = pd.concat(frames, ignore_index=True)
+        out = tabonnx.run(onnx_path, big, kinds, names)
+        if index is not None:
+            proba = np.asarray(out["probabilities"], dtype=np.float64).reshape(k, m, -1)
+            moved = proba[:, np.arange(m), index[start:start + m]]
+        else:
+            moved = np.asarray(out["value"], dtype=np.float64).reshape(k, m)
+        deltas[start:start + m] = (base[start:start + m] - moved).T
+    small = 0.005 if index is not None else 1e-9 * max(1.0, float(np.nanmax(np.abs(base))) if len(base) else 1.0)
+    tops = [[j for j in np.argsort(-np.abs(deltas[i]))[:EXPLAIN_TOP]
+             if np.isfinite(deltas[i, j]) and abs(deltas[i, j]) >= small] for i in range(n)]
+    words = _explain_words(onnx_path, x, kinds, names, base - deltas.T if n else base, index, tops)
+
+    def amount(d: float) -> str:
+        return f"{d * 100:+.0f}%" if index is not None else ("+" if d > 0 else "−") + _num(abs(float(d)))
+
+    reasons = []
+    for i in range(n):
+        parts = []
+        for j in tops[i]:
+            col = columns[j]
+            v = x.iloc[i, j]
+            if kinds[col] == "text" and (i, col) in words:
+                word, d = words[(i, col)]
+                parts.append(f"{col}: \"{word}\" ({amount(d)})")
+                continue
+            if kinds[col] == "number":
+                shown = "vazio" if pd.isna(v) else (_n(int(v)) if float(v).is_integer() else _num(float(v)))
+            else:
+                shown = str(v).strip() or "vazio"
+                if len(shown) > 24:
+                    shown = shown[:23] + "…"
+            parts.append(f"{col} = {shown} ({amount(deltas[i, j])})")
+        reasons.append("; ".join(parts))
+    return reasons
+
+
+EXPLAIN_WORDS = 12  # as palavras de um texto medidas uma a uma
+
+
+def _explain_words(onnx_path: Path, x: pd.DataFrame, kinds: dict, names: dict, empty: np.ndarray,
+                   index: np.ndarray | None, tops: list[list[int]]) -> dict:
+    """Num texto livre que pesou, a palavra que mais pesou: a previsão com o texto só com aquela
+    palavra, contra a previsão com o texto vazio (`empty[coluna, linha]`)."""
+    import re
+
+    columns = list(x.columns)
+    token = re.compile(tabdata.TEXT_TOKENS)
+    jobs = []  # (linha, coluna, palavra, o texto sem ela)
+    for i, top in enumerate(tops):
+        for j in top:
+            col = columns[j]
+            if kinds[col] != "text":
+                continue
+            text = str(x.iloc[i, j])
+            seen = []
+            for w in token.findall(text):
+                if w.lower() not in seen:
+                    seen.append(w.lower())
+            for w in seen[:EXPLAIN_WORDS]:
+                jobs.append((i, col, w, w))
+    best: dict = {}
+    for start in range(0, len(jobs), EXPLAIN_BATCH):
+        part = jobs[start:start + EXPLAIN_BATCH]
+        rows = x.iloc[[i for i, _, _, _ in part]].reset_index(drop=True).copy()
+        for r, (_, col, _, without) in enumerate(part):
+            rows.at[r, col] = without
+        out = tabonnx.run(onnx_path, rows, kinds, names)
+        if index is not None:
+            proba = np.asarray(out["probabilities"], dtype=np.float64).reshape(len(part), -1)
+            moved = proba[np.arange(len(part)), [index[i] for i, _, _, _ in part]]
+        else:
+            moved = np.asarray(out["value"], dtype=np.float64).ravel()
+        for r, (i, col, w, _) in enumerate(part):
+            d = float(moved[r] - empty[columns.index(col), i])
+            if (i, col) not in best or abs(d) > abs(best[(i, col)][1]):
+                best[(i, col)] = (w, d)
+    return best
 
 
 def run_predict(job: dict) -> None:

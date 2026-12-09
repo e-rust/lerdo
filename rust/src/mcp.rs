@@ -350,7 +350,7 @@ fn data_properties() -> Value {
         "classes": { "type": "string", "description": "YOLO: o arquivo com os nomes das classes (vazio: procura sozinho)." },
         "annotations": { "type": "string", "description": "COCO: o .json. Vários rótulos: o CSV (arquivo,rotulos; rótulos separados por ; ou |)." },
         "onnx_dir": { "type": "string", "description": "A pasta onde o ONNX é gravado (vazio: a do projeto)." },
-        "file": { "type": "string", "description": "Tabela: o arquivo (.csv, .xlsx, .parquet, .sqlite ou .db)." },
+        "file": { "type": "string", "description": "Tabela: o arquivo (.csv, .xlsx, .parquet, .sqlite, .db ou .duckdb) ou o endereço de um PostgreSQL ou MySQL (postgresql://usuario@servidor:5432/banco; a senha o usuário grava no app, na aba Projeto)." },
         "table": { "type": "string", "description": "Tabela: a aba do Excel ou a tabela (ou visão) do SQLite (vazio: a primeira ou a única)." },
         "query": { "type": "string", "description": "Tabela no SQLite: uma consulta SELECT no lugar da tabela (o banco é aberto só para leitura)." },
         "target": { "type": "string", "description": "Tabela: a coluna a prever (vazio: a última que dá para prever)." },
@@ -361,16 +361,22 @@ fn data_properties() -> Value {
             "description": "Tabela: o formato das colunas de data que não se leem sozinhas ({\"data\": \"dd/mm/aaaa\"}; dd, mm, mmm, aaaa, aa, hh:mm:ss). A coluna vira data." },
         "date_column": { "type": "string", "description": "Série no tempo: a coluna da data." },
         "series_column": { "type": "string", "description": "Série no tempo: a coluna que separa as séries (vazio: uma série só)." },
-        "derived": { "type": "array", "description": "Tabela: as colunas calculadas, no fim da tabela (substitui a lista; [] tira todas). Uma parte de data: {\"column\": \"data\", \"part\": \"year|quarter|month|week|day|weekday|weekend|hour\"} (o nome vira data_ano, data_mes...). Uma conta: {\"name\": \"preco_m2\", \"formula\": \"preco / area_m2\"} (+ - * / // % **, parênteses, abs log log10 exp sqrt round min max; nome com espaço entre colchetes; data - data dá os dias). Valem no treino e na previsão; não use a coluna a prever numa conta.",
+        "derived": { "type": "array", "description": "Tabela: as colunas calculadas, no fim da tabela (substitui a lista; [] tira todas). Uma parte de data: {\"column\": \"data\", \"part\": \"year|quarter|month|week|day|weekday|weekend|hour\"} (o nome vira data_ano, data_mes...). Uma conta: {\"name\": \"preco_m2\", \"formula\": \"preco / area_m2\"} (+ - * / // % **, parênteses, abs log log10 exp sqrt round min max; nome com espaço entre colchetes; data - data dá os dias). Condições e texto: se(idade < 18, \"menor\", \"adulto\"), idade >= 18 e renda > 0 (sai sim/não; e, ou, não; = ≠ < ≤ > ≥), faixa(idade, 18, 30, 50) (\"menos de 18\", \"18 a 30\"...), minusculas(), maiusculas(), inicio(cep, 2), fim(t, n), tamanho(), contem(obs, \"x\"), troca(t, \"a\", \"b\"), texto(), numero(), vazio(); texto + texto junta. Valem no treino e na previsão; não use a coluna a prever numa conta.",
             "items": { "type": "object", "properties": {
                 "name": { "type": "string" }, "column": { "type": "string" },
                 "part": { "type": "string", "enum": ["year", "quarter", "month", "week", "day", "weekday", "weekend", "hour"] },
                 "formula": { "type": "string" } } } },
-        "filters": { "type": "array", "description": "Tabela: os filtros que tiram linhas do treino (substitui a lista; [] tira todos). Cada um tira as linhas em que a coluna `op` o valor: {\"column\": \"preco\", \"op\": \"<\", \"value\": \"0\"}. Um número compara como número, uma data como data, o resto como texto. inspect_table mostra quantas linhas cada filtro tira.",
+        "filters": { "type": "array", "description": "Tabela: os filtros que tiram linhas do treino (substitui a lista; [] tira todos). Cada um tira as linhas em que a coluna `op` o valor: {\"column\": \"preco\", \"op\": \"<\", \"value\": \"0\"}. Um número compara como número, uma data como data, o resto como texto; `in` recebe os valores separados por ; (\"teste; demo\"). Com \"with_previous\": true o filtro se junta ao de cima com \"e\" (a linha sai só se casar com os dois). inspect_table mostra quantas linhas cada filtro tira.",
             "items": { "type": "object", "required": ["column", "op"], "properties": {
                 "column": { "type": "string" },
-                "op": { "type": "string", "enum": ["=", "!=", "<", "<=", ">", ">=", "contains", "empty"] },
-                "value": { "type": "string" } } } }
+                "with_previous": { "type": "boolean" },
+                "op": { "type": "string", "enum": ["=", "!=", "<", "<=", ">", ">=", "contains", "not_contains", "in", "empty"] },
+                "value": { "type": "string" } } } },
+        "joins": { "type": "array", "description": "Tabela: as outras tabelas juntadas pela chave, como o PROCV (substitui a lista; [] tira todas). Cada linha ganha as colunas da linha de lá com a mesma chave (sem par: vazias; chave repetida lá: vale a primeira). {\"path\": \"C:/dados/clientes.csv\", \"left\": \"cliente\", \"right\": \"codigo\", \"columns\": [\"cidade\"]}; `table`: a aba, a tabela ou a consulta. Valem no treino e na previsão; vêm antes das colunas calculadas e dos filtros.",
+            "items": { "type": "object", "required": ["path", "left"], "properties": {
+                "path": { "type": "string" }, "table": { "type": "string" }, "left": { "type": "string" },
+                "right": { "type": "string" }, "columns": { "type": "array", "items": { "type": "string" } } } } },
+        "dedupe": { "type": "boolean", "description": "Tabela: tira do treino as linhas repetidas (iguais em todas as colunas, depois das junções, das contas e dos filtros)." }
     })
 }
 
@@ -544,7 +550,8 @@ fn tools() -> Value {
         {
             "name": "inspect_table",
             "title": "Ler uma tabela",
-            "description": "Lê uma tabela (a de um projeto, ou um arquivo CSV, Excel, Parquet ou SQLite) como a aba Dados: \
+            "description": "Lê uma tabela (a de um projeto, ou um arquivo CSV, Excel, Parquet, SQLite ou DuckDB, ou um \
+                PostgreSQL ou MySQL pelo endereço postgresql://usuario@servidor:5432/banco, com a senha gravada no app) como a aba Dados: \
                 as colunas com o tipo descoberto (número, categoria, data, texto, identificador), os vazios e os valores \
                 diferentes, os avisos (uma coluna que entrega a resposta, a classe rara, o identificador), a coluna a prever \
                 sugerida e as primeiras linhas. Com `task` (ou o projeto), diz se os dados servem para a tarefa e como.",
@@ -568,7 +575,9 @@ fn tools() -> Value {
             "description": "Roda o ONNX do último treino de um projeto de tabela numa tabela (a do projeto, ou `file` com as \
                 mesmas colunas). Tabela: a previsão de cada linha (com a `confiança` nas categorias) e, se a tabela tiver a \
                 resposta, o acerto ou o erro e as métricas (`validation`: só as linhas da validação do treino). Série no \
-                tempo: a previsão dos próximos passos de cada série, com a faixa (os quantis). Padrões: o `grupo` de cada \
+                tempo: a previsão dos próximos passos de cada série, com a faixa (os quantis). Na tabela, o `por quê` de \
+                cada linha: as 3 colunas que mais pesaram (quanto a chance ou o valor mudaria com a coluna no valor típico \
+                do treino; num texto livre, a palavra). Padrões: o `grupo` de cada \
                 linha, a `nota` (quanto foge do normal), se é `estranha` e o `por quê`, as mais estranhas primeiro, e o que \
                 cada grupo tem. `save` grava o CSV com as colunas da previsão.",
             "inputSchema": {
@@ -579,6 +588,7 @@ fn tools() -> Value {
                     "table": { "type": "string", "description": "Com `file`: a aba do Excel ou a tabela do SQLite." },
                     "query": { "type": "string", "description": "Com `file` no SQLite: a consulta SELECT." },
                     "validation": { "type": "boolean", "description": "Tabela: só as linhas da validação do último treino (as que o modelo não viu)." },
+                    "threshold": { "type": "number", "minimum": 0.01, "maximum": 0.99, "description": "Tabela de duas classes: o ponto de corte (a chance da classe positiva a partir da qual a resposta é ela; padrão 0,5). Fica gravado no .json do modelo e vale nas próximas previsões; o explain mostra a curva da validação (precisão e revocação em cada ponto)." },
                     "save": { "type": "string", "description": "Grava a tabela com a previsão neste CSV." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Quantas linhas voltam (padrão 20)." }
                 },
@@ -1345,6 +1355,18 @@ fn apply_data(project: &mut Project, args: &Value) -> Result<Vec<String>, String
         d.filters = filters;
         changed.push("filters".into());
     }
+    if let Some(v) = parse("joins")? {
+        let joins: Vec<store::TableJoin> = serde_json::from_value(v).map_err(|e| format!("`joins` inválido: {e}"))?;
+        for j in &joins {
+            j.check()?;
+        }
+        d.joins = joins;
+        changed.push("joins".into());
+    }
+    if let Some(v) = args.get("dedupe").and_then(Value::as_bool) {
+        d.dedupe = v;
+        changed.push("dedupe".into());
+    }
     if let Some(format) = text("format") {
         match format.to_ascii_lowercase().as_str() {
             "yolo" => d.format = store::AnnFormat::Yolo,
@@ -1637,9 +1659,10 @@ fn table_args(data: &mut store::DataSource, args: &Value) {
         data.file = file.to_string();
         data.table.clear();
         data.query.clear();
-        // Os filtros são do treino: outra tabela recebe a previsão em todas as linhas (as colunas
-        // calculadas continuam: o modelo as pede).
+        // Os filtros e as repetidas são do treino: outra tabela recebe a previsão em todas as
+        // linhas (as junções e as colunas calculadas continuam: o modelo as pede).
         data.filters.clear();
+        data.dedupe = false;
     }
     if let Some(table) = text("table") {
         data.table = table.to_string();
@@ -1666,7 +1689,7 @@ fn inspect_table(args: &Value) -> Result<Value, String> {
     if data.file.trim().is_empty() {
         return Err("Diga a tabela: `project` ou `file`.".into());
     }
-    if !Path::new(&data.file).is_file() {
+    if !store::is_server(&data.file) && !Path::new(&data.file).is_file() {
         return Err(format!("Arquivo não encontrado: {}", data.file));
     }
     pyenv::tables_ready()?;
@@ -1710,6 +1733,12 @@ fn inspect_table(args: &Value) -> Result<Value, String> {
             "rows_removed": info.pointer(&format!("/filtered/removed/{i}")),
             "error": info.pointer(&format!("/filtered/errors/{i}")) })).collect::<Vec<_>>(),
         "rows_before_filters": info.pointer("/filtered/before"),
+        "joins": data.joins.iter().enumerate().map(|(i, j)| json!({ "join": j.text(),
+            "rows_matched": info.pointer(&format!("/joined/{i}/matched")),
+            "columns": info.pointer(&format!("/joined/{i}/columns")),
+            "duplicate_keys": info.pointer(&format!("/joined/{i}/duplicates")),
+            "error": info.pointer(&format!("/joined/{i}/error")) })).collect::<Vec<_>>(),
+        "duplicates_removed": info.get("deduped"),
         "rows": table_rows(info.get("columns").unwrap_or(&Value::Null), info.get("preview").unwrap_or(&Value::Null), rows),
     }))
 }
@@ -1720,8 +1749,11 @@ fn predict_table(args: &Value) -> Result<Value, String> {
     let mut data = project.data.clone();
     let other = args.get("file").and_then(Value::as_str).is_some_and(|f| !f.trim().is_empty());
     table_args(&mut data, &json!({ "file": args.get("file"), "table": args.get("table"), "query": args.get("query") }));
-    if other && !Path::new(&data.file).is_file() {
+    if other && !store::is_server(&data.file) && !Path::new(&data.file).is_file() {
         return Err(format!("Arquivo não encontrado: {}", data.file));
+    }
+    if let Some(value) = args.get("threshold").and_then(Value::as_f64) {
+        tables::set_threshold(&onnx, value)?;
     }
     let save = args.get("save").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     if project.task == Task::Forecast {
@@ -1743,6 +1775,9 @@ fn predict_table(args: &Value) -> Result<Value, String> {
         // O que é só para os gráficos da tela.
         for key in ["preview", "columns", "actual", "predicted", "map", "type"] {
             map.remove(key);
+        }
+        if let Some(Value::Object(cut)) = map.get_mut("threshold") {
+            cut.remove("curve"); // a curva inteira está no explain
         }
         map.insert("predictions".into(), json!(rows));
     }

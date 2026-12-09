@@ -78,15 +78,15 @@ fn o_resumo_das_colunas() {
     let info = inspected();
     let mut data = DataSource::default();
     assert_eq!(tables::target(&info, &data), "cancelou");
-    // Sem o ID, sem o texto e sem a resposta.
-    assert_eq!(tables::features(&info, &data), ["idade", "cidade"]);
+    // Sem o ID e sem a resposta; o texto livre entra pelas palavras.
+    assert_eq!(tables::features(&info, &data), ["idade", "cidade", "obs"]);
     let (ok, text) = tables::summary_of(&info, &data);
     assert!(ok, "{text}");
     assert!(text.starts_with("1.234 linhas, 5 colunas (1 identificador, 1 número, 2 categorias, 1 texto)."), "{text}");
-    assert!(text.contains("Prever \"cancelou\" (uma categoria) com 2 colunas."), "{text}");
+    assert!(text.contains("Prever \"cancelou\" (uma categoria) com 3 colunas."), "{text}");
     assert!(text.contains("\n⚠ A classe \"sim\""), "{text}");
-    // Tirar as duas colunas: não sobra com o que prever.
-    data.ignored = vec!["idade".into(), "cidade".into()];
+    // Tirar as três colunas: não sobra com o que prever.
+    data.ignored = vec!["idade".into(), "cidade".into(), "obs".into()];
     assert!(!tables::summary_of(&info, &data).0);
     // Uma coluna que não existe.
     data.ignored.clear();
@@ -148,8 +148,8 @@ fn colunas_calculadas_e_filtros_vao_com_a_fonte() {
     let mut data = DataSource { file: "vendas.csv".into(), ..Default::default() };
     data.derived.push(DerivedColumn { column: "quando".into(), part: "weekday".into(), ..Default::default() });
     data.derived.push(DerivedColumn { name: "por_m2".into(), formula: "preco / area".into(), ..Default::default() });
-    data.filters.push(RowFilter { column: "loja".into(), op: "=".into(), value: "teste".into() });
-    data.filters.push(RowFilter { column: "preco".into(), op: "empty".into(), value: String::new() });
+    data.filters.push(RowFilter { column: "loja".into(), op: "=".into(), value: "teste".into(), ..Default::default() });
+    data.filters.push(RowFilter { column: "preco".into(), op: "empty".into(), value: String::new(), ..Default::default() });
     assert_eq!(data.derived[0].column_name(), "quando_dia_semana");
     assert_eq!(data.derived[0].text(), "quando_dia_semana: dia da semana de quando");
     assert_eq!(data.derived[1].text(), "por_m2 = preco / area");
@@ -160,11 +160,50 @@ fn colunas_calculadas_e_filtros_vao_com_a_fonte() {
     assert_eq!(job["source"]["derived"], json!([{ "column": "quando", "part": "weekday" }, { "name": "por_m2", "formula": "preco / area" }]));
     assert_eq!(job["source"]["filters"][1], json!({ "column": "preco", "op": "empty", "value": "" }));
     // A conferência do filtro.
-    assert!(RowFilter { column: "preco".into(), op: ">".into(), value: String::new() }.check().is_err());
-    assert!(RowFilter { column: String::new(), op: "=".into(), value: "1".into() }.check().is_err());
-    assert!(RowFilter { column: "a".into(), op: "~".into(), value: "1".into() }.check().is_err());
-    assert!(RowFilter { column: "a".into(), op: "=".into(), value: String::new() }.check().is_ok());
+    let f = |column: &str, op: &str, value: &str| RowFilter { column: column.into(), op: op.into(), value: value.into(), ..Default::default() };
+    assert!(f("preco", ">", "").check().is_err());
+    assert!(f("", "=", "1").check().is_err());
+    assert!(f("a", "~", "1").check().is_err());
+    assert!(f("a", "=", "").check().is_ok());
+    assert!(f("a", "in", "").check().is_err() && f("a", "not_contains", "x").check().is_ok());
     // Um projeto gravado antes abre sem eles.
     let antigo: DataSource = serde_json::from_value(json!({ "file": "a.csv" })).unwrap();
     assert!(antigo.derived.is_empty() && antigo.filters.is_empty());
+    assert!(antigo.joins.is_empty() && !antigo.dedupe);
+}
+
+/// Juntar tabelas, as repetidas, o filtro com "e" e os bancos pelo endereço.
+#[test]
+fn juntar_repetidas_e_bancos() {
+    use store::{RowFilter, TableJoin};
+    let mut data = DataSource { file: "vendas.csv".into(), dedupe: true, ..Default::default() };
+    data.joins.push(TableJoin { path: "C:/dados/clientes.csv".into(), left: "cliente".into(), right: "codigo".into(),
+        columns: vec!["cidade".into(), "uf".into()], ..Default::default() });
+    data.joins.push(TableJoin { path: "C:/dados/loja.sqlite".into(), table: "lojas".into(), left: "loja".into(), ..Default::default() });
+    data.filters.push(RowFilter { column: "loja".into(), op: "=".into(), value: "B".into(), ..Default::default() });
+    data.filters.push(RowFilter { column: "valor".into(), op: "<".into(), value: "0".into(), with_previous: true });
+    assert_eq!(data.joins[0].text(), "clientes: cliente = codigo (cidade, uf)");
+    assert_eq!(data.joins[1].text(), "lojas: loja = loja (todas as colunas)");
+    assert_eq!(data.filters[1].text(), "   e valor < 0");
+    let job = tables::job(&data);
+    assert_eq!(job["source"]["dedupe"], json!(true));
+    assert_eq!(job["source"]["joins"][0]["right"], json!("codigo"));
+    assert_eq!(job["source"]["joins"][1]["table"], json!("lojas"));
+    assert_eq!(job["source"]["filters"][1]["with_previous"], json!(true));
+    // Sem o "e", o campo nem vai.
+    assert!(job["source"]["filters"][0].get("with_previous").is_none());
+    // O arquivo que não existe é recusado; o endereço do banco, não.
+    assert!(data.joins[0].check().is_err());
+    assert!(TableJoin { path: "postgresql://ana@db/vendas".into(), left: "id".into(), ..Default::default() }.check().is_ok());
+    // Os bancos: o DuckDB pela extensão; o PostgreSQL e o MySQL pelo endereço.
+    assert_eq!(store::table_format("a.duckdb"), Some("duckdb"));
+    assert_eq!(store::table_format("postgresql://ana@db.local:5432/vendas"), Some("postgres"));
+    assert_eq!(store::table_format("mariadb://root@localhost/loja"), Some("mysql"));
+    assert!(store::is_database("x.duckdb") && !store::is_database("x.csv"));
+    let banco = DataSource { file: "postgresql://ana@db.local/vendas".into(), table: "vendas".into(), ..Default::default() };
+    assert!(banco.check(store::Task::Tabular).is_ok());
+    // A chave da senha: sem a senha do endereço, com a porta padrão.
+    assert_eq!(lerdo::keys::db_key("postgresql://ana:x@DB.local/vendas").as_deref(), Some("postgres://ana@db.local:5432/vendas"));
+    assert_eq!(lerdo::keys::db_key("mysql://root@127.0.0.1:3307/loja?ssl=1").as_deref(), Some("mysql://root@127.0.0.1:3307/loja"));
+    assert_eq!(lerdo::keys::db_key("C:/a.csv"), None);
 }

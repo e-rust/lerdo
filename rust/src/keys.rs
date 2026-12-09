@@ -70,6 +70,56 @@ pub fn set_roboflow_key(key: &str) -> Result<(), String> {
     write(keys_dir().join("roboflow.txt"), key)
 }
 
+/// A chave de um banco nas senhas gravadas: o tipo, o usuário, o servidor, a porta e o banco
+/// (sem a senha que o endereço tiver): `postgres://ana@db.local:5432/vendas`.
+pub fn db_key(url: &str) -> Option<String> {
+    let kind = crate::store::server_kind(url)?;
+    let (_, rest) = url.trim().split_once("://")?;
+    let (auth, place) = match rest.rsplit_once('@') {
+        Some((a, p)) => (a, p),
+        None => ("", rest),
+    };
+    let user = auth.split(':').next().unwrap_or_default();
+    let (hostport, database) = place.split_once('/').unwrap_or((place, ""));
+    let database = database.split(['?', '#']).next().unwrap_or_default();
+    let default_port = if kind == "postgres" { "5432" } else { "3306" };
+    let (host, port) = match hostport.rsplit_once(':') {
+        Some((h, p)) if !p.is_empty() => (h, p),
+        _ => (hostport, default_port),
+    };
+    Some(format!("{kind}://{user}@{}:{port}/{database}", host.to_ascii_lowercase()))
+}
+
+fn db_passwords() -> serde_json::Map<String, serde_json::Value> {
+    read(keys_dir().join("bancos.json"))
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+/// A senha gravada de um banco (PostgreSQL, MySQL), pelo endereço.
+pub fn db_password(url: &str) -> Option<String> {
+    let key = db_key(url)?;
+    db_passwords().get(&key).and_then(|v| v.as_str()).map(str::to_string).filter(|p| !p.is_empty())
+}
+
+/// Grava (ou apaga, com o texto vazio) a senha de um banco. Fica em `%USERPROFILE%\.lerdo\keys\`,
+/// como as outras chaves; o projeto guarda só o endereço.
+pub fn set_db_password(url: &str, password: &str) -> Result<(), String> {
+    let key = db_key(url).ok_or("A senha vale para um endereço de banco (postgresql://... ou mysql://...).")?;
+    let mut all = db_passwords();
+    if password.is_empty() {
+        all.remove(&key);
+    } else {
+        all.insert(key, password.into());
+    }
+    let path = keys_dir().join("bancos.json");
+    if all.is_empty() {
+        return write(path, "");
+    }
+    write(path, &serde_json::to_string_pretty(&serde_json::Value::Object(all)).map_err(|e| e.to_string())?)
+}
+
 /// Como entrar no Kaggle: o token novo (`KGAT_...`, Bearer) ou o usuário e a chave (Basic).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kaggle {

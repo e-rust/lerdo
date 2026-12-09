@@ -351,8 +351,104 @@ pub struct DataSource {
     pub series_column: String,
     /// Tabelas: as colunas calculadas (as partes de uma data, uma conta), no fim da tabela.
     pub derived: Vec<DerivedColumn>,
-    /// Tabelas: os filtros que tiram linhas do treino (uma linha sai se algum a pegar).
+    /// Tabelas: os filtros que tiram linhas do treino (uma linha sai se algum a pegar; um filtro
+    /// com `with_previous` se junta ao de cima com "e").
     pub filters: Vec<RowFilter>,
+    /// Tabelas: as outras tabelas juntadas pela chave (como o PROCV), antes das contas e dos filtros.
+    pub joins: Vec<TableJoin>,
+    /// Tabelas: tirar do treino as linhas repetidas (iguais em todas as colunas).
+    pub dedupe: bool,
+}
+
+/// Uma tabela juntada: o arquivo ou o banco (`path`, com a aba, a tabela ou a consulta em `table`),
+/// a chave daqui (`left`), a de lá (`right`; vazio: o mesmo nome) e as colunas trazidas (vazio: todas).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct TableJoin {
+    pub path: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub table: String,
+    pub left: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub right: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<String>,
+}
+
+impl TableJoin {
+    /// O nome curto da tabela juntada (o mesmo do `tabdata.join_label`).
+    pub fn label(&self) -> String {
+        let table = self.table.trim();
+        let first = table.split_whitespace().next().unwrap_or_default();
+        if !table.is_empty() && !first.eq_ignore_ascii_case("select") && !first.eq_ignore_ascii_case("with") {
+            return table.to_string();
+        }
+        if is_server(&self.path) {
+            return self.path.rsplit('/').next().unwrap_or("banco").to_string();
+        }
+        Path::new(&self.path).file_stem().and_then(|s| s.to_str()).unwrap_or("tabela").to_string()
+    }
+
+    /// Como a tela mostra: "clientes: cliente = codigo (cidade, uf)".
+    pub fn text(&self) -> String {
+        let right = if self.right.trim().is_empty() { self.left.as_str() } else { self.right.as_str() };
+        let columns = if self.columns.is_empty() { "todas as colunas".to_string() } else { self.columns.join(", ") };
+        format!("{}: {} = {} ({columns})", self.label(), self.left, right)
+    }
+
+    /// A junção como o `tabdata.apply_joins` lê (a senha do banco entra na hora, sem ficar no projeto).
+    pub fn source(&self) -> serde_json::Value {
+        let mut data = DataSource { file: self.path.clone(), ..Default::default() };
+        data.set_table_or_query(&self.table);
+        let mut v = serde_json::json!({
+            "path": self.path,
+            "sheet": data.table,
+            "table": data.table,
+            "query": data.query,
+            "left": self.left,
+            "right": self.right,
+            "columns": self.columns,
+        });
+        if let Some(password) = crate::keys::db_password(&self.path) {
+            v["password"] = password.into();
+        }
+        v
+    }
+
+    /// Confere antes de gravar.
+    pub fn check(&self) -> Result<(), String> {
+        if self.path.trim().is_empty() {
+            return Err("Escolha o arquivo (ou escreva o endereço do banco) da tabela a juntar.".into());
+        }
+        if !is_server(&self.path) {
+            if !Path::new(&self.path).is_file() {
+                return Err(format!("O arquivo não existe: {}", self.path));
+            }
+            if table_format(&self.path).is_none() {
+                return Err("A tabela a juntar tem que ser CSV, Excel, Parquet, SQLite ou DuckDB.".into());
+            }
+        }
+        if self.left.trim().is_empty() {
+            return Err("Escolha a coluna da chave (a que as duas tabelas têm em comum).".into());
+        }
+        Ok(())
+    }
+}
+
+/// Um endereço de servidor de banco (`postgresql://`, `mysql://`) no lugar do arquivo.
+pub fn is_server(path: &str) -> bool {
+    server_kind(path).is_some()
+}
+
+/// `postgres` ou `mysql` pelo começo do endereço (o mesmo do `tabdata.server_kind`).
+pub fn server_kind(path: &str) -> Option<&'static str> {
+    let (scheme, _) = path.trim().split_once("://")?;
+    let scheme = scheme.split('+').next().unwrap_or_default().to_ascii_lowercase();
+    match scheme.as_str() {
+        "postgresql" | "postgres" => Some("postgres"),
+        "mysql" | "mariadb" => Some("mysql"),
+        _ => None,
+    }
 }
 
 /// Uma coluna calculada: uma parte da data de `column` (`part`) ou uma conta (`formula`).
@@ -412,6 +508,9 @@ pub struct RowFilter {
     pub column: String,
     pub op: String,
     pub value: String,
+    /// Junto com o filtro de cima ("e"): a linha sai só se casar com os dois.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub with_previous: bool,
 }
 
 /// As condições dos filtros: a do projeto (a do `tabdata.FILTER_OPS`) e o texto da tela.
@@ -423,18 +522,22 @@ pub const FILTER_OPS: &[(&str, &str)] = &[
     (">", ">"),
     (">=", "≥"),
     ("contains", "contém"),
+    ("not_contains", "não contém"),
+    ("in", "é um de (a; b; c)"),
     ("empty", "está vazia"),
 ];
 
 impl RowFilter {
-    /// Como a tela mostra: "loja = teste", "preco está vazia".
+    /// Como a tela mostra: "loja = teste", "preco está vazia", "  e valor < 0".
     pub fn text(&self) -> String {
         let op = FILTER_OPS.iter().find(|(o, _)| *o == self.op).map_or(self.op.as_str(), |(_, l)| l);
+        let op = if self.op == "in" { "é um de" } else { op };
+        let and = if self.with_previous { "   e " } else { "" };
         if self.op == "empty" {
-            return format!("{} {op}", self.column);
+            return format!("{and}{} {op}", self.column);
         }
         let value = if self.value.is_empty() { "(vazio)" } else { self.value.as_str() };
-        format!("{} {op} {value}", self.column)
+        format!("{and}{} {op} {value}", self.column)
     }
 
     /// Confere antes de gravar: a coluna, a condição e o valor que ela pede.
@@ -445,7 +548,7 @@ impl RowFilter {
         if !FILTER_OPS.iter().any(|(o, _)| *o == self.op) {
             return Err(format!("Não conheço a condição \"{}\".", self.op));
         }
-        if matches!(self.op.as_str(), "<" | "<=" | ">" | ">=" | "contains") && self.value.trim().is_empty() {
+        if matches!(self.op.as_str(), "<" | "<=" | ">" | ">=" | "contains" | "not_contains" | "in") && self.value.trim().is_empty() {
             return Err("Escreva o valor do filtro.".into());
         }
         Ok(())
@@ -457,20 +560,29 @@ pub const COLUMN_KINDS: &[(&str, &str)] = &[
     ("number", "Número"),
     ("category", "Categoria"),
     ("date", "Data"),
-    ("text", "Texto (fora do treino)"),
+    ("text", "Texto livre (as palavras)"),
     ("id", "Identificador (fora do treino)"),
 ];
 
-/// O formato de um arquivo de tabela pela extensão (`None`: não é tabela).
+/// O formato de um arquivo de tabela pela extensão, ou o servidor pelo endereço (`None`: não é tabela).
 pub fn table_format(path: &str) -> Option<&'static str> {
+    if let Some(server) = server_kind(path) {
+        return Some(server);
+    }
     let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
     Some(match ext.as_str() {
         "csv" | "tsv" | "txt" => "csv",
         "xlsx" | "xlsm" => "excel",
         "parquet" | "pq" => "parquet",
         "sqlite" | "sqlite3" | "db" => "sqlite",
+        "duckdb" | "ddb" => "duckdb",
         _ => return None,
     })
+}
+
+/// Um banco (com tabelas e consultas): SQLite, DuckDB, PostgreSQL ou MySQL.
+pub fn is_database(path: &str) -> bool {
+    matches!(table_format(path), Some("sqlite" | "duckdb" | "postgres" | "mysql"))
 }
 
 impl DataSource {
@@ -513,18 +625,20 @@ impl DataSource {
                 }
             }
             DataKind::Table => {
-                if !file(&self.file) {
+                if !is_server(&self.file) && !file(&self.file) {
                     return Err(if self.file.trim().is_empty() {
-                        "Escolha o arquivo da tabela (CSV, Excel, Parquet ou SQLite).".into()
+                        "Escolha o arquivo da tabela (CSV, Excel, Parquet, SQLite ou DuckDB) ou escreva o endereço do banco.".into()
                     } else {
                         format!("O arquivo da tabela não existe: {}", self.file)
                     });
                 }
                 if table_format(&self.file).is_none() {
-                    return Err("O Lerdo lê tabelas em CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db).".into());
+                    return Err("O Lerdo lê tabelas em CSV, Excel (.xlsx), Parquet, SQLite (.sqlite, .db), DuckDB (.duckdb) \
+                                ou de um PostgreSQL ou MySQL (postgresql://usuario@servidor:5432/banco)."
+                        .into());
                 }
-                if !self.query.trim().is_empty() && table_format(&self.file) != Some("sqlite") {
-                    return Err("A consulta só vale num banco SQLite.".into());
+                if !self.query.trim().is_empty() && !is_database(&self.file) {
+                    return Err("A consulta só vale num banco (SQLite, DuckDB, PostgreSQL ou MySQL).".into());
                 }
             }
         }
@@ -533,7 +647,7 @@ impl DataSource {
 
     /// Tabelas: a origem como o `tabdata.py` lê (`job["source"]`).
     pub fn table_source(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "path": self.file,
             "sheet": self.table,
             "table": self.table,
@@ -541,7 +655,14 @@ impl DataSource {
             "date_formats": self.date_formats,
             "derived": self.derived,
             "filters": self.filters,
-        })
+            "joins": self.joins.iter().map(TableJoin::source).collect::<Vec<_>>(),
+            "dedupe": self.dedupe,
+        });
+        // A senha do banco vem das chaves deste computador, na hora (não fica no projeto).
+        if let Some(password) = crate::keys::db_password(&self.file) {
+            v["password"] = password.into();
+        }
+        v
     }
 
     /// Tabelas: o campo único da tela (a aba, a tabela ou a consulta) nos dois campos gravados.

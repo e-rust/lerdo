@@ -110,6 +110,55 @@
       },
       {
         "class": "Layout",
+        "name": "lySenha",
+        "height": 36,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "visible": false,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblSenha",
+            "text": "Senha do banco",
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbSenhaBanco",
+            "width": 330,
+            "align": "left",
+            "margins": [0, 3, 8, 3],
+            "hint": "O banco (o principal ou o de uma tabela juntada)."
+          },
+          {
+            "class": "Edit",
+            "name": "edtSenha",
+            "placeholder": "A senha",
+            "password": true,
+            "align": "left",
+            "margins": [0, 3, 8, 3]
+          },
+          {
+            "class": "Button",
+            "name": "btnSenhaGravar",
+            "text": "Gravar a senha",
+            "width": 140,
+            "align": "left",
+            "margins": [0, 3, 12, 3],
+            "on_click": "btnSenhaGravar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblSenhaDica",
+            "text": "Fica só neste computador, nas chaves do Lerdo; o projeto guarda só o endereço.",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
         "name": "lyAjustes",
         "height": 36,
         "align": "top",
@@ -131,9 +180,29 @@
             "text": "Filtros",
             "width": 150,
             "align": "left",
-            "margins": [0, 2, 12, 2],
+            "margins": [0, 2, 8, 2],
             "hint": "Tire do treino as linhas com ruído ou com dados errados (um preço negativo, uma loja de teste, as linhas vazias).",
             "on_click": "btnFiltros_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnJuntar",
+            "text": "Juntar tabelas",
+            "width": 170,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "hint": "Traga colunas de outra tabela pela chave, como o PROCV do Excel (o cadastro dos clientes nas vendas).",
+            "on_click": "btnJuntar_click"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkRepetidas",
+            "text": "Tirar as linhas repetidas",
+            "on_change": "chkRepetidas_change",
+            "width": 210,
+            "align": "left",
+            "margins": [4, 2, 12, 2],
+            "hint": "Tira do treino as linhas iguais em todas as colunas: uma cópia no treino e outra na validação deixam o acerto melhor do que é."
           },
           {
             "class": "Label",
@@ -207,11 +276,11 @@
               {
                 "class": "Edit",
                 "name": "edtCalcConta",
-                "placeholder": "A conta. Ex.: preco / area_m2",
+                "placeholder": "A conta. Ex.: preco / area_m2, se(idade < 18, \"menor\", \"adulto\"), faixa(idade, 18, 30, 50)",
                 "align": "client",
                 "margins": [0, 3],
                 "visible": false,
-                "hint": "Com os nomes das colunas: + - * / // % **, parênteses e abs, log, log10, exp, sqrt, round, min, max. Um nome com espaço vai entre colchetes: [valor total]. Duas datas subtraídas dão os dias entre elas."
+                "hint": "Números: + - * / // % **, parênteses, abs, log, log10, exp, sqrt, round, min, max; data - data dá os dias. Condições: = ≠ < ≤ > ≥ com e, ou, não (sai sim ou não) e se(condição, se sim, se não). Faixas: faixa(idade, 18, 30, 50). Texto entre aspas: minusculas(), maiusculas(), inicio(cep, 2), fim(t, 3), tamanho(), contem(obs, \"teste\"), troca(t, \"a\", \"b\"), texto(), numero(), vazio(); texto + texto junta. Um nome com espaço vai entre colchetes: [valor total]."
               }
             ]
           },
@@ -287,12 +356,21 @@
               {
                 "class": "ComboBox",
                 "name": "cbFiltroCondicao",
-                "items": "=;≠;<;≤;>;≥;contém;está vazia",
+                "items": "=;≠;<;≤;>;≥;contém;não contém;é um de (a; b; c);está vazia",
                 "item_index": 0,
                 "on_change": "cbFiltroCondicao_change",
                 "width": 120,
                 "align": "left",
                 "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "CheckBox",
+                "name": "chkFiltroE",
+                "text": "e o de cima",
+                "width": 120,
+                "align": "right",
+                "margins": [8, 3, 0, 3],
+                "hint": "Junta este filtro ao último da lista com \"e\": a linha sai só se casar com os dois (loja = B e valor < 0)."
               },
               {
                 "class": "Button",
@@ -309,14 +387,14 @@
                 "placeholder": "O valor. Ex.: 0, teste, 31/12/2020",
                 "align": "client",
                 "margins": [0, 3],
-                "hint": "Um número compara como número (aceita a vírgula), uma data como data, o resto como texto. ≠ deixa só as linhas com esse valor."
+                "hint": "Um número compara como número (aceita a vírgula), uma data como data, o resto como texto. ≠ deixa só as linhas com esse valor. \"É um de\": os valores separados por ; (teste; demo)."
               }
             ]
           },
           {
             "class": "Label",
             "name": "lblFiltroDica",
-            "text": "Uma linha sai do treino se algum filtro a pegar. Na previsão de outra tabela, os filtros não valem: todas as linhas recebem a previsão.",
+            "text": "Uma linha sai do treino se algum filtro a pegar; com \"e o de cima\", só se casar com os dois. Na previsão de outra tabela, os filtros não valem: todas as linhas recebem a previsão.",
             "wrap": true,
             "height": 34,
             "align": "top",
@@ -347,6 +425,141 @@
               {
                 "class": "ListBox",
                 "name": "lbFiltros",
+                "align": "client"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlJuntar",
+        "height": 214,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "padding": 8,
+        "visible": false,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyJuntarArquivo",
+            "height": 36,
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblJuntarArquivo",
+                "text": "A outra tabela",
+                "width": 110,
+                "align": "left"
+              },
+              {
+                "class": "Button",
+                "name": "btnJuntarProcurar",
+                "text": "Procurar...",
+                "width": 110,
+                "align": "right",
+                "margins": [8, 3, 0, 3],
+                "on_click": "btnJuntarProcurar_click"
+              },
+              {
+                "class": "Edit",
+                "name": "edtJuntarTabela",
+                "placeholder": "A aba, a tabela ou a consulta (opcional)",
+                "width": 260,
+                "align": "right",
+                "margins": [8, 3, 0, 3]
+              },
+              {
+                "class": "Edit",
+                "name": "edtJuntarArquivo",
+                "placeholder": "C:\\dados\\clientes.csv ou postgresql://usuario@servidor/banco",
+                "align": "client",
+                "margins": [0, 3]
+              }
+            ]
+          },
+          {
+            "class": "Layout",
+            "name": "lyJuntarChave",
+            "height": 36,
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblJuntarChave",
+                "text": "A chave daqui",
+                "width": 110,
+                "align": "left"
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbJuntarAqui",
+                "width": 200,
+                "align": "left",
+                "margins": [0, 3, 8, 3],
+                "hint": "A coluna desta tabela que acha a linha da outra (o código do cliente)."
+              },
+              {
+                "class": "Edit",
+                "name": "edtJuntarLa",
+                "placeholder": "A chave de lá (vazio: o mesmo nome)",
+                "width": 230,
+                "align": "left",
+                "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "Button",
+                "name": "btnJuntarAcrescentar",
+                "text": "Acrescentar",
+                "width": 110,
+                "align": "right",
+                "margins": [8, 3, 0, 3],
+                "on_click": "btnJuntarAcrescentar_click"
+              },
+              {
+                "class": "Edit",
+                "name": "edtJuntarColunas",
+                "placeholder": "As colunas trazidas, separadas por ; (vazio: todas)",
+                "align": "client",
+                "margins": [0, 3]
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblJuntarDica",
+            "text": "Cada linha ganha as colunas da linha de lá com a mesma chave (sem par, ficam vazias; uma chave repetida lá vale a primeira). A junção vale no treino e na previsão; vem antes das colunas calculadas e dos filtros.",
+            "wrap": true,
+            "height": 34,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyJuntarLista",
+            "align": "client",
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyJuntarBotoes",
+                "width": 118,
+                "align": "right",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnJuntarTirar",
+                    "text": "Tirar",
+                    "align": "top",
+                    "margins": [8, 0, 0, 0],
+                    "hint": "Tira a junção escolhida na lista.",
+                    "on_click": "btnJuntarTirar_click"
+                  }
+                ]
+              },
+              {
+                "class": "ListBox",
+                "name": "lbJuntas",
                 "align": "client"
               }
             ]
@@ -565,6 +778,13 @@
         "class": "DataSource",
         "name": "dsPrevia",
         "data_set": "cdsPrevia"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgJuntarArquivo",
+        "title": "A tabela a juntar",
+        "filter": "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db;*.duckdb|Todos os arquivos|*.*",
+        "on_select": "dlgJuntarArquivo_select"
       }
     ]
   }

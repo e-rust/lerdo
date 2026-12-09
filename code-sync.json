@@ -79,11 +79,16 @@
     "fraOpcao.nbValor_change": 2,
     "fraTabela.btnCalcAcrescentar_click": 2,
     "fraTabela.btnCalcTirar_click": 1,
-    "fraTabela.btnCalculadas_click": 1,
-    "fraTabela.btnFiltroAcrescentar_click": 2,
+    "fraTabela.btnCalculadas_click": 2,
+    "fraTabela.btnFiltroAcrescentar_click": 3,
     "fraTabela.btnFiltroTirar_click": 1,
-    "fraTabela.btnFiltros_click": 1,
+    "fraTabela.btnFiltros_click": 2,
     "fraTabela.btnFormatoData_click": 2,
+    "fraTabela.btnJuntarAcrescentar_click": 1,
+    "fraTabela.btnJuntarProcurar_click": 1,
+    "fraTabela.btnJuntarTirar_click": 1,
+    "fraTabela.btnJuntar_click": 1,
+    "fraTabela.btnSenhaGravar_click": 1,
     "fraTabela.btnTabelaLer_click": 1,
     "fraTabela.cbAlvo_change": 2,
     "fraTabela.cbCalcTipo_change": 1,
@@ -92,7 +97,9 @@
     "fraTabela.cbFiltroCondicao_change": 1,
     "fraTabela.cbTipoColuna_change": 1,
     "fraTabela.cdsColunas_after_scroll": 1,
+    "fraTabela.chkRepetidas_change": 1,
     "fraTabela.chkUsarColuna_change": 1,
+    "fraTabela.dlgJuntarArquivo_select": 1,
     "fraTestar.btnEscolherTeste_click": 1,
     "fraTestar.btnTestarAmostra_click": 2,
     "fraTestar.btnTestarPasta_click": 1,
@@ -101,12 +108,14 @@
     "fraTestar.dlgPastaTeste_select": 1,
     "fraTestar.dlgTeste_select": 1,
     "fraTestar.edtAlinhar_change": 1,
+    "fraTesteTabela.btnCorteAplicar_click": 1,
+    "fraTesteTabela.btnCorteMelhor_click": 1,
     "fraTesteTabela.btnTesteArquivo_click": 1,
     "fraTesteTabela.btnTesteSalvar_click": 1,
     "fraTesteTabela.btnTesteValidacao_click": 3,
     "fraTesteTabela.cbSerieTeste_change": 1,
     "fraTesteTabela.dlgSalvarPrevisoes_select": 1,
-    "fraTesteTabela.dlgTesteTabela_select": 2,
+    "fraTesteTabela.dlgTesteTabela_select": 3,
     "fraTrechos.btnTreAdicionar_click": 1,
     "fraTrechos.btnTreApagar_click": 2,
     "fraTrechos.btnTreAvancar_click": 1,
@@ -294,6 +303,11 @@
         "fraTabela/btnFiltroTirar.on_click": "btnFiltroTirar_click",
         "fraTabela/btnFiltros.on_click": "btnFiltros_click",
         "fraTabela/btnFormatoData.on_click": "btnFormatoData_click",
+        "fraTabela/btnJuntar.on_click": "btnJuntar_click",
+        "fraTabela/btnJuntarAcrescentar.on_click": "btnJuntarAcrescentar_click",
+        "fraTabela/btnJuntarProcurar.on_click": "btnJuntarProcurar_click",
+        "fraTabela/btnJuntarTirar.on_click": "btnJuntarTirar_click",
+        "fraTabela/btnSenhaGravar.on_click": "btnSenhaGravar_click",
         "fraTabela/btnTabelaLer.on_click": "btnTabelaLer_click",
         "fraTabela/cbAlvo.on_change": "cbAlvo_change",
         "fraTabela/cbCalcTipo.on_change": "cbCalcTipo_change",
@@ -302,7 +316,9 @@
         "fraTabela/cbFiltroCondicao.on_change": "cbFiltroCondicao_change",
         "fraTabela/cbTipoColuna.on_change": "cbTipoColuna_change",
         "fraTabela/cdsColunas.after_scroll": "cdsColunas_after_scroll",
+        "fraTabela/chkRepetidas.on_change": "chkRepetidas_change",
         "fraTabela/chkUsarColuna.on_change": "chkUsarColuna_change",
+        "fraTabela/dlgJuntarArquivo.on_select": "dlgJuntarArquivo_select",
         "fraTestar/btnEscolherTeste.on_click": "btnEscolherTeste_click",
         "fraTestar/btnTestarAmostra.on_click": "btnTestarAmostra_click",
         "fraTestar/btnTestarPasta.on_click": "btnTestarPasta_click",
@@ -311,6 +327,8 @@
         "fraTestar/dlgPastaTeste.on_select": "dlgPastaTeste_select",
         "fraTestar/dlgTeste.on_select": "dlgTeste_select",
         "fraTestar/edtAlinhar.on_change": "edtAlinhar_change",
+        "fraTesteTabela/btnCorteAplicar.on_click": "btnCorteAplicar_click",
+        "fraTesteTabela/btnCorteMelhor.on_click": "btnCorteMelhor_click",
         "fraTesteTabela/btnTesteArquivo.on_click": "btnTesteArquivo_click",
         "fraTesteTabela/btnTesteSalvar.on_click": "btnTesteSalvar_click",
         "fraTesteTabela/btnTesteValidacao.on_click": "btnTesteValidacao_click",
@@ -734,24 +752,44 @@
           "seen": 1
         },
         "fraTabela.btnCalculadas_click": {
-          "hash": "v2:b6d34bb017addeae",
-          "seen": 1
+          "hash": "v2:305e2d8816607ae0",
+          "seen": 2
         },
         "fraTabela.btnFiltroAcrescentar_click": {
-          "hash": "v2:bd320a7876fdd427",
-          "seen": 2
+          "hash": "v2:70e26f07564fed74",
+          "seen": 3
         },
         "fraTabela.btnFiltroTirar_click": {
           "hash": "v2:cdeee201829e1def",
           "seen": 1
         },
         "fraTabela.btnFiltros_click": {
-          "hash": "v2:b42fa70812fa7c6b",
-          "seen": 1
+          "hash": "v2:b76f09e4b113ad7e",
+          "seen": 2
         },
         "fraTabela.btnFormatoData_click": {
           "hash": "v2:3a5622869fc52da3",
           "seen": 2
+        },
+        "fraTabela.btnJuntarAcrescentar_click": {
+          "hash": "v2:e29ca139aaacbe7b",
+          "seen": 1
+        },
+        "fraTabela.btnJuntarProcurar_click": {
+          "hash": "v2:f86436124c31c715",
+          "seen": 1
+        },
+        "fraTabela.btnJuntarTirar_click": {
+          "hash": "v2:44d797879cb46007",
+          "seen": 1
+        },
+        "fraTabela.btnJuntar_click": {
+          "hash": "v2:b1fc8cbfeefb3ee8",
+          "seen": 1
+        },
+        "fraTabela.btnSenhaGravar_click": {
+          "hash": "v2:17cb8718936ca73b",
+          "seen": 1
         },
         "fraTabela.btnTabelaLer_click": {
           "hash": "v2:16551e41b394ae61",
@@ -785,8 +823,16 @@
           "hash": "v2:a348f1dd89c6a305",
           "seen": 1
         },
+        "fraTabela.chkRepetidas_change": {
+          "hash": "v2:09646ab36dbe8649",
+          "seen": 1
+        },
         "fraTabela.chkUsarColuna_change": {
           "hash": "v2:b2d144efa9cf7faa",
+          "seen": 1
+        },
+        "fraTabela.dlgJuntarArquivo_select": {
+          "hash": "v2:943f0d6724789483",
           "seen": 1
         },
         "fraTestar.btnEscolherTeste_click": {
@@ -821,6 +867,14 @@
           "hash": "v2:f8f8bfb81b9fd741",
           "seen": 1
         },
+        "fraTesteTabela.btnCorteAplicar_click": {
+          "hash": "v2:44853bb664d2bbbc",
+          "seen": 1
+        },
+        "fraTesteTabela.btnCorteMelhor_click": {
+          "hash": "v2:f643305d8fda41dc",
+          "seen": 1
+        },
         "fraTesteTabela.btnTesteArquivo_click": {
           "hash": "v2:b0f54677b0f54625",
           "seen": 1
@@ -842,8 +896,8 @@
           "seen": 1
         },
         "fraTesteTabela.dlgTesteTabela_select": {
-          "hash": "v2:42da9a2162ac6a46",
-          "seen": 2
+          "hash": "v2:f463e4319248caba",
+          "seen": 3
         },
         "fraTrechos.btnTreAdicionar_click": {
           "hash": "v2:4b22ea0e892613dd",
@@ -1228,6 +1282,8 @@
     "btnClasses",
     "btnClaudeDesktop",
     "btnCopiarMcp",
+    "btnCorteAplicar",
+    "btnCorteMelhor",
     "btnCriar",
     "btnDatasets",
     "btnDescartarSugestoes",
@@ -1250,6 +1306,10 @@
     "btnImportarCancelar",
     "btnImportarOk",
     "btnImportarVideos",
+    "btnJuntar",
+    "btnJuntarAcrescentar",
+    "btnJuntarProcurar",
+    "btnJuntarTirar",
     "btnLotePadrao",
     "btnMedir",
     "btnMemoriaPadrao",
@@ -1281,6 +1341,7 @@
     "btnSalvarNome",
     "btnSalvarProjeto",
     "btnSemObjetos",
+    "btnSenhaGravar",
     "btnSomarLotesPadrao",
     "btnSugerir",
     "btnTabelaLer",
@@ -1321,12 +1382,14 @@
     "cbFiltro",
     "cbFiltroColuna",
     "cbFiltroCondicao",
+    "cbJuntarAqui",
     "cbMemoria",
     "cbMetricaComp",
     "cbModelo",
     "cbPrecisao",
     "cbRecorteDe",
     "cbRecorteProp",
+    "cbSenhaBanco",
     "cbSerieTeste",
     "cbTamanhoImagem",
     "cbTarefa",
@@ -1340,11 +1403,13 @@
     "cdsTreinos",
     "chkComercial",
     "chkCopias",
+    "chkFiltroE",
     "chkGirar",
     "chkMcp",
     "chkMcpFora",
     "chkOrdenarDuvida",
     "chkPretoBranco",
+    "chkRepetidas",
     "chkSoAnotadas",
     "chkTesteGiro",
     "chkTreReferencia",
@@ -1365,6 +1430,7 @@
     "dlgArquivo",
     "dlgArquivoProj",
     "dlgCamVideo",
+    "dlgJuntarArquivo",
     "dlgPasta",
     "dlgPastaOpcao",
     "dlgPastaProj",
@@ -1396,16 +1462,22 @@
     "edtClasse",
     "edtClasses",
     "edtCores",
+    "edtCorte",
     "edtEsqueleto",
     "edtFiltroValor",
     "edtFormatoData",
     "edtImagens",
+    "edtJuntarArquivo",
+    "edtJuntarColunas",
+    "edtJuntarLa",
+    "edtJuntarTabela",
     "edtNome",
     "edtOnnxDir",
     "edtPastaBase",
     "edtPergunta",
     "edtPonto",
     "edtRotulos",
+    "edtSenha",
     "edtTreClasse",
     "edtValor",
     "elpPonto",
@@ -1480,6 +1552,7 @@
     "lbCamAlertas",
     "lbClasses",
     "lbFiltros",
+    "lbJuntas",
     "lbPontos",
     "lbTreTrechos",
     "lbTreVideos",
@@ -1545,6 +1618,8 @@
     "lblCopiaSel",
     "lblCopias",
     "lblCores",
+    "lblCorte",
+    "lblCorteDica",
     "lblDados",
     "lblDadosProj",
     "lblDataSerie",
@@ -1584,6 +1659,9 @@
     "lblImportarVideos",
     "lblIntervalo",
     "lblJpeg",
+    "lblJuntarArquivo",
+    "lblJuntarChave",
+    "lblJuntarDica",
     "lblLadoMax",
     "lblLadoMaxNota",
     "lblLegenda",
@@ -1631,6 +1709,8 @@
     "lblRuido",
     "lblSaturacao",
     "lblSegundos",
+    "lblSenha",
+    "lblSenhaDica",
     "lblSerieDica",
     "lblSerieMetricas",
     "lblSerieTeste",
@@ -1732,6 +1812,7 @@
     "lyContraste",
     "lyCopiasTopo",
     "lyCores",
+    "lyCorte",
     "lyDesempenho",
     "lyDesempenhoRotulo",
     "lyDesfoque",
@@ -1769,6 +1850,10 @@
     "lyImportarBotoes",
     "lyIntervalo",
     "lyJpeg",
+    "lyJuntarArquivo",
+    "lyJuntarBotoes",
+    "lyJuntarChave",
+    "lyJuntarLista",
     "lyLadoMax",
     "lyLimiar",
     "lyLimite",
@@ -1813,6 +1898,7 @@
     "lyRotulos",
     "lyRuido",
     "lySaturacao",
+    "lySenha",
     "lySerie",
     "lySerieEscolha",
     "lySerieTeste",
@@ -1892,6 +1978,7 @@
     "pnlColuna",
     "pnlDetalhe",
     "pnlFiltros",
+    "pnlJuntar",
     "pnlLateral",
     "pnlModoAjuda",
     "pnlPadroes",

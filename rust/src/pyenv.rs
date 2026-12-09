@@ -55,6 +55,10 @@ const LIBRARIES: &[&str] = &[
     // A série no tempo: o Chronos-Bolt (Amazon, Apache 2.0) prevê sem treinar.
     "chronos-forecasting==3.0.0",
     "einops==0.8.2",
+    // Os bancos além do SQLite: o DuckDB (um arquivo), o PostgreSQL e o MySQL (servidores).
+    "duckdb==2.0.1",
+    "psycopg[binary]==3.3.10",
+    "pymysql==1.2.4",
 ];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]

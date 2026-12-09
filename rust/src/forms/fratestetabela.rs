@@ -20,7 +20,7 @@ use crate::{runs, session, store, tables, worker};
 
 /// As tabelas que o teste abre.
 const TABLE_FILTER: &str =
-    "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db|Todos os arquivos|*.*";
+    "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db;*.duckdb|Todos os arquivos|*.*";
 /// Quantas colunas cabem na grade.
 const GRID_COLUMNS: usize = 60;
 /// As colunas que a previsão acrescenta (vão para o começo da grade).
@@ -70,8 +70,9 @@ impl FraTesteTabela {
         let start: &[&str] = if session::task() == Task::Patterns {
             &["grupo", "nota", "estranha", "por quê"]
         } else {
-            &["previsão", "confiança", "acertou"]
+            &["previsão", "confiança", "acertou", "por quê"]
         };
+        self.lyCorte.set_visible(ui, false);
         let specs: Vec<ColumnSpec> = start
             .iter()
             .enumerate()
@@ -118,8 +119,10 @@ impl FraTesteTabela {
                 "Treine o projeto antes de testar: ainda não há um ONNX."
             },
         );
-        let importance = trained.and_then(|p| metadata(&p)).and_then(|m| m.get("importance").cloned()).unwrap_or(Value::Null);
+        let meta = trained.and_then(|p| metadata(&p));
+        let importance = meta.as_ref().and_then(|m| m.get("importance").cloned()).unwrap_or(Value::Null);
         self.show_importance(ui, &importance);
+        self.show_threshold(ui, meta.as_ref().and_then(|m| m.get("threshold")));
     }
 
     /// A aba apareceu: um treino terminado depois do último teste muda o que ela mostra.
@@ -390,6 +393,9 @@ impl FraTesteTabela {
         } else {
             self.show_importance(ui, res.get("importance").unwrap_or(&Value::Null));
             self.show_patterns(ui, &res);
+            if res.get("threshold").is_some() {
+                self.show_threshold(ui, res.get("threshold"));
+            }
         }
         let saved = worker::text(&res, "saved");
         if !saved.is_empty() {
@@ -539,9 +545,11 @@ impl FraTesteTabela {
             source = json!({ "path": "", "sheet": "", "table": "", "query": "" });
         }
         source["path"] = json!(path);
-        // Os filtros são do treino: numa tabela nova, todas as linhas recebem a previsão.
+        // Os filtros e as repetidas são do treino: numa tabela nova, todas as linhas recebem a
+        // previsão (as junções e as colunas calculadas vêm do .json do modelo).
         if let Some(obj) = source.as_object_mut() {
             obj.remove("filters");
+            obj.remove("dedupe");
         }
         let name = std::path::Path::new(&path).file_name().map_or(path.clone(), |n| n.to_string_lossy().into_owned());
         self.run(ui, Tested { source, rows: None, what: name }, None)
@@ -552,6 +560,47 @@ impl FraTesteTabela {
         let Some(path) = value.into_iter().next() else { return Ok(()) };
         let tested = self.data.last.clone().ok_or("Teste uma tabela antes de salvar.")?;
         self.run(ui, tested, Some(path))
+    }
+
+    /// O ponto de corte (duas classes): a linha aparece com o valor gravado e o que ele dá na validação.
+    fn show_threshold(&mut self, ui: &mut Ui, cut: Option<&Value>) {
+        let cut = cut.filter(|c| c.get("positive").is_some() && session::task() == Task::Tabular);
+        self.lyCorte.set_visible(ui, cut.is_some());
+        let Some(cut) = cut else { return };
+        let value = cut.get("value").and_then(Value::as_f64).unwrap_or(0.5);
+        self.edtCorte.set_text(ui, store::decimal(value, 2));
+        let positive = worker::text(cut, "positive");
+        self.lblCorte.set_text(ui, "Ponto de corte");
+        self.lblCorteDica.set_text(ui, format!("Responde \"{positive}\" com a chance a partir daqui. {}", tables::threshold_text(cut, value)));
+    }
+
+    /// Grava o ponto de corte e testa de novo (o último teste, ou a validação).
+    fn apply_threshold(&mut self, ui: &mut Ui, value: f64) -> Result<(), String> {
+        let onnx = Self::onnx()?;
+        tables::set_threshold(&onnx, value)?;
+        self.show_threshold(ui, tables::threshold(&onnx).as_ref());
+        match self.data.last.clone() {
+            Some(tested) => self.run(ui, tested, None),
+            None => {
+                let project = session::project();
+                let rows = tables::val_rows(&project).ok_or("O último treino não guardou as linhas da validação: treine de novo.")?;
+                self.run(ui, Tested { source: project.data.table_source(), rows: Some(rows), what: "validação".into() }, None)
+            }
+        }
+    }
+
+    pub fn btnCorteAplicar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let text = self.edtCorte.text(ui).trim().replace(',', ".");
+        let value: f64 = text.parse().map_err(|_| "Escreva o ponto de corte como um número de 0,01 a 0,99 (ex.: 0,3).".to_string())?;
+        self.apply_threshold(ui, value)
+    }
+
+    pub fn btnCorteMelhor_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let cut = tables::threshold(&Self::onnx()?).ok_or("Este modelo não tem ponto de corte (treine de novo).")?;
+        let best = cut.get("best_f1").and_then(Value::as_f64).unwrap_or(0.5);
+        self.apply_threshold(ui, best)
     }
 }
 

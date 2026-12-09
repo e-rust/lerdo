@@ -23,7 +23,7 @@ enum Target {
 /// O filtro do diálogo de arquivo das anotações e o das tabelas.
 const ANNOTATION_FILTER: &str = "Anotações e nomes|*.json;*.txt;*.names;*.yaml;*.yml|Todos os arquivos|*.*";
 const TABLE_FILTER: &str =
-    "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db|Todos os arquivos|*.*";
+    "Tabelas|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.parquet;*.pq;*.sqlite;*.sqlite3;*.db;*.duckdb|Todos os arquivos|*.*";
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -132,9 +132,9 @@ impl FrmNovoProjeto {
     /// linhas da detecção (sem o formato e sem os botões das duas de baixo).
     fn show_table_rows(&mut self, ui: &mut Ui) {
         self.rgFormato.set_visible(ui, false);
-        self.lblImagens.set_text(ui, "Arquivo da tabela: CSV, Excel (.xlsx), Parquet ou SQLite (.sqlite, .db)");
-        self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv");
-        self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
+        self.lblImagens.set_text(ui, "A tabela: CSV, Excel, Parquet, SQLite, DuckDB ou o endereço de um PostgreSQL ou MySQL");
+        self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv ou postgresql://usuario@servidor:5432/banco");
+        self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do banco ou uma consulta (SELECT ... JOIN ...); a senha do banco, na aba Dados");
         self.edtAnotacoes.set_placeholder(ui, "Opcional: vazio, a primeira (ou a única)");
         self.lyAnotacoes.set_visible(ui, true);
         if self.task(ui) == Task::Forecast {

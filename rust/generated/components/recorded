@@ -24,8 +24,8 @@
     "len": 26726
   },
   "rust/fraDados": {
-    "nanos": 1796843118613127400,
-    "len": 14613
+    "nanos": 1796856343025151200,
+    "len": 14748
   },
   "rust/fraForma": {
     "nanos": 1796517901487703600,
@@ -52,16 +52,16 @@
     "len": 464
   },
   "rust/fraTabela": {
-    "nanos": 1796844646135350600,
-    "len": 33222
+    "nanos": 1796856241282749300,
+    "len": 39576
   },
   "rust/fraTestar": {
     "nanos": 1796520247429133300,
     "len": 31454
   },
   "rust/fraTesteTabela": {
-    "nanos": 1796844545260114600,
-    "len": 38020
+    "nanos": 1796856343021117800,
+    "len": 40769
   },
   "rust/fraTrechos": {
     "nanos": 1796528236598805000,
@@ -84,8 +84,8 @@
     "len": 22783
   },
   "rust/frmNovoProjeto": {
-    "nanos": 1796842128223664600,
-    "len": 14048
+    "nanos": 1796856343023123000,
+    "len": 14147
   },
   "rust/frmPrincipal": {
     "nanos": 1796833962840417200,

@@ -58,6 +58,57 @@
       },
       {
         "class": "Layout",
+        "name": "lyCorte",
+        "height": 40,
+        "align": "top",
+        "visible": false,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblCorte",
+            "text": "Ponto de corte",
+            "width": 110,
+            "align": "left"
+          },
+          {
+            "class": "Edit",
+            "name": "edtCorte",
+            "width": 70,
+            "align": "left",
+            "margins": [0, 5, 8, 5],
+            "hint": "A chance da classe positiva a partir da qual o modelo responde ela (de 0,01 a 0,99; o padrão é 0,5). Mais baixo: acha mais casos e dá mais alarmes falsos."
+          },
+          {
+            "class": "Button",
+            "name": "btnCorteAplicar",
+            "text": "Aplicar",
+            "width": 90,
+            "align": "left",
+            "margins": [0, 4, 8, 4],
+            "hint": "Grava o ponto de corte no .json do modelo (vale aqui, no MCP e para quem usar o ONNX) e testa de novo.",
+            "on_click": "btnCorteAplicar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCorteMelhor",
+            "text": "O de melhor F1",
+            "width": 140,
+            "align": "left",
+            "margins": [0, 4, 12, 4],
+            "hint": "O ponto de corte que deu o melhor equilíbrio entre a precisão e a revocação na validação.",
+            "on_click": "btnCorteMelhor_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblCorteDica",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
         "name": "lySerieTeste",
         "align": "client",
         "visible": false,

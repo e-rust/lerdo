@@ -647,6 +647,7 @@ def run(job: dict) -> None:
         "columns": [{"name": c, "input": names[c], "kind": data.kinds[c]} for c in data.columns],
         "ignored": data.ignored,
         "derived": job["data"]["source"].get("derived") or [],
+        "joins": [{k: v for k, v in j.items() if k != "password"} for j in job["data"]["source"].get("joins") or []],
         "outputs": {
             **({"group": "[batch], o grupo do modelo (group_order diz a ordem do maior ao menor)",
                 "group_scores": "[batch, grupos]"} if groups_on else {}),

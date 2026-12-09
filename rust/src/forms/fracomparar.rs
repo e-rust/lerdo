@@ -44,14 +44,16 @@ impl FraComparar {
     /// Lê os treinos do projeto e refaz a tabela e o gráfico.
     fn load(&mut self, ui: &mut Ui) {
         let task = session::task();
-        let metrics = runs::metrics(task);
+        self.data.runs = runs::list(&session::project());
+        let metrics = self.metrics();
         let labels: Vec<&str> = metrics.iter().map(|m| m.label).collect();
         let keep = self.cbMetricaComp.item_index(ui).clamp(0, metrics.len() as i64 - 1);
         self.cbMetricaComp.set_items(ui, &labels);
         self.cbMetricaComp.set_item_index(ui, keep);
 
-        self.data.runs = runs::list(&session::project());
-        let headline = &metrics[0];
+        // A primeira métrica que os treinos têm (numa tabela, o F1 de uma categoria ou o R² de um número).
+        let headline = metrics[0];
+        let table = task.table();
         let loss_key = if task == Task::Classification { "val_loss" } else { "train_loss" };
         // O melhor resultado entre os treinos (marcado na situação); no empate, a menor perda final.
         let best_number = self
@@ -81,7 +83,8 @@ impl FraComparar {
                     "quando": store::ago(r.started),
                     "modelo": r.model,
                     "epocas": r.epochs,
-                    "lote": r.batch,
+                    // A tabela não tem lote de imagens.
+                    "lote": if table { Value::Null } else { json!(r.batch) },
                     "taxa": runs::short_number(r.lr),
                     // Em %, com uma casa (acurácia e mAP vão de 0 a 1); número, para ordenar certo.
                     "resultado": best.map(|(v, _)| (v * 1000.0).round() / 10.0),
@@ -112,13 +115,25 @@ impl FraComparar {
         self.render(ui);
     }
 
+    /// As métricas da tarefa que algum treino tem (numa tabela, as de categoria ou as de número,
+    /// nunca as duas); sem nenhuma, todas.
+    fn metrics(&self) -> Vec<&'static runs::Metric> {
+        let all = runs::metrics(session::task());
+        let had: Vec<&runs::Metric> = all.iter().filter(|m| self.data.runs.iter().any(|r| r.best(m).is_some())).collect();
+        if had.is_empty() { all.iter().collect() } else { had }
+    }
+
     /// O gráfico: uma curva por treino (os mais recentes), na métrica escolhida.
     fn render(&mut self, ui: &mut Ui) {
-        let metrics = runs::metrics(session::task());
-        let metric = usize::try_from(self.cbMetricaComp.item_index(ui)).ok().and_then(|i| metrics.get(i)).unwrap_or(&metrics[0]);
+        let metrics = self.metrics();
+        let metric = usize::try_from(self.cbMetricaComp.item_index(ui)).ok().and_then(|i| metrics.get(i).copied()).unwrap_or(metrics[0]);
         let shown: Vec<&runs::Run> = self.data.runs.iter().rev().filter(|r| !r.metrics.is_empty()).take(COMPARE_CURVES).collect();
         let longest = shown.iter().map(|r| r.metrics.len()).max().unwrap_or(0);
-        let labels: Vec<String> = (1..=longest).map(|e| e.to_string()).collect();
+        // A época de cada ponto vem do treino mais longo (as árvores mandam um ponto a cada tantas rodadas).
+        let labels: Vec<String> = match shown.iter().max_by_key(|r| r.metrics.len()) {
+            Some(r) => (0..longest).map(|i| r.epoch_of(i).to_string()).collect(),
+            None => Vec::new(),
+        };
         let series: Vec<ChartSeries> = shown
             .iter()
             .rev()
@@ -142,7 +157,8 @@ impl FraComparar {
                 }
             })
             .collect();
-        self.chtComparar.set_title(ui, format!("{} por época", metric.label));
+        let per = if session::task().table() { "rodada" } else { "época" };
+        self.chtComparar.set_title(ui, format!("{} por {per}", metric.label));
         self.chtComparar.set_labels(ui, &labels);
         self.chtComparar.set_series(ui, &series);
     }

@@ -76,6 +76,9 @@ pub mod fratrechos;
 #[path = "../src/forms/fratabela.rs"]
 pub mod fratabela;
 
+#[path = "../src/forms/fratestetabela.rs"]
+pub mod fratestetabela;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -265,4 +268,10 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraTabela.cbTipoColuna_change", aylis::prelude::instances::form_handler(FraTabela::cbTipoColuna_change));
     ui.register_handler("fraTabela.chkUsarColuna_change", aylis::prelude::instances::form_handler(FraTabela::chkUsarColuna_change));
     ui.register_handler("fraTabela.cdsColunas_after_scroll", aylis::prelude::instances::form_handler(FraTabela::cdsColunas_after_scroll));
+    ui.register_form_class("fraTesteTabela", FraTesteTabela::bind);
+    ui.register_handler("fraTesteTabela.btnTesteValidacao_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteValidacao_click));
+    ui.register_handler("fraTesteTabela.btnTesteArquivo_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteArquivo_click));
+    ui.register_handler("fraTesteTabela.btnTesteSalvar_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteSalvar_click));
+    ui.register_handler("fraTesteTabela.dlgTesteTabela_select", aylis::prelude::instances::form_handler(FraTesteTabela::dlgTesteTabela_select));
+    ui.register_handler("fraTesteTabela.dlgSalvarPrevisoes_select", aylis::prelude::instances::form_handler(FraTesteTabela::dlgSalvarPrevisoes_select));
 }

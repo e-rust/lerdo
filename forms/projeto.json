@@ -170,6 +170,24 @@
           },
           {
             "class": "TabItem",
+            "name": "tabTesteTabela",
+            "caption": "Testar",
+            "padding": 12,
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frTesteTabela",
+                "form": "fraTesteTabela",
+                "left": 8,
+                "top": 8,
+                "width": 1156,
+                "height": 660,
+                "align": "client"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
             "name": "tabComparar",
             "caption": "Comparar",
             "padding": 12,

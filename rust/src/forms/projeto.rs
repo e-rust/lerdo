@@ -10,7 +10,7 @@ use aylis::prelude::*;
 
 use crate::generated::principal::with_embedded;
 use crate::generated::{
-    FraAnotar, FraAvancado, FraCamera, FraComparar, FraCopias, FraDados, FraGaleria, FraTabela, FraTestar, FraTreino, FraTrechos, Frame, FrmPrincipal,
+    FraAnotar, FraAvancado, FraCamera, FraComparar, FraCopias, FraDados, FraGaleria, FraTabela, FraTestar, FraTesteTabela, FraTreino, FraTrechos, Frame, FrmPrincipal,
     FrmProjeto, TabItem,
 };
 use crate::store::{Project, Task};
@@ -27,8 +27,10 @@ const TAB_COPIES: i64 = 5;
 /// O Avançado vem antes do Treino: as opções são escolhidas antes de treinar.
 const TAB_ADVANCED: i64 = 6;
 const TAB_TEST: i64 = 8;
-const TAB_COMPARE: i64 = 9;
-const TAB_CAMERA: i64 = 10;
+/// O Testar das tabelas (no lugar do Testar das imagens).
+const TAB_TABLE_TEST: i64 = 9;
+const TAB_COMPARE: i64 = 10;
+const TAB_CAMERA: i64 = 11;
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -50,9 +52,11 @@ fn redirect(task: Task, tab: i64) -> Option<i64> {
     let table = task.table();
     match tab {
         // A tabela não tem imagens: a aba Dados no lugar da galeria, da anotação, das cópias,
-        // dos trechos e da câmera. O Testar da tabela chega com o treino (docs/TABELAS.md).
-        TAB_SEGMENTS | TAB_GALLERY | TAB_ANNOTATE | TAB_COPIES | TAB_TEST | TAB_CAMERA if table => Some(TAB_TABLE),
+        // dos trechos e da câmera, e o Testar dela no lugar do das imagens.
+        TAB_SEGMENTS | TAB_GALLERY | TAB_ANNOTATE | TAB_COPIES | TAB_CAMERA if table => Some(TAB_TABLE),
+        TAB_TEST if table => Some(TAB_TABLE_TEST),
         TAB_TABLE if !table => Some(TAB_GALLERY),
+        TAB_TABLE_TEST if !table => Some(TAB_TEST),
         TAB_GALLERY | TAB_ANNOTATE | TAB_COPIES | TAB_TEST if motion => Some(TAB_SEGMENTS),
         // A Anotar só serve às caixas, aos contornos e aos pontos (na classificação, na
         // anomalia e na semelhança, as categorias mudam pela Galeria).
@@ -91,6 +95,7 @@ impl FrmProjeto {
         tab(ui, self.frTreino, |f: &mut FraTreino, ui| f.load(ui));
         tab(ui, self.frAvancado, |f: &mut FraAvancado, ui| f.load(ui));
         tab(ui, self.frTestar, |f: &mut FraTestar, ui| f.load(ui));
+        tab(ui, self.frTesteTabela, |f: &mut FraTesteTabela, ui| f.load(ui));
         // A tabela não tem imagens: a galeria fica sem ler (a aba Dados lê na conferência).
         if !session::task().table() {
             tab(ui, self.frGaleria, |f: &mut FraGaleria, ui| f.load(ui));
@@ -107,7 +112,7 @@ impl FrmProjeto {
     }
 
     /// Todas as abas, na ordem do form (o índice é a constante `TAB_*`).
-    fn all_tabs(&self) -> [TabItem; 11] {
+    fn all_tabs(&self) -> [TabItem; 12] {
         [
             self.tabProjeto,
             self.tabTrechos,
@@ -118,6 +123,7 @@ impl FrmProjeto {
             self.tabAvancado,
             self.tabTreino,
             self.tabTestar,
+            self.tabTesteTabela,
             self.tabComparar,
             self.tabCamera,
         ]
@@ -151,6 +157,7 @@ impl FrmProjeto {
         tab(ui, self.frCopias, move |f: &mut FraCopias, ui| f.set_active(ui, value == TAB_COPIES));
         tab(ui, self.frAvancado, move |f: &mut FraAvancado, ui| f.set_active(ui, value == TAB_ADVANCED));
         tab(ui, self.frTestar, move |f: &mut FraTestar, ui| f.set_active(ui, value == TAB_TEST));
+        tab(ui, self.frTesteTabela, move |f: &mut FraTesteTabela, ui| f.set_active(ui, value == TAB_TABLE_TEST));
         tab(ui, self.frComparar, move |f: &mut FraComparar, ui| f.set_active(ui, value == TAB_COMPARE));
         tab(ui, self.frTrechos, move |f: &mut FraTrechos, ui| f.set_active(ui, value == TAB_SEGMENTS));
         if value == TAB_CAMERA {

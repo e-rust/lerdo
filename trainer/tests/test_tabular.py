@@ -46,6 +46,7 @@ def numeros(n: int = 600, seed: int = 1) -> pd.DataFrame:
 
 
 def treinar(tmp_path, df, alvo, **train):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     csv = tmp_path / "dados.csv"
     df.to_csv(csv, index=False)
     job = {
@@ -122,13 +123,18 @@ def test_classe_rara_pesa_mais(tmp_path):
     assert "a classe rara pesa mais" in textos
     linha = {r["label"]: r for r in meta["per_class"]["rows"]}["sim"]
     assert linha["recall"] > 0.6
+    # A classe rara pesando mais baixa o acerto simples, mas o modelo aprendeu: sem aviso.
+    assert not fim["warning"]
 
 
 def test_modelo_que_nao_aprende_avisa(tmp_path):
     rng = np.random.default_rng(3)
     df = pd.DataFrame({"x": rng.normal(size=300), "y": rng.normal(size=300)})
-    fim, _, _, _ = treinar(tmp_path, df, "y", epochs=50)
+    fim, _, _, _ = treinar(tmp_path / "n", df, "y", epochs=50)
     assert "não explica" in fim["warning"]
+    df["c"] = rng.choice(["a", "b"], 300)
+    fim, _, _, _ = treinar(tmp_path / "c", df.drop(columns=["y"]), "c", epochs=50)
+    assert "não aprendeu" in fim["warning"]
 
 
 def test_previsao_numa_tabela(tmp_path):
@@ -141,6 +147,13 @@ def test_previsao_numa_tabela(tmp_path):
     assert res["columns"][-3:] == ["previsão", "confiança", "acertou"]
     assert len(res["preview"]) == 5
     assert res["accuracy"] > 0.9
+    assert sum(map(sum, res["confusion"])) == len(df)
+    assert res["importance"][0]["column"] in ("a", "cor")
+    # Só as linhas da validação (gravadas no treino).
+    validacao = json.loads((tmp_path / "run" / "val_rows.json").read_text())
+    assert len(validacao) == 120
+    res = tabular.predict({"onnx": str(tmp_path / "modelo.onnx"), "source": {"path": str(csv)}, "rows": validacao})
+    assert res["rows"] == 120
     gravado = pd.read_csv(saida, encoding="utf-8-sig")
     assert set(gravado["previsão"]) <= {"sim", "não"}
     # Sem a coluna da resposta: só a previsão.
@@ -180,3 +193,4 @@ def test_comando_train_e_predict(tmp_path):
     res = eventos("predict", "--job", str(tmp_path / "p.json"))[-1]
     assert res["type"] == "table_predictions", res
     assert res["r2"] > 0.8
+    assert len(res["actual"]) == len(res["predicted"]) == 200

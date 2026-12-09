@@ -335,12 +335,13 @@ pub enum FormName {
     FraCamera,
     FraTrechos,
     FraTabela,
+    FraTesteTabela,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom", "fraOpcao", "fraGrupoOpcoes", "fraAvancado", "fraAnotar", "frmDatasets", "fraForma", "fraPonto", "fraCamera", "fraTrechos", "fraTabela"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmNovoProjeto", "frmProjeto", "frmAmbiente", "fraMiniatura", "fraCaixa", "fraDados", "fraGaleria", "fraCopias", "fraTreino", "fraTestar", "fraComparar", "fraZoom", "fraOpcao", "fraGrupoOpcoes", "fraAvancado", "fraAnotar", "frmDatasets", "fraForma", "fraPonto", "fraCamera", "fraTrechos", "fraTabela", "fraTesteTabela"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom, Self::FraOpcao, Self::FraGrupoOpcoes, Self::FraAvancado, Self::FraAnotar, Self::FrmDatasets, Self::FraForma, Self::FraPonto, Self::FraCamera, Self::FraTrechos, Self::FraTabela].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmNovoProjeto, Self::FrmProjeto, Self::FrmAmbiente, Self::FraMiniatura, Self::FraCaixa, Self::FraDados, Self::FraGaleria, Self::FraCopias, Self::FraTreino, Self::FraTestar, Self::FraComparar, Self::FraZoom, Self::FraOpcao, Self::FraGrupoOpcoes, Self::FraAvancado, Self::FraAnotar, Self::FrmDatasets, Self::FraForma, Self::FraPonto, Self::FraCamera, Self::FraTrechos, Self::FraTabela, Self::FraTesteTabela].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -1413,6 +1414,7 @@ include!("components/classes/Popover.rs");
 include!("components/classes/ProgressBar.rs");
 include!("components/classes/RadioGroup.rs");
 include!("components/classes/Rectangle.rs");
+include!("components/classes/SaveDialog.rs");
 include!("components/classes/ScrollBox.rs");
 include!("components/classes/SeekBar.rs");
 include!("components/classes/Splitter.rs");
@@ -1443,3 +1445,4 @@ include!("components/forms/fraponto.rs");
 include!("components/forms/fracamera.rs");
 include!("components/forms/fratrechos.rs");
 include!("components/forms/fratabela.rs");
+include!("components/forms/fratestetabela.rs");

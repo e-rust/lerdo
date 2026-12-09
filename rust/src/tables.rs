@@ -63,8 +63,34 @@ fn modified(path: &str) -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// A linha de cada exemplo da validação do último treino (gravada pelo `tabular.py`).
+pub fn val_rows(project: &Project) -> Option<Vec<u64>> {
+    let run = project.last_run.as_ref()?;
+    let text = std::fs::read_to_string(project.run_dir(run.started).join("val_rows.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Roda o ONNX de uma tabela no worker (`predict` com `source`): a previsão de cada linha e os
+/// padrões (a matriz de confusão ou o previsto × real, e a importância das colunas).
+/// `rows`: só essas linhas da tabela (a validação); `save`: grava o CSV com as previsões.
+pub fn predict(onnx: &std::path::Path, source: Value, rows: Option<Vec<u64>>, save: Option<String>) -> Result<Value, String> {
+    let mut job = json!({ "onnx": onnx, "source": source, "max_rows": PREVIEW_ROWS * 5 });
+    if let Some(rows) = rows {
+        job["rows"] = json!(rows);
+    }
+    if let Some(save) = save {
+        job["save"] = json!(save);
+    }
+    run_worker("predict", &job, "table_predictions")
+}
+
 /// Roda o `inspect` do worker e espera o evento `table` (ou o erro).
 fn run_inspect(job: &Value) -> Result<Value, String> {
+    run_worker("inspect", job, "table")
+}
+
+/// Roda um comando do worker com `job` e espera o evento `event` (ou o erro).
+fn run_worker(command: &str, job: &Value, event: &str) -> Result<Value, String> {
     crate::pyenv::tables_ready()?;
     if !crate::pyenv::python_exe().is_file() {
         return Err("O ambiente de treino não está pronto: clique em Ambiente.".into());
@@ -73,10 +99,10 @@ fn run_inspect(job: &Value) -> Result<Value, String> {
     let dir = store::app_dir().join("tables");
     std::fs::create_dir_all(&dir).map_err(|e| format!("Não foi possível criar {}: {e}", dir.display()))?;
     let n = JOBS.fetch_add(1, Ordering::Relaxed);
-    let path = dir.join(format!("inspect-{}-{n}.json", std::process::id()));
+    let path = dir.join(format!("{command}-{}-{n}.json", std::process::id()));
     std::fs::write(&path, job.to_string()).map_err(|e| e.to_string())?;
     let mut cmd = crate::pyenv::python();
-    cmd.args(["-m", crate::trainer::PACKAGE, "inspect", "--job"]).arg(&path);
+    cmd.args(["-m", crate::trainer::PACKAGE, command, "--job"]).arg(&path);
     let result = worker::spawn(cmd).map_err(|e| format!("Não foi possível iniciar o Python: {e}"));
     let (_process, rx) = match result {
         Ok(spawned) => spawned,
@@ -89,8 +115,8 @@ fn run_inspect(job: &Value) -> Result<Value, String> {
     while let Ok(output) = rx.recv() {
         match output {
             Output::Event(v) => match v.get("type").and_then(Value::as_str).unwrap_or_default() {
-                "table" => info = Some(v),
                 "error" => error = Some(worker::text(&v, "message")),
+                kind if kind == event => info = Some(v),
                 _ => {}
             },
             Output::Line(line) => {
@@ -106,7 +132,7 @@ fn run_inspect(job: &Value) -> Result<Value, String> {
     match (info, error) {
         (Some(v), _) => Ok(v),
         (None, Some(e)) => Err(e),
-        (None, None) => Err(format!("O Python parou sem ler a tabela. {}", last_lines.join(" | "))),
+        (None, None) => Err(format!("O Python parou sem responder. {}", last_lines.join(" | "))),
     }
 }
 

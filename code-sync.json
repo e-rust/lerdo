@@ -90,6 +90,11 @@
     "fraTestar.dlgPastaTeste_select": 1,
     "fraTestar.dlgTeste_select": 1,
     "fraTestar.edtAlinhar_change": 1,
+    "fraTesteTabela.btnTesteArquivo_click": 1,
+    "fraTesteTabela.btnTesteSalvar_click": 1,
+    "fraTesteTabela.btnTesteValidacao_click": 1,
+    "fraTesteTabela.dlgSalvarPrevisoes_select": 1,
+    "fraTesteTabela.dlgTesteTabela_select": 1,
     "fraTrechos.btnTreAdicionar_click": 1,
     "fraTrechos.btnTreApagar_click": 2,
     "fraTrechos.btnTreAvancar_click": 1,
@@ -161,7 +166,7 @@
     "frmPrincipal.pnlModoAjuda_key_down": 1,
     "frmPrincipal.pnlModoAjuda_pointer_move": 1,
     "frmPrincipal.tcPaginas_key_down": 2,
-    "frmProjeto.tcProjeto_change": 11
+    "frmProjeto.tcProjeto_change": 12
   },
   "languages": {
     "rust": {
@@ -283,6 +288,11 @@
         "fraTestar/dlgPastaTeste.on_select": "dlgPastaTeste_select",
         "fraTestar/dlgTeste.on_select": "dlgTeste_select",
         "fraTestar/edtAlinhar.on_change": "edtAlinhar_change",
+        "fraTesteTabela/btnTesteArquivo.on_click": "btnTesteArquivo_click",
+        "fraTesteTabela/btnTesteSalvar.on_click": "btnTesteSalvar_click",
+        "fraTesteTabela/btnTesteValidacao.on_click": "btnTesteValidacao_click",
+        "fraTesteTabela/dlgSalvarPrevisoes.on_select": "dlgSalvarPrevisoes_select",
+        "fraTesteTabela/dlgTesteTabela.on_select": "dlgTesteTabela_select",
         "fraTrechos/btnTreAdicionar.on_click": "btnTreAdicionar_click",
         "fraTrechos/btnTreApagar.on_click": "btnTreApagar_click",
         "fraTrechos/btnTreAvancar.on_click": "btnTreAvancar_click",
@@ -743,6 +753,26 @@
           "hash": "v2:f8f8bfb81b9fd741",
           "seen": 1
         },
+        "fraTesteTabela.btnTesteArquivo_click": {
+          "hash": "v2:b0f54677b0f54625",
+          "seen": 1
+        },
+        "fraTesteTabela.btnTesteSalvar_click": {
+          "hash": "v2:b142ef8a29ccb191",
+          "seen": 1
+        },
+        "fraTesteTabela.btnTesteValidacao_click": {
+          "hash": "v2:a1bc5b9c79ada729",
+          "seen": 1
+        },
+        "fraTesteTabela.dlgSalvarPrevisoes_select": {
+          "hash": "v2:d5f479e8aa412898",
+          "seen": 1
+        },
+        "fraTesteTabela.dlgTesteTabela_select": {
+          "hash": "v2:ffe62d5a31e58ba6",
+          "seen": 1
+        },
         "fraTrechos.btnTreAdicionar_click": {
           "hash": "v2:4b22ea0e892613dd",
           "seen": 1
@@ -1032,8 +1062,8 @@
           "seen": 2
         },
         "frmProjeto.tcProjeto_change": {
-          "hash": "v2:4dfc1d292dfff5c3",
-          "seen": 11
+          "hash": "v2:5f3f40a4f12bd8d8",
+          "seen": 12
         }
       }
     }
@@ -1179,6 +1209,9 @@
     "btnTaxaPadrao",
     "btnTestarAmostra",
     "btnTestarPasta",
+    "btnTesteArquivo",
+    "btnTesteSalvar",
+    "btnTesteValidacao",
     "btnTreAdicionar",
     "btnTreApagar",
     "btnTreAvancar",
@@ -1216,6 +1249,7 @@
     "cbValor",
     "cdsColunas",
     "cdsPrevia",
+    "cdsTeste",
     "cdsTreinos",
     "chkComercial",
     "chkCopias",
@@ -1233,9 +1267,12 @@
     "chkVariarCores",
     "chtColuna",
     "chtComparar",
+    "chtImportancia",
     "chtMetricas",
+    "chtPrevisto",
     "dgColunas",
     "dgPrevia",
+    "dgTeste",
     "dgTreinos",
     "dlgArquivo",
     "dlgArquivoProj",
@@ -1244,10 +1281,13 @@
     "dlgPastaOpcao",
     "dlgPastaProj",
     "dlgPastaTeste",
+    "dlgSalvarPrevisoes",
     "dlgTeste",
+    "dlgTesteTabela",
     "dlgVideos",
     "dsColunas",
     "dsPrevia",
+    "dsTeste",
     "dsTreinos",
     "edtAlinhar",
     "edtAngulos",
@@ -1299,6 +1339,7 @@
     "frProjeto",
     "frTabela",
     "frTestar",
+    "frTesteTabela",
     "frTrechos",
     "frTreino",
     "fraAnotar",
@@ -1316,6 +1357,7 @@
     "fraPonto",
     "fraTabela",
     "fraTestar",
+    "fraTesteTabela",
     "fraTrechos",
     "fraTreino",
     "fraZoom",
@@ -1461,6 +1503,7 @@
     "lblOnnxArquivo",
     "lblOnnxDestino",
     "lblOpcao",
+    "lblPadroes",
     "lblParar",
     "lblPastaBase",
     "lblPergunta",
@@ -1497,6 +1540,7 @@
     "lblTempo",
     "lblTeste",
     "lblTesteOpcoes",
+    "lblTesteResumo",
     "lblTipo",
     "lblTipoColuna",
     "lblTipoDescricao",
@@ -1684,6 +1728,7 @@
     "lyValidarRotulo",
     "lyValor",
     "memLog",
+    "memMatriz",
     "nbBrilho",
     "nbCamCada",
     "nbCamIntervalo",
@@ -1732,6 +1777,7 @@
     "pnlFiltros",
     "pnlLateral",
     "pnlModoAjuda",
+    "pnlPadroes",
     "pnlPrevia",
     "pnlPreviaCopias",
     "pnlPreviaTeste",
@@ -1754,7 +1800,9 @@
     "sbTeste",
     "sbTreTempo",
     "splColunas",
+    "splPadroes",
     "splPrevia",
+    "splTeste",
     "tabAmbiente",
     "tabAmpliada",
     "tabAnotar",
@@ -1769,6 +1817,7 @@
     "tabProjeto",
     "tabTabela",
     "tabTestar",
+    "tabTesteTabela",
     "tabTodas",
     "tabTrechos",
     "tabTreino",

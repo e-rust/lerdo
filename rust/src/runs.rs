@@ -208,9 +208,15 @@ impl Run {
         self.metrics.iter().map(|m| m.get(key).and_then(Value::as_f64)).collect()
     }
 
+    /// A época de cada linha: a que o worker mandou (as árvores mandam uma linha a cada tantas
+    /// rodadas) ou a posição (a partir de 1).
+    pub fn epoch_of(&self, index: usize) -> usize {
+        self.metrics.get(index).and_then(|m| m.get("epoch")).and_then(Value::as_u64).map_or(index + 1, |e| e as usize)
+    }
+
     /// O melhor valor e a época dele (a partir de 1).
     pub fn best(&self, metric: &Metric) -> Option<(f64, usize)> {
-        self.values(metric.key).into_iter().enumerate().filter_map(|(i, v)| Some((v?, i + 1))).fold(None, |best, (v, e)| {
+        self.values(metric.key).into_iter().enumerate().filter_map(|(i, v)| Some((v?, self.epoch_of(i)))).fold(None, |best, (v, e)| {
             match best {
                 Some((b, _)) if (metric.higher && b >= v) || (!metric.higher && b <= v) => best,
                 _ => Some((v, e)),

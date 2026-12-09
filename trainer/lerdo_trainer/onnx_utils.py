@@ -22,7 +22,8 @@ def export_onnx(model, shape, path: Path, output_names: list[str]) -> None:
     if stale.exists():
         stale.unlink()
     torch.onnx.export(model, (dummy,), str(path), input_names=["input"], output_names=output_names,
-                      dynamic_shapes=({0: batch},), opset_version=OPSET, external_data=False)
+                      dynamic_shapes=({0: batch},), opset_version=OPSET, external_data=False,
+                      verbose=False)  # sem as linhas "[torch.onnx] ..." em inglês no log
 
 
 def check_onnx(path: Path, shape, reference=None) -> None:

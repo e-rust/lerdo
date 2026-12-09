@@ -118,6 +118,11 @@
       "name": "fraTabela",
       "file": "forms/fratabela.json",
       "auto_create": false
+    },
+    {
+      "name": "fraTesteTabela",
+      "file": "forms/fratestetabela.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/lerdo.json",

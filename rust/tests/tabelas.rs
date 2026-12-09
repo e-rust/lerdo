@@ -108,3 +108,23 @@ fn os_numeros_com_ponto_nos_milhares() {
     assert_eq!(tables::thousands(12), "12");
     assert_eq!(tables::thousands_signed(-1500), "-1.500");
 }
+/// A ComboBox separa os itens por ";": um nome com ";" vira dois itens e desencontra a escolha
+/// (o modelo escolhido na tela não seria o que treina).
+#[test]
+fn os_nomes_das_listas_nao_tem_ponto_e_virgula() {
+    for task in Task::ALL {
+        for model in store::models(task) {
+            assert!(!model.label.contains(';'), "{:?}: {}", task, model.label);
+        }
+    }
+    for (_, label) in store::COLUMN_KINDS {
+        assert!(!label.contains(';'), "{label}");
+    }
+    for spec in options::SPECS {
+        if let options::Kind::Choice(choices) = spec.kind {
+            for (_, label) in choices {
+                assert!(!label.contains(';'), "{}: {label}", spec.key);
+            }
+        }
+    }
+}

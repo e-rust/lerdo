@@ -639,8 +639,8 @@ impl FraTreino {
                 self.push_log(format!(
                     "Dados: prever \"{}\" ({what}) com {columns} colunas; {} linhas para treinar e {} para validar.",
                     text(v, "target"),
-                    v.get("train").and_then(Value::as_u64).unwrap_or(0),
-                    v.get("val").and_then(Value::as_u64).unwrap_or(0)
+                    crate::tables::thousands(v.get("train").and_then(Value::as_u64).unwrap_or(0)),
+                    crate::tables::thousands(v.get("val").and_then(Value::as_u64).unwrap_or(0))
                 ));
             }
             // A importância das colunas (tabela): fica na pasta do treino, para o Testar e o MCP.
@@ -882,6 +882,21 @@ impl FraTreino {
 
     /// As opções do desempenho só aparecem no manual.
     fn show_performance(&mut self, ui: &mut Ui) {
+        // A tabela não tem imagens: sem o tamanho, a validação por época, o desempenho e a
+        // memória das imagens. As árvores contam rodadas; a rede, épocas.
+        let table = session::task().table();
+        self.lyTamanhoImagem.set_visible(ui, !table);
+        self.lyValidar.set_visible(ui, !table);
+        self.lyDesempenho.set_visible(ui, !table);
+        self.lblEpocas.set_text(ui, if table { "Rodadas (épocas na rede)" } else { "Épocas" });
+        self.chtMetricas.set_title(ui, if table { "Métricas por rodada" } else { "Métricas por época" });
+        if table {
+            self.lyLoteProcessos.set_visible(ui, false);
+            self.lyMemoria.set_visible(ui, false);
+            self.lySomarEconomia.set_visible(ui, false);
+            self.gbTreino.set_height(ui, 360.0);
+            return;
+        }
         let manual = self.cbDesempenho.item_index(ui) == 1;
         let classification = session::task() == Task::Classification;
         self.lyPrecisao.set_visible(ui, manual);

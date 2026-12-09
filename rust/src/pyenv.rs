@@ -377,9 +377,28 @@ fn ensure_python(report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<(), String> 
     Ok(())
 }
 
+/// A versão do PyTorch das wheels da AMD ("2.9.1+rocm7.2.1"), tirada do nome do arquivo.
+fn rocm_torch_version() -> String {
+    ROCM_TORCH[0].trim_start_matches("torch-").split('-').next().unwrap_or_default().replace("%2B", "+")
+}
+
+/// O PyTorch e o torchvision já instalados ("2.9.1+rocm7.2.1"), se houver.
+fn installed_torch(report: &dyn Fn(Msg), stop: &AtomicBool) -> Option<String> {
+    let mut cmd = python();
+    cmd.args(["-c", "import torch, torchvision; print(torch.__version__)"]);
+    run(cmd, report, stop).ok()?.into_iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim().to_string())
+}
+
 fn install_torch(accel: Accel, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<(), String> {
     match accel {
         Accel::Amd => {
+            // As wheels vêm por endereço, e o pip baixa tudo de novo (uns GB) mesmo com a versão
+            // instalada: o Preparar de novo (o das bibliotecas das tabelas) pula o PyTorch igual.
+            let wanted = rocm_torch_version();
+            if installed_torch(report, stop).is_some_and(|v| v == wanted) {
+                report(Msg::Line(format!("PyTorch {wanted} já instalado.")));
+                return Ok(());
+            }
             let sdk: Vec<String> = ROCM_SDK.iter().map(|f| format!("{ROCM_BASE}{f}")).collect();
             let torch: Vec<String> = ROCM_TORCH.iter().map(|f| format!("{ROCM_BASE}{f}")).collect();
             let mut args = vec!["--no-cache-dir"];

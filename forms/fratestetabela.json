@@ -1,0 +1,146 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "fraTesteTabela",
+    "caption": "fraTesteTabela",
+    "width": 1156,
+    "height": 660,
+    "fill": "transparent",
+    "children": [
+      {
+        "class": "Layout",
+        "name": "lyTesteTopo",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnTesteValidacao",
+            "text": "Testar na validação",
+            "width": 170,
+            "align": "left",
+            "margins": [0, 3, 8, 3],
+            "hint": "Prevê as linhas que ficaram para a validação no último treino: o modelo não as viu ao aprender.",
+            "on_click": "btnTesteValidacao_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTesteArquivo",
+            "text": "Testar outra tabela...",
+            "width": 170,
+            "align": "left",
+            "margins": [0, 3, 8, 3],
+            "hint": "Abre outra tabela (CSV, Excel, Parquet ou SQLite) com as mesmas colunas. Se ela tiver a coluna prevista, os erros aparecem.",
+            "on_click": "btnTesteArquivo_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnTesteSalvar",
+            "text": "Salvar com as previsões...",
+            "width": 200,
+            "align": "left",
+            "margins": [0, 3, 16, 3],
+            "enabled": false,
+            "hint": "Grava a tabela testada num CSV, com as colunas da previsão no fim.",
+            "on_click": "btnTesteSalvar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblTesteResumo",
+            "text": "Treine o projeto e teste na validação ou noutra tabela.",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPadroes",
+        "width": 400,
+        "align": "right",
+        "padding": 8,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblPadroes",
+            "text": "Padrões da previsão",
+            "height": 24,
+            "align": "top",
+            "font_weight": "bold"
+          },
+          {
+            "class": "Chart",
+            "name": "chtImportancia",
+            "kind": "horizontal_bar",
+            "title": "Quanto cada coluna pesa",
+            "legend": false,
+            "animate": false,
+            "align": "top",
+            "hint": "Quanto o resultado cai quando a coluna é embaralhada na validação: as que mais pesam ficam em cima."
+          },
+          {
+            "class": "Splitter",
+            "name": "splPadroes",
+            "align": "top"
+          },
+          {
+            "class": "Chart",
+            "name": "chtPrevisto",
+            "kind": "mixed",
+            "title": "Previsto × real",
+            "legend": false,
+            "animate": false,
+            "align": "client",
+            "visible": false
+          },
+          {
+            "class": "Memo",
+            "name": "memMatriz",
+            "read_only": true,
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splTeste",
+        "align": "right"
+      },
+      {
+        "class": "DataGrid",
+        "name": "dgTeste",
+        "data_source": "dsTeste",
+        "read_only": true,
+        "empty_text": "Nenhuma tabela testada ainda.",
+        "align": "client"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgTesteTabela",
+        "title": "A tabela para testar",
+        "on_select": "dlgTesteTabela_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgSalvarPrevisoes",
+        "title": "Salvar com as previsões",
+        "filter": "CSV|*.csv",
+        "file_name": "previsoes.csv",
+        "on_select": "dlgSalvarPrevisoes_select"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsTeste",
+        "read_only": true
+      },
+      {
+        "class": "DataSource",
+        "name": "dsTeste",
+        "data_set": "cdsTeste"
+      }
+    ]
+  }
+}

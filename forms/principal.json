@@ -56,7 +56,7 @@
           {
             "class": "Label",
             "name": "lblSubtitulo",
-            "text": "Treine modelos de imagem e leve o ONNX pronto no fim.",
+            "text": "Treine modelos de imagem e de tabela e leve o ONNX pronto no fim.",
             "wrap": true,
             "height": 40,
             "align": "top",

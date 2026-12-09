@@ -538,8 +538,9 @@ pub const ANOMALY_MODELS: &[ModelChoice] = &[
 /// Tabela: as árvores (na CPU, em segundos), a rede do PyTorch e o Automático (`tabular.py`).
 pub const TABULAR_MODELS: &[ModelChoice] = &[
     ModelChoice { key: "lightgbm", label: "LightGBM (rápido, o melhor na maioria das tabelas)" },
-    ModelChoice { key: "xgboost", label: "XGBoost (a outra árvore; às vezes ganha)" },
-    ModelChoice { key: "mlp", label: "Rede neural (PyTorch, usa a GPU; tabelas grandes)" },
+    // Sem ";" nos nomes: a ComboBox separa os itens por ele.
+    ModelChoice { key: "xgboost", label: "XGBoost (a outra árvore, às vezes ganha)" },
+    ModelChoice { key: "mlp", label: "Rede neural (PyTorch, usa a GPU, para tabelas grandes)" },
     ModelChoice { key: "auto", label: "Automático (treina os três e fica com o melhor)" },
 ];
 

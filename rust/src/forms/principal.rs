@@ -150,7 +150,7 @@ impl FrmPrincipal {
     pub fn update_env(&mut self, ui: &mut Ui) {
         let text = pyenv::status().map_or_else(
             || "Ambiente de treino não preparado: clique em Ambiente.".to_string(),
-            |s| s.describe(),
+            |s| s.describe_all(),
         );
         self.lblAmbiente.set_text(ui, text);
     }

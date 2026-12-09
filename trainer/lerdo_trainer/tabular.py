@@ -43,6 +43,8 @@ MLP_DEFAULT_LR = 1e-3
 MLP_MAX_LR = 1e-2
 MODELS = ("lightgbm", "xgboost", "mlp")
 SEED = 0
+VAL_ROWS_FILE = "val_rows.json"
+CHART_ROWS = 2000  # os pontos do gráfico previsto × real
 
 
 # ---------------------------------------------------------------- os dados
@@ -62,6 +64,7 @@ class Data:
     frame: pd.DataFrame | None = None  # a tabela original (as linhas que ficaram)
     fingerprint: dict = field(default_factory=dict)
     ignored: list[str] = field(default_factory=list)
+    origin: np.ndarray | None = None  # a linha de cada exemplo na tabela lida (a partir de 0)
 
     @property
     def classes(self) -> int:
@@ -90,7 +93,8 @@ def load(data_job: dict) -> Data:
         known = y_all != tabdata.EMPTY
     dropped = int((~known).sum())
     if dropped:
-        emit("stage", stage="prepare", message=f"{dropped} linhas sem \"{target}\" ficaram de fora")
+        emit("stage", stage="prepare", message=f"{_n(dropped)} linhas sem \"{target}\" ficaram de fora")
+    origin = np.flatnonzero(known.to_numpy())
     df = df[known].reset_index(drop=True)
     y_all = y_all[known].reset_index(drop=True)
 
@@ -111,6 +115,7 @@ def load(data_job: dict) -> Data:
             emit("stage", stage="prepare",
                  message=f"{len(single)} categorias com uma linha só ficaram de fora: {', '.join(single[:5])}"
                          + ("..." if len(single) > 5 else ""))
+            origin = origin[keep.to_numpy()]
             df, x, y_all = df[keep].reset_index(drop=True), x[keep].reset_index(drop=True), y_all[keep].reset_index(drop=True)
         labels = sorted(str(v) for v in y_all.unique())
         if len(labels) < 2:
@@ -120,7 +125,7 @@ def load(data_job: dict) -> Data:
     if len(y) < MIN_ROWS:
         raise ValueError(f"A tabela tem só {len(y)} linhas com \"{target}\": são precisas pelo menos {MIN_ROWS}.")
     return Data(problem=problem, target=target, columns=columns, kinds={c: kinds[c] for c in columns}, x=x, y=y,
-                labels=labels, frame=df, fingerprint=fingerprint, ignored=ignored)
+                labels=labels, frame=df, fingerprint=fingerprint, ignored=ignored, origin=origin)
 
 
 def split(data: Data, cfg: dict) -> tuple[np.ndarray, np.ndarray, str]:
@@ -137,7 +142,7 @@ def split(data: Data, cfg: dict) -> tuple[np.ndarray, np.ndarray, str]:
             raise ValueError(f"A coluna \"{column}\" não tem datas para separar a validação.")
         order = np.argsort(when.fillna(when.min()).to_numpy(), kind="stable")
         cut = n - max(1, round(n * VAL_SHARE))
-        return np.sort(order[:cut]), np.sort(order[cut:]), f"a validação são as {n - cut} linhas mais recentes de \"{column}\""
+        return np.sort(order[:cut]), np.sort(order[cut:]), f"a validação são as {_n(n - cut)} linhas mais recentes de \"{column}\""
     if mode == "group":
         column = _split_column(data, cfg, None)
         groups = tabdata.to_category(data.frame[column]).to_numpy()
@@ -655,8 +660,8 @@ def run(job: dict) -> None:
     emit("dataset", classes=data.labels, train=int(len(tr)), val=int(len(va)), columns=data.columns,
          problem=data.problem, target=data.target)
     emit("stage", stage="prepare",
-         message=f"Prever \"{data.target}\" ({what}) com {len(data.columns)} colunas: {len(tr)} linhas para treinar "
-                 f"e {len(va)} para validar ({how})")
+         message=f"Prever \"{data.target}\" ({what}) com {len(data.columns)} colunas: {_n(len(tr))} linhas para treinar "
+                 f"e {_n(len(va))} para validar ({how})")
     if data.problem == "category" and weights(data, data.y[tr], cfg) is not None:
         emit("stage", stage="prepare", message="As classes estão desequilibradas: a classe rara pesa mais no treino")
 
@@ -678,7 +683,7 @@ def run(job: dict) -> None:
         results.append((trained, s))
         unit = "épocas" if kind == "mlp" else "rodadas"
         emit("stage", stage="train",
-             message=f"{label}: {_score_text(data, s)} ({trained.best} {unit}, {trained.seconds:.1f} s)".replace(".", ","))
+             message=f"{label}: {_score_text(data, s)} ({_n(trained.best)} {unit}, {f'{trained.seconds:.1f}'.replace('.', ',')} s)")
     best, best_scores = max(results, key=lambda r: main_score(data, r[1]))
     if len(results) > 1:
         emit("stage", stage="train", message=f"O melhor na validação: {_model_label(best.name)}")
@@ -735,16 +740,26 @@ def run(job: dict) -> None:
     meta_path.write_text(json.dumps(_finite(metadata), indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "meta.json").write_text(json.dumps({"task": "tabular", "model": best.name, "target": data.target,
                                                   "problem": data.problem}, ensure_ascii=False), encoding="utf-8")
-    emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=_warning(data, best_scores, va),
+    # As linhas da validação na tabela: o Testar prevê nelas sem o que o modelo viu no treino.
+    (out_dir / VAL_ROWS_FILE).write_text(json.dumps([int(i) for i in data.origin[va]]), encoding="utf-8")
+    emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=_warning(data, {**best_scores, "_pred": pred}, va),
          model=best.name, **best_scores)
 
 
 def _warning(data: Data, s: dict, va: np.ndarray) -> str:
     if data.problem == "category":
-        majority = float(np.bincount(data.y[va], minlength=data.classes).max() / max(1, len(va)))
-        if s["val_acc"] <= majority + 0.01:
-            return (f"O acerto ficou em {s['val_acc']:.0%}, o mesmo de responder sempre a categoria mais comum "
-                    f"({majority:.0%}): o modelo não aprendeu. Confira a coluna a prever e as colunas do treino.")
+        # O acerto médio por classe (o recall de cada uma): responder sempre a mesma categoria dá
+        # 1 em k, por mais desequilibradas que elas estejam (o acerto simples não serve: com a
+        # classe rara pesando mais, ele cai abaixo do da categoria mais comum de propósito).
+        present = np.unique(data.y[va])
+        pred = s.get("_pred")
+        if pred is None or len(present) < 2:
+            return ""
+        balanced = float(np.mean([(pred[data.y[va] == c] == c).mean() for c in present]))
+        chance = 1 / len(present)
+        if balanced <= chance + 0.05:
+            return (f"O acerto médio por categoria ficou em {balanced:.0%}, perto do chute ({chance:.0%}): o "
+                    "modelo não aprendeu. Confira a coluna a prever e as colunas do treino.")
         return ""
     if s["val_r2"] < 0.05:
         return (f"O R² ficou em {s['val_r2']:.2f}: o modelo não explica o valor melhor que a média. Confira a "
@@ -754,9 +769,23 @@ def _warning(data: Data, s: dict, va: np.ndarray) -> str:
 
 def _score_text(data: Data, s: dict) -> str:
     if data.problem == "category":
-        text = f"F1 {s['val_f1']:.3f}, acerto {s['val_acc']:.1%}"
-        return text + (f", AUC {s['val_auc']:.3f}" if "val_auc" in s else "")
-    return f"R² {s['val_r2']:.3f}, erro médio {s['val_mae']:.4g}"
+        text = f"F1 {s['val_f1']:.3f}, acerto {s['val_acc']:.1%}".replace(".", ",")
+        return text + (f", AUC {s['val_auc']:.3f}".replace(".", ",") if "val_auc" in s else "")
+    return f"R² {s['val_r2']:.3f}".replace(".", ",") + f", erro médio {_num(s['val_mae'])}"
+
+
+def _n(value: int) -> str:
+    """Um inteiro com ponto nos milhares, como se lê no Brasil (2.400)."""
+    return f"{int(value):,}".replace(",", ".")
+
+
+def _num(value: float) -> str:
+    """Um número curto para o log, com vírgula decimal: 25.510 ou 0,123."""
+    if abs(value) >= 1000:
+        return _n(round(value))
+    if abs(value) >= 10:
+        return f"{value:.1f}".replace(".", ",")
+    return f"{value:.3g}".replace(".", ",")
 
 
 def _model_label(kind: str) -> str:
@@ -799,6 +828,9 @@ def predict(job: dict) -> dict:
     if meta.get("task") != "tabular":
         raise ValueError("Este ONNX não é de uma tabela.")
     df = tabdata.read_table(job["source"])
+    if job.get("rows") is not None:
+        rows = [int(i) for i in job["rows"] if 0 <= int(i) < len(df)]
+        df = df.iloc[rows].reset_index(drop=True)
     columns = [c["name"] for c in meta["columns"]]
     kinds = {c["name"]: c["kind"] for c in meta["columns"]}
     names = {c["name"]: c["input"] for c in meta["columns"]}
@@ -828,6 +860,13 @@ def predict(job: dict) -> dict:
             if known.any():
                 summary["accuracy"] = float(right[known].mean())
                 summary["wrong"] = int((known & ~right).sum())
+                index_of = {label: i for i, label in enumerate(labels)}
+                matrix = np.zeros((len(labels), len(labels)), dtype=np.int64)
+                for t, p in zip(truth[known], result["previsão"][known]):
+                    if t in index_of:
+                        matrix[index_of[t], index_of[p]] += 1
+                summary["labels"] = labels
+                summary["confusion"] = matrix.tolist()
         else:
             truth = tabdata.to_number(df[target])
             known = truth.notna()
@@ -837,6 +876,11 @@ def predict(job: dict) -> dict:
                 summary["mae"] = float(err.abs().mean())
                 total = float(((truth[known] - truth[known].mean()) ** 2).sum())
                 summary["r2"] = float(1 - (err ** 2).sum() / total) if total > 0 else 0.0
+                pairs = pd.DataFrame({"real": truth[known], "previsto": result["previsão"][known]})
+                if len(pairs) > CHART_ROWS:
+                    pairs = pairs.sample(CHART_ROWS, random_state=SEED)
+                summary["actual"] = [float(v) for v in pairs["real"]]
+                summary["predicted"] = [float(v) for v in pairs["previsto"]]
     if job.get("save"):
         save = Path(job["save"])
         save.parent.mkdir(parents=True, exist_ok=True)
@@ -845,6 +889,7 @@ def predict(job: dict) -> dict:
     limit = int(job.get("max_rows", 1000))
     head = result.head(limit)
     summary["columns"] = [str(c) for c in result.columns]
+    summary["importance"] = meta.get("importance", [])
     summary["preview"] = [["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)]
     return _finite(summary)
 

@@ -133,6 +133,10 @@ impl FrmDatasets {
     fn load_preview(&mut self, ui: &mut Ui, dataset: Dataset) {
         self.data.previews += 1;
         let id = self.data.previews;
+        if dataset.is_table() || self.query(ui).task.is_some_and(crate::store::Task::table) {
+            self.show_preview(ui, &[], "Uma tabela: as colunas aparecem na aba Dados depois de baixar.");
+            return;
+        }
         if let Some(text) = crate::preview::unavailable(&dataset) {
             self.show_preview(ui, &[], text);
             return;
@@ -205,12 +209,16 @@ impl FrmDatasets {
                 return;
             }
         };
-        self.lblBaixarTitulo.set_text(ui, format!("Baixar {}", download.repo));
+        self.lblBaixarTitulo.set_text(ui, format!("Baixar {}", download.name));
         self.lblPlano.set_text(ui, plan.describe());
         // Um dataset pequeno vem inteiro; um grande começa com uma amostra.
         let small = plan.images > 0 && plan.images <= 2000 && plan.bytes <= 300_000_000;
-        let limit = if small { 0.0 } else { 1000.0 };
+        let table = plan.source == "table";
+        let limit = if small || table { 0.0 } else { 1000.0 };
         self.nbLimite.set_value(ui, limit);
+        // A tabela vem inteira: o limite é de imagens.
+        self.lyLimite.set_visible(ui, !table);
+        self.lblLimiteNota.set_visible(ui, !table);
         self.lblPlanoNotas.set_text(ui, plan.notes.join(" "));
         let license = self.data.selected.and_then(|i| self.data.found.get(i)).map(|d| format!("Licença: {} · {}. {}", d.license.name, d.license.commercial.short(), d.license.note));
         self.lblBaixarLicenca.set_text(ui, license.unwrap_or_default());
@@ -225,7 +233,12 @@ impl FrmDatasets {
         let limit = self.nbLimite.value(ui).max(0.0) as usize;
         let images = if limit == 0 || (plan.images > 0 && limit as u64 > plan.images) { plan.images } else { limit as u64 };
         let count = if images > 0 { format!("{images} imagens, ") } else { String::new() };
-        let text = format!("Vai baixar cerca de {}{} para {}", count, datasets::size_text(plan.bytes_for(limit)), download.dest.display());
+        let bytes = plan.bytes_for(limit);
+        let text = if bytes == 0 {
+            format!("Vai baixar para {} (o servidor não diz o tamanho antes).", download.dest.display())
+        } else {
+            format!("Vai baixar cerca de {}{} para {}", count, datasets::size_text(bytes), download.dest.display())
+        };
         self.lblBaixarTamanho.set_text(ui, text);
     }
 
@@ -252,7 +265,7 @@ impl FrmDatasets {
                 });
             };
             let result = datasets::run_worker(&download, false, &stop, &mut on_progress)
-                .and_then(|done| datasets::create_project(&datasets::project_name(&download.repo), &done).map(|project| (project, done)));
+                .and_then(|done| datasets::create_project(&download.name, &done).map(|project| (project, done)));
             poster.post_to(form, move |ui| {
                 let created = result.as_ref().ok().map(|(project, _)| project.clone());
                 ui.with_form(form, move |f: &mut FrmDatasets, ui| f.download_done(ui, &download, result));
@@ -271,8 +284,15 @@ impl FrmDatasets {
                 let images = done.get("images").and_then(serde_json::Value::as_u64).unwrap_or(0);
                 let classes = done.get("class_count").and_then(serde_json::Value::as_u64).unwrap_or(0);
                 let notes: Vec<&str> = done.get("notes").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(|n| n.as_str()).collect()).unwrap_or_default();
+                let what = if project.task.table() {
+                    let rows = done.get("rows").and_then(serde_json::Value::as_u64).unwrap_or(0);
+                    let columns = done.get("columns").and_then(serde_json::Value::as_u64).unwrap_or(0);
+                    format!("{} linhas, {columns} colunas; confira a coluna a prever na aba Dados", crate::tables::thousands(rows))
+                } else {
+                    format!("{images} imagens, {classes} classes")
+                };
                 let mut text = format!(
-                    "Projeto \"{}\" criado: {} ({images} imagens, {classes} classes).\n\nOs arquivos estão em {}, com a página e a licença no FONTE.txt.",
+                    "Projeto \"{}\" criado: {} ({what}).\n\nOs arquivos estão em {}, com a página e a licença no FONTE.txt.",
                     project.name,
                     project.task.label(),
                     download.dest.display()
@@ -348,8 +368,9 @@ impl FrmDatasets {
             return Ok(());
         }
         let download = Download {
-            repo: dataset.id.clone(),
-            dest: datasets::default_dest(&dataset.id),
+            repo: dataset.repo().to_string(),
+            name: datasets::project_name(&dataset.id),
+            dest: datasets::default_dest(&datasets::project_name(&dataset.id)),
             task: self.query(ui).task,
             max_images: 0,
             source_text: datasets::source_text(&dataset),

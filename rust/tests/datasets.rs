@@ -162,5 +162,46 @@ fn projeto_do_dataset_baixado() {
     // Uma pasta que não existe: o projeto não é criado.
     let wrong = serde_json::json!({ "task": "classification", "data": { "dir": home.join("nao-existe") } });
     assert!(datasets::create_project("x", &wrong).is_err());
+    // Uma tabela baixada: o projeto aponta para o arquivo, com a coluna sugerida.
+    let file = home.join("dados.csv");
+    std::fs::write(&file, "a,b,y\n1,2,3\n").unwrap();
+    let done = serde_json::json!({ "task": "patterns", "data": { "file": file, "target": "y" } });
+    let project = datasets::create_project("Clientes", &done).unwrap();
+    assert_eq!(project.task, Task::Patterns);
+    assert_eq!(project.data.file, file.display().to_string());
+    assert_eq!(project.data.target, "y");
     let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn tabelas_nas_bases_conhecidas() {
+    let names = |q: Query| datasets::search_known(&q).into_iter().map(|d| d.id).collect::<Vec<_>>();
+    // Sem a tarefa, a busca é das imagens: as tabelas não aparecem.
+    assert!(!names(Query::default()).iter().any(|n| n.starts_with("Adult")));
+    assert_eq!(names(Query { task: Some(Task::Forecast), ..Query::default() }), ["ETTh1 (transformador elétrico)"]);
+    let patterns = datasets::search_known(&Query { task: Some(Task::Patterns), ..Query::default() });
+    assert_eq!(patterns.len(), 2);
+    for d in &patterns {
+        // O Lerdo baixa sozinho, pelo `fetch` (não pelo nome).
+        assert!(d.can_fetch() && d.is_table(), "{}", d.id);
+        assert!(d.repo().starts_with("openml:") || d.repo().starts_with("url:"));
+        assert!(datasets::can_download(d).is_ok());
+    }
+}
+
+#[test]
+fn nomes_das_tabelas_baixadas() {
+    assert_eq!(datasets::project_name("openml:adult/1590"), "adult");
+    assert_eq!(datasets::project_name("openml:1590"), "OpenML 1590");
+    assert_eq!(datasets::project_name("url:https://x.org/ETT-small/ETTh1.csv#OT"), "ETTh1");
+    assert_eq!(datasets::project_name("url:https://x.org/292/wholesale+customers.zip"), "wholesale customers");
+    assert_eq!(datasets::openml_names("Wholesale Customers"), ["Wholesale-Customers", "wholesale-customers", "Wholesale_Customers", "wholesale_customers", "WholesaleCustomers", "wholesalecustomers"]);
+    assert!(datasets::openml_names("  ").is_empty());
+}
+
+#[test]
+fn plano_e_projeto_de_uma_tabela() {
+    let v = serde_json::json!({ "source": "table", "task": "tabular", "bytes": 2_600_000u64, "rows": 48842, "columns": 15, "notes": [] });
+    let plan = datasets::parse_plan(&v).unwrap();
+    assert_eq!(plan.describe(), "Tabela (uma tabela) · 48.842 linhas, 15 colunas\n2,6 MB para baixar");
 }

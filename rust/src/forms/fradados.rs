@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use crate::generated::{FraDados, FrmPrincipal, FrmProjeto};
 use crate::session;
-use crate::store::{self, AnnFormat, DataKind};
+use crate::store::{self, AnnFormat, DataKind, Task};
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -92,8 +92,13 @@ impl FraDados {
             self.edtImagens.set_placeholder(ui, "C:\\dados\\clientes.csv");
             self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
             self.edtAnotacoes.set_placeholder(ui, "Vazio: a primeira (ou a única)");
-            self.lblClasses.set_text(ui, "A coluna a prever");
-            self.edtClasses.set_placeholder(ui, "Vazio: a última que dá para prever");
+            if session::task() == Task::Patterns {
+                self.lblClasses.set_text(ui, "A coluna só para medir: as linhas estranhas já conhecidas (fica fora do treino)");
+                self.edtClasses.set_placeholder(ui, "Vazio: nenhuma (só os grupos e a nota)");
+            } else {
+                self.lblClasses.set_text(ui, "A coluna a prever");
+                self.edtClasses.set_placeholder(ui, "Vazio: a última que dá para prever");
+            }
         } else {
             self.lblImagens.set_text(ui, "Pasta das imagens");
             self.edtImagens.set_placeholder(ui, "C:\\dados\\imagens");

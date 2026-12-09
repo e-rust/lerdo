@@ -141,6 +141,7 @@ pub fn from_roboflow(item: &Value) -> Option<Dataset> {
         updated: String::new(),
         url,
         preview: preview_of(item),
+        fetch: String::new(),
     })
 }
 
@@ -216,6 +217,7 @@ pub fn from_kaggle(item: &Value) -> Option<Dataset> {
     }
     Some(Dataset {
         preview: Vec::new(),
+        fetch: String::new(),
         url: match text(item, &["url"]) {
             u if u.starts_with("http") => u.to_string(),
             _ => format!("https://www.kaggle.com/datasets/{reference}"),

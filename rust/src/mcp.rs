@@ -2036,9 +2036,11 @@ Página: https://huggingface.co/datasets/{repo}
 Confira a licença na página.
 Baixado pelo Lerdo.
 ");
+    let name = args.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map_or_else(|| datasets::project_name(repo), str::to_string);
     let download = datasets::Download {
         repo: repo.to_string(),
-        dest: datasets::default_dest(repo),
+        name: name.clone(),
+        dest: datasets::default_dest(&name),
         task,
         max_images: args.get("max_images").and_then(Value::as_u64).map_or(1000, |n| n as usize),
         source_text,
@@ -2061,7 +2063,6 @@ Baixado pelo Lerdo.
         }));
     }
     let done = datasets::run_worker(&download, false, &stop, &mut |_, _| {})?;
-    let name = args.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map_or_else(|| datasets::project_name(repo), str::to_string);
     let project = datasets::create_project(&name, &done)?;
     let shown = project.clone();
     let _ = on_ui(poster, move |ui| {

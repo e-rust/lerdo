@@ -20,7 +20,7 @@
       {
         "class": "Label",
         "name": "lblExplica",
-        "text": "Procure bases de imagens já anotadas para começar um modelo: no Hugging Face (milhares de bases) e em bases conhecidas. Cada uma mostra a licença e se pode ser usada num produto comercial. Em inglês a busca acha mais (helmet, cat, defect).",
+        "text": "Procure bases prontas para começar um modelo: imagens anotadas e tabelas no Hugging Face, tabelas no OpenML (escolha a tarefa Tabela, Série no tempo ou Padrões) e bases conhecidas, cada uma com a licença. Em inglês a busca acha mais (helmet, cat, adult).",
         "wrap": true,
         "height": 44,
         "align": "top",
@@ -48,7 +48,7 @@
           {
             "class": "ComboBox",
             "name": "cbTarefa",
-            "items": "Qualquer tarefa;Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança",
+            "items": "Qualquer tarefa;Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Tabela;Série no tempo;Padrões",
             "item_index": 0,
             "on_change": "cbTarefa_change",
             "width": 200,

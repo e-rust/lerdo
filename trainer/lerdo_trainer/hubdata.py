@@ -1087,6 +1087,11 @@ def _run_parquet(repo: str, dest: Path, task: str, max_images: int, progress: _P
 
 def run(job: dict) -> None:
     repo = str(job["repo"]).strip()
+    if str(job.get("task") or "") in ("tabular", "forecast", "patterns") or repo.startswith(("openml:", "url:")):
+        from .tabhub import run as tables
+
+        tables(job)
+        return
     if repo.startswith(("roboflow:", "kaggle:")):
         from .extdata import run as external
 

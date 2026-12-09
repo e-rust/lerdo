@@ -161,9 +161,30 @@ pub struct Dataset {
     pub url: String,
     /// Imagens de amostra que a própria busca deu (o Roboflow); vazio: a prévia procura.
     pub preview: Vec<String>,
+    /// O que o worker baixa, quando não é o `id` (as bases conhecidas de tabela).
+    pub fetch: String,
 }
 
 impl Dataset {
+    /// O Lerdo baixa sozinho (o Hugging Face, o OpenML e as bases conhecidas com o `fetch`; o
+    /// Roboflow e o Kaggle, com a chave).
+    pub fn can_fetch(&self) -> bool {
+        matches!(self.source, "Hugging Face" | "OpenML") || !self.fetch.is_empty() || crate::extsets::is_external(&self.id)
+    }
+
+    /// Uma tabela (a prévia não tem imagens).
+    pub fn is_table(&self) -> bool {
+        self.source == "OpenML"
+            || self.fetch.starts_with("openml:")
+            || self.fetch.starts_with("url:")
+            || self.tasks.iter().any(|t| t.starts_with("tabular") || t == "time-series-forecasting")
+    }
+
+    /// O que passar ao worker para baixar.
+    pub fn repo(&self) -> &str {
+        if self.fetch.is_empty() { &self.id } else { &self.fetch }
+    }
+
     /// A linha de detalhe da lista.
     pub fn detail(&self) -> String {
         let mut parts = vec![self.license.name.clone(), self.license.commercial.short().to_string()];
@@ -218,6 +239,7 @@ impl Dataset {
             "formats": self.formats,
             "updated": self.updated,
             "description": self.description,
+            "download_id": if self.can_fetch() { self.repo() } else { "" },
         })
     }
 }
@@ -282,9 +304,13 @@ pub fn hf_url(query: &Query) -> String {
     if query.task == Some(Task::Anomaly) && !text.to_lowercase().contains("anomal") {
         text = format!("{text} anomaly").trim().to_string();
     }
-    let filter = match query.task.and_then(hf_task) {
-        Some(task) => format!("task_categories:{task}"),
-        None => "modality:image".to_string(),
+    let filter = match query.task {
+        // A tabela e os padrões: qualquer tabela (a classificação e a regressão são categorias diferentes).
+        Some(Task::Tabular | Task::Patterns) => "modality:tabular".to_string(),
+        task => match task.and_then(hf_task) {
+            Some(task) => format!("task_categories:{task}"),
+            None => "modality:image".to_string(),
+        },
     };
     let mut url = format!("{HF_API}?filter={}&sort=downloads&direction=-1&limit={HF_LIMIT}&full=true", encode(&filter));
     if !text.is_empty() {
@@ -346,6 +372,7 @@ pub fn from_hf(item: &Value) -> Option<Dataset> {
     Some(Dataset {
         url: format!("https://huggingface.co/datasets/{id}"),
         preview: Vec::new(),
+        fetch: String::new(),
         id,
         source: "Hugging Face",
         description,
@@ -425,6 +452,8 @@ struct Known {
     description: &'static str,
     size: &'static str,
     url: &'static str,
+    /// O que o worker baixa (vazio: só pela página oficial).
+    fetch: &'static str,
 }
 
 const KNOWN: &[Known] = &[
@@ -439,6 +468,7 @@ const KNOWN: &[Known] = &[
         description: "Cerca de 9 milhões de imagens do Google com rótulos de imagem, 16 milhões de caixas em 600 classes e máscaras de segmentação.",
         size: "1M–10M",
         url: "https://storage.googleapis.com/openimages/web/index.html",
+        fetch: "",
     },
     Known {
         id: "COCO 2017",
@@ -451,6 +481,7 @@ const KNOWN: &[Known] = &[
         description: "Cerca de 330 mil imagens com caixas e contornos de 80 classes e os pontos-chave das pessoas.",
         size: "100K–1M",
         url: "https://cocodataset.org",
+        fetch: "",
     },
     Known {
         id: "Oxford-IIIT Pet",
@@ -463,6 +494,7 @@ const KNOWN: &[Known] = &[
         description: "37 raças de cães e gatos, cerca de 7.400 imagens, com a caixa da cabeça e a máscara de cada animal.",
         size: "1K–10K",
         url: "https://www.robots.ox.ac.uk/~vgg/data/pets/",
+        fetch: "",
     },
     Known {
         id: "VisA (Visual Anomaly)",
@@ -475,6 +507,7 @@ const KNOWN: &[Known] = &[
         description: "Peças industriais (placas, cápsulas, castanhas...) boas e com defeito, cerca de 10.800 imagens, com a máscara de cada defeito.",
         size: "10K–100K",
         url: "https://github.com/amazon-science/spot-diff",
+        fetch: "",
     },
     Known {
         id: "MVTec AD",
@@ -487,6 +520,7 @@ const KNOWN: &[Known] = &[
         description: "15 tipos de objetos e texturas industriais, mais de 5.000 imagens boas e com defeito, com a máscara de cada defeito.",
         size: "1K–10K",
         url: "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+        fetch: "",
     },
     Known {
         id: "ImageNet (ILSVRC)",
@@ -499,6 +533,7 @@ const KNOWN: &[Known] = &[
         description: "1,2 milhão de imagens em 1.000 classes: a base dos modelos pré-treinados.",
         size: "1M–10M",
         url: "https://www.image-net.org",
+        fetch: "",
     },
     Known {
         id: "Pascal VOC",
@@ -511,6 +546,7 @@ const KNOWN: &[Known] = &[
         description: "Cerca de 11.500 imagens com caixas de 20 classes e contornos de parte delas.",
         size: "10K–100K",
         url: "http://host.robots.ox.ac.uk/pascal/VOC/",
+        fetch: "",
     },
     Known {
         id: "CIFAR-10 e CIFAR-100",
@@ -523,6 +559,73 @@ const KNOWN: &[Known] = &[
         description: "60 mil imagens pequenas (32x32) em 10 ou 100 classes.",
         size: "10K–100K",
         url: "https://www.cs.toronto.edu/~kriz/cifar.html",
+        fetch: "",
+    },
+    // ---- As tabelas (o Lerdo baixa sozinho: o `fetch` é o que o `tabhub.py` lê) ----
+    Known {
+        id: "Adult (renda)",
+        tasks: &[Task::Tabular],
+        words: "adult census income renda salary classification",
+        license: "cc-by-4.0",
+        license_name: "CC BY 4.0",
+        commercial: Commercial::Yes,
+        note: "Pode usar comercialmente com o crédito (UCI).",
+        description: "48.842 pessoas do censo americano de 1994: idade, estudo, trabalho... Prever se a renda passa de 50 mil por ano (a coluna \"class\").",
+        size: "10K–100K",
+        url: "https://archive.ics.uci.edu/dataset/2/adult",
+        fetch: "openml:adult/1590",
+    },
+    Known {
+        id: "California Housing (preço)",
+        tasks: &[Task::Tabular],
+        words: "california housing house price preço imóveis regression",
+        license: "cc0-1.0",
+        license_name: "Domínio público (StatLib)",
+        commercial: Commercial::Yes,
+        note: "Pode usar à vontade.",
+        description: "20.640 quarteirões da Califórnia (censo de 1990): renda, idade das casas, cômodos, posição. Prever o valor mediano das casas (\"medianHouseValue\").",
+        size: "10K–100K",
+        url: "https://www.openml.org/d/44977",
+        fetch: "openml:california_housing/44977",
+    },
+    Known {
+        id: "ETTh1 (transformador elétrico)",
+        tasks: &[Task::Forecast],
+        words: "ett etth1 electricity transformer energia carga load time series série",
+        license: "cc-by-nd-4.0",
+        license_name: "CC BY-ND 4.0",
+        commercial: Commercial::Conditions,
+        note: "Pode usar comercialmente com o crédito, mas sem distribuir uma versão modificada dos dados.",
+        description: "Dois anos de medidas por hora de um transformador elétrico (17.420 horas): a carga e a temperatura do óleo (\"OT\"), a série a prever.",
+        size: "10K–100K",
+        url: "https://github.com/zhouhaoyi/ETDataset",
+        fetch: "url:https://raw.githubusercontent.com/zhouhaoyi/ETDataset/main/ETT-small/ETTh1.csv#OT",
+    },
+    Known {
+        id: "Wholesale Customers (clientes)",
+        tasks: &[Task::Patterns],
+        words: "wholesale customers clientes clustering grupos segmentação",
+        license: "cc-by-4.0",
+        license_name: "CC BY 4.0",
+        commercial: Commercial::Yes,
+        note: "Pode usar comercialmente com o crédito (UCI).",
+        description: "440 clientes de um distribuidor em Portugal: quanto cada um gasta por ano em frescos, leite, mercearia, congelados, limpeza e delicatéssen. Os grupos de cliente.",
+        size: "<1K",
+        url: "https://archive.ics.uci.edu/dataset/292/wholesale+customers",
+        fetch: "url:https://archive.ics.uci.edu/static/public/292/wholesale+customers.zip",
+    },
+    Known {
+        id: "Credit Card Fraud (compras)",
+        tasks: &[Task::Patterns, Task::Tabular],
+        words: "credit card fraud fraude compras anomaly outlier",
+        license: "dbcl",
+        license_name: "Database Contents License (DbCL) 1.0",
+        commercial: Commercial::Conditions,
+        note: "Pode usar comercialmente; os dados vêm com a licença ODbL do banco de dados.",
+        description: "284.807 compras com cartão de dois dias de 2013 na Europa (as colunas V1 a V28 já anonimizadas), 492 delas fraude (\"Class\": nos padrões, só para medir).",
+        size: "100K–1M",
+        url: "https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud",
+        fetch: "openml:creditcard/1597",
     },
 ];
 
@@ -531,7 +634,11 @@ pub fn search_known(query: &Query) -> Vec<Dataset> {
     let words: Vec<String> = query.text.split_whitespace().map(str::to_lowercase).collect();
     KNOWN
         .iter()
-        .filter(|k| query.task.is_none_or(|t| k.tasks.contains(&t)))
+        // Sem a tarefa, a busca é das imagens: as tabelas aparecem só pela tarefa delas.
+        .filter(|k| match query.task {
+            Some(t) => k.tasks.contains(&t),
+            None => !k.tasks.iter().all(|t| t.table()),
+        })
         .filter(|k| !query.commercial_only || k.commercial.allowed())
         .filter(|k| {
             let hay = format!("{} {} {}", k.id, k.words, k.description).to_lowercase();
@@ -542,7 +649,12 @@ pub fn search_known(query: &Query) -> Vec<Dataset> {
             source: "Base conhecida",
             description: k.description.to_string(),
             license: License { id: k.license.to_string(), name: k.license_name.to_string(), commercial: k.commercial, note: k.note.to_string() },
-            license_extra: "Baixe pela página oficial, que tem os termos completos.".to_string(),
+            license_extra: if k.fetch.is_empty() {
+                "Baixe pela página oficial, que tem os termos completos.".to_string()
+            } else {
+                "O Lerdo baixa a tabela sozinho; a página oficial tem os termos completos.".to_string()
+            },
+            fetch: k.fetch.to_string(),
             downloads: 0,
             likes: 0,
             size: k.size.to_string(),
@@ -566,13 +678,158 @@ pub fn search(query: &Query) -> (Vec<Dataset>, Option<String>) {
         Ok(list) => found.extend(list),
         Err(e) => errors.push(e),
     }
-    for result in [crate::extsets::search_roboflow(query), crate::extsets::search_kaggle(query)].into_iter().flatten() {
+    let table = query.task.is_some_and(Task::table);
+    if table {
+        match search_openml(query) {
+            Ok(list) => {
+                // A base conhecida já aponta para o mesmo dataset do OpenML.
+                let known: Vec<String> = found.iter().map(|k| k.fetch.clone()).collect();
+                found.extend(list.into_iter().filter(|d| !known.contains(&d.id)));
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    let roboflow = if table { None } else { crate::extsets::search_roboflow(query) };
+    for result in [roboflow, crate::extsets::search_kaggle(query)].into_iter().flatten() {
         match result {
             Ok(list) => found.extend(list),
             Err(e) => errors.push(e),
         }
     }
     (found, if errors.is_empty() { None } else { Some(errors.join(" · ")) })
+}
+
+// ---- O OpenML (só tabelas, sem chave) ----
+
+const OPENML_API: &str = "https://www.openml.org/api/v1/json";
+/// No máximo quantos datasets do OpenML (cada um pede a ficha, pela licença).
+const OPENML_LIMIT: usize = 6;
+
+/// Os nomes a tentar: o OpenML só acha pelo nome exato ("wholesale customers" → "wholesale-customers").
+pub fn openml_names(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    for joined in [words.join("-"), words.join("_"), words.join("")] {
+        for name in [joined.clone(), joined.to_lowercase()] {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names
+}
+
+/// Uma linha da lista do OpenML: o número, o nome, a versão e as linhas.
+fn openml_item(item: &Value) -> Option<(u64, String, u64, u64)> {
+    let did = item.get("did")?.as_u64()?;
+    let name = item.get("name")?.as_str()?.to_string();
+    let version = item.get("version").and_then(Value::as_u64).unwrap_or(1);
+    let rows = item
+        .get("quality")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|q| q.get("name").and_then(Value::as_str) == Some("NumberOfInstances"))
+        .and_then(|q| q.get("value")?.as_str()?.parse::<f64>().ok())
+        .unwrap_or(0.0) as u64;
+    Some((did, name, version, rows))
+}
+
+/// A licença como o OpenML escreve ("Public", "CC0: Public Domain", "Creative Commons Attribution...").
+fn openml_license(text: &str) -> License {
+    let lower = text.to_lowercase();
+    if lower.is_empty() || lower == "public" {
+        return License {
+            id: "other".into(),
+            name: if text.is_empty() { "Não declarada".into() } else { "Public (OpenML)".into() },
+            commercial: Commercial::Unknown,
+            note: "O OpenML marca como público, sem dizer a licença: confira a fonte original na página.".into(),
+        };
+    }
+    let mut found = license(&crate::extsets::license_id(text));
+    if found.id == "other" || found.name.is_empty() {
+        found.name = text.to_string();
+    }
+    found
+}
+
+/// A ficha de um dataset do OpenML.
+fn openml_dataset(did: u64, rows: u64) -> Option<Dataset> {
+    let body = ureq::get(&format!("{OPENML_API}/data/{did}")).timeout(Duration::from_secs(15)).call().ok()?.into_string().ok()?;
+    let v: Value = serde_json::from_str(&body).ok()?;
+    let d = v.get("data_set_description")?;
+    let text = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let name = text("name");
+    let target = text("default_target_attribute");
+    let mut description = clean_text(&text("description"));
+    if description.chars().count() > 600 {
+        description = description.chars().take(600).collect::<String>() + "...";
+    }
+    if !target.is_empty() {
+        description = format!("A coluna a prever sugerida: \"{target}\".\n\n{description}");
+    }
+    let size = match rows {
+        0 => String::new(),
+        n if n < 1_000 => "<1K".into(),
+        n if n < 10_000 => "1K–10K".into(),
+        n if n < 100_000 => "10K–100K".into(),
+        n if n < 1_000_000 => "100K–1M".into(),
+        _ => "1M–10M".into(),
+    };
+    Some(Dataset {
+        id: format!("openml:{name}/{did}"),
+        source: "OpenML",
+        description,
+        license: openml_license(&text("licence")),
+        license_extra: "Os dados vêm do OpenML (o parquet que ele guarda); a página diz a fonte original.".into(),
+        downloads: 0,
+        likes: 0,
+        size,
+        tasks: Vec::new(),
+        formats: vec!["parquet".into()],
+        gated: false,
+        updated: text("upload_date").get(..10).map(br_date).unwrap_or_default(),
+        url: format!("https://www.openml.org/d/{did}"),
+        preview: Vec::new(),
+        fetch: String::new(),
+    })
+}
+
+/// A busca no OpenML pelo nome (a rede: rode fora da thread da tela).
+pub fn search_openml(query: &Query) -> Result<Vec<Dataset>, String> {
+    let mut items: Vec<(u64, String, u64, u64)> = Vec::new();
+    let mut reached = false;
+    for name in openml_names(&query.text) {
+        let url = format!("{OPENML_API}/data/list/limit/20/status/active/data_name/{}", encode(&name));
+        match ureq::get(&url).timeout(Duration::from_secs(15)).call() {
+            Ok(response) => {
+                reached = true;
+                let v: Value = response.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+                let list = v.pointer("/data/dataset").and_then(Value::as_array).cloned().unwrap_or_default();
+                items.extend(list.iter().filter_map(openml_item));
+            }
+            // "Nenhum resultado" volta como erro 412.
+            Err(ureq::Error::Status(_, _)) => reached = true,
+            Err(_) => {}
+        }
+        if !items.is_empty() {
+            break;
+        }
+    }
+    if !reached && !query.text.trim().is_empty() {
+        return Err("Não foi possível falar com o OpenML (sem internet?).".into());
+    }
+    // As versões mais novas primeiro.
+    items.sort_by(|a, b| b.2.cmp(&a.2));
+    items.truncate(OPENML_LIMIT);
+    let found: Vec<Dataset> = std::thread::scope(|s| {
+        let handles: Vec<_> = items.iter().map(|&(did, _, _, rows)| s.spawn(move || openml_dataset(did, rows))).collect();
+        handles.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
+    });
+    Ok(found.into_iter().filter(|d| !query.commercial_only || d.license.commercial.allowed()).collect())
 }
 
 /// A tarefa da lista da tela (0: qualquer; depois a ordem de [`TASKS`]).
@@ -585,6 +842,9 @@ pub const TASKS: &[(Option<Task>, &str)] = &[
     (Some(Task::Keypoints), "Pontos-chave"),
     (Some(Task::Anomaly), "Anomalia"),
     (Some(Task::Similarity), "Semelhança"),
+    (Some(Task::Tabular), "Tabela"),
+    (Some(Task::Forecast), "Série no tempo"),
+    (Some(Task::Patterns), "Padrões"),
 ];
 
 // ---- Baixar e criar o projeto (o comando `dataset` do worker, `hubdata.py`) ----
@@ -592,8 +852,10 @@ pub const TASKS: &[(Option<Task>, &str)] = &[
 /// O que baixar.
 #[derive(Clone, Debug)]
 pub struct Download {
-    /// O dataset no Hugging Face (`autor/nome`).
+    /// O dataset no Hugging Face (`autor/nome`), ou com a fonte na frente (`kaggle:`, `openml:`, `url:`).
     pub repo: String,
+    /// O nome do projeto criado.
+    pub name: String,
     /// A pasta onde ele fica.
     pub dest: std::path::PathBuf,
     /// A tarefa pedida (`None`: a que os dados permitem).
@@ -618,6 +880,9 @@ pub struct Plan {
     pub notes: Vec<String>,
     /// O parquet é lido por grupos de linhas: o tamanho de um grupo (0: não se sabe).
     pub chunk_bytes: u64,
+    /// Tabelas: as linhas e as colunas, quando a fonte diz (0: não se sabe antes de baixar).
+    pub rows: u64,
+    pub columns: u64,
 }
 
 impl Plan {
@@ -633,6 +898,16 @@ impl Plan {
 
     /// A descrição para a tela e o MCP.
     pub fn describe(&self) -> String {
+        if self.source == "table" {
+            let mut text = format!("{} (uma tabela)", self.task.label());
+            if self.rows > 0 {
+                text.push_str(&format!(" · {} linhas, {} colunas", thousands(self.rows), self.columns));
+            }
+            if self.bytes > 0 {
+                text.push_str(&format!("\n{} para baixar", size_text(self.bytes)));
+            }
+            return text;
+        }
         let format = match self.source.as_str() {
             "coco" => "anotações COCO",
             "yolo" => "anotações YOLO",
@@ -688,6 +963,8 @@ pub fn parse_plan(v: &Value) -> Option<Plan> {
         class_count: v.get("class_count").and_then(Value::as_u64).unwrap_or(0),
         notes: strings("notes"),
         chunk_bytes: v.get("chunk_bytes").and_then(Value::as_u64).unwrap_or(0),
+        rows: v.get("rows").and_then(Value::as_u64).unwrap_or(0),
+        columns: v.get("columns").and_then(Value::as_u64).unwrap_or(0),
     })
 }
 
@@ -695,7 +972,8 @@ pub fn parse_plan(v: &Value) -> Option<Plan> {
 /// número no fim se já existir.
 pub fn default_dest(repo: &str) -> std::path::PathBuf {
     let clean: String = repo.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect();
-    let clean = clean.replacen('_', "__", 1);
+    // autor/nome → autor__nome; um nome com espaços ("Wholesale Customers") fica com um só.
+    let clean = if repo.contains('/') { clean.replacen('_', "__", 1) } else { clean.trim_matches('_').to_string() };
     let base = crate::store::app_dir().join("datasets");
     let mut dest = base.join(&clean);
     let mut n = 2;
@@ -724,7 +1002,7 @@ pub fn can_download(dataset: &Dataset) -> Result<(), String> {
     if crate::extsets::is_external(&dataset.id) {
         return crate::extsets::key_for(&dataset.id);
     }
-    if dataset.source != "Hugging Face" {
+    if !dataset.can_fetch() {
         return Err("Esta base se baixa pela página oficial (os termos e o tamanho pedem): use Abrir a página.".into());
     }
     if dataset.gated && crate::keys::hf_token().is_none() {
@@ -808,6 +1086,13 @@ pub fn create_project(name: &str, done: &Value) -> Result<crate::store::Project,
     let task = done.get("task").and_then(Value::as_str).and_then(task_of).ok_or("O worker não disse a tarefa do dataset.")?;
     let data = done.get("data").cloned().unwrap_or(Value::Null);
     let text = |key: &str| data.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+    if task.table() {
+        let source = DataSource { file: text("file"), target: text("target"), ..DataSource::default() };
+        source.check(task)?;
+        let project = Project::new(name.to_string(), task, source);
+        project.save()?;
+        return Ok(project);
+    }
     let source = DataSource {
         dir: text("dir"),
         format: if text("format") == "coco" { AnnFormat::Coco } else { AnnFormat::Yolo },
@@ -827,6 +1112,17 @@ pub fn create_project(name: &str, done: &Value) -> Result<crate::store::Project,
 /// O nome do projeto: o do dataset sem o autor.
 pub fn project_name(repo: &str) -> String {
     // roboflow:espaco/projeto/3 → projeto; kaggle:autor/nome → nome.
+    // openml:adult/1590 → adult; url:https://.../ETTh1.csv#OT → ETTh1.
+    if let Some(rest) = repo.strip_prefix("openml:") {
+        let name = rest.split('/').next().unwrap_or(rest);
+        return if name.chars().all(|c| c.is_ascii_digit()) { format!("OpenML {name}") } else { name.replace(['_', '-'], " ") };
+    }
+    if let Some(rest) = repo.strip_prefix("url:") {
+        let path = rest.split(['#', '?']).next().unwrap_or(rest);
+        let file = path.rsplit('/').next().unwrap_or(path);
+        let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+        return stem.replace(['_', '-', '+'], " ").trim().to_string();
+    }
     let repo = repo.strip_prefix("kaggle:").unwrap_or(repo);
     let repo = match repo.strip_prefix("roboflow:") {
         Some(rest) => rest.rsplit_once('/').map_or(rest, |(head, _)| head),

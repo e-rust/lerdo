@@ -267,7 +267,7 @@ grupos; a grade traz as estranhas primeiro.
 | `patterns.py` (novo) | 3 | k-means, mistura gaussiana, Isolation Forest, o autoencoder, o PCA e o "o que cada grupo tem de diferente" |
 | `predict.py` | 1–3 | Rodar o ONNX numa tabela e devolver a previsão, a faixa, o grupo ou a nota de cada linha |
 | `__main__.py` | 1–3 | `tabular`, `forecast` e `patterns` no `train`; o comando `inspect` |
-| `hubdata.py` | 1–3 | Baixar tabelas do Hugging Face (já vêm em parquet) e do OpenML |
+| `tabhub.py` | 1–3 | Baixar tabelas do Hugging Face (os parquets do visualizador, juntados num só), do OpenML (o parquet, com a coluna a prever sugerida), do Kaggle (o maior arquivo de tabela do zip) e das bases conhecidas (`url:`, CSV ou zip, com `#coluna`) |
 
 ### Rust (`rust/src/`)
 
@@ -328,7 +328,7 @@ conhecidas):
 | 7. Fase 2 no app (**feito e conferido**: três lojas pela tela, MASE 0,95 do LightGBM contra 1,24 da régua, em 1 min; o ETTh1, 17.420 horas, MASE 0,36 do Chronos contra 0,44 do LightGBM e 0,66 da régua, em 2 min 40 s) | A data e a série na aba Dados, as opções da Série no Avançado, o gráfico com a faixa no Testar (`fratestetabela`, no modo da série), prever outra tabela, o CSV e o Comparar pelo MASE | Treinar o ETT ou o Electricity pela tela |
 | 8. Fase 3 no Python (**feito**) | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
 | 9. Fase 3 no app (**feito e conferido** com 3.030 clientes gerados pela tela: 3 grupos, silhueta 0,80, AUC 1,000 nas 30 fraudes conhecidas, em 20 s; falta o Wholesale e o Credit Card Fraud, na etapa 10) | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
-| 10. Datasets prontos | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |
+| 10. Datasets prontos (**feito**: o Wholesale baixado pela tela, da base conhecida, virou um projeto de Padrões e achou 2 grupos de 68% e 32%, a mesma divisão do canal real; o OpenML, o CSV direto e o Hugging Face conferidos pelo worker) | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |
 | 11. MCP | As ferramentas das três tarefas | Um agente cria, treina e testa um projeto de cada tarefa |
 | 12. Fim | README, ROTEIRO, os prints de **todas** as telas e a release | |
 

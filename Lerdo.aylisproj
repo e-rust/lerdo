@@ -134,7 +134,7 @@
   "locale": "pt-BR",
   "publish": {
     "app_name": "Lerdo",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "icon": "assets/images/lerdo_icone.png",
     "windows": {
       "files": [

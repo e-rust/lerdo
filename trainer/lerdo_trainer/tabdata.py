@@ -78,7 +78,78 @@ def read_table(source: dict, max_rows: int | None = None) -> pd.DataFrame:
     else:
         df = _read_sqlite(path, source, max_rows)
     df.columns = _unique_names([str(c).strip() or f"coluna {i + 1}" for i, c in enumerate(df.columns)])
-    return df.reset_index(drop=True)
+    df = df.reset_index(drop=True)
+    failed = {}
+    for col, fmt in (source.get("date_formats") or {}).items():
+        if col in df.columns and str(fmt).strip():
+            df[col], failed[col] = parse_date(df[col], str(fmt))
+    # Os valores fora do formato, para o aviso da aba Dados.
+    df.attrs["date_failed"] = {c: (n, source["date_formats"][c]) for c, n in failed.items() if n}
+    return df
+
+
+# ---------------------------------------------------------------- o formato da data
+
+# As partes que a pessoa escreve no formato (como no Excel e no Delphi) e o que viram no strftime.
+# A ordem importa: as mais longas primeiro. "mm" depois de hora ("hh:mm") são os minutos.
+_DATE_TOKENS = [
+    ("aaaa", "%Y"), ("yyyy", "%Y"), ("aa", "%y"), ("yy", "%y"),
+    ("mmmm", "%B"), ("mmm", "%b"), ("mm", "%m"), ("m", "%m"),
+    ("dd", "%d"), ("d", "%d"),
+    ("hh", "%H"), ("h", "%H"), ("nn", "%M"), ("ss", "%S"), ("s", "%S"),
+]
+
+
+def strftime_format(fmt: str) -> str:
+    """O formato da tela (`dd/mm/aaaa`, `aaaammdd`, `dd/mm/aaaa hh:mm`) no formato do Python.
+
+    Um formato que já tem `%` (`%d/%m/%Y`) vale como está.
+    """
+    fmt = fmt.strip()
+    if "%" in fmt:
+        return fmt
+    out, i, after_hour = [], 0, False
+    low = fmt.lower()
+    while i < len(fmt):
+        for token, code in _DATE_TOKENS:
+            if low.startswith(token, i):
+                if token in ("mm", "m") and after_hour:
+                    code = "%M"  # hh:mm: os minutos
+                after_hour = code == "%H" or (after_hour and code not in ("%Y", "%y", "%d", "%m", "%b", "%B"))
+                out.append(code)
+                i += len(token)
+                break
+        else:
+            out.append("%%" if fmt[i] == "%" else fmt[i])
+            i += 1
+    return "".join(out)
+
+
+_MONTHS_PT = {
+    "janeiro": "January", "fevereiro": "February", "março": "March", "marco": "March", "abril": "April",
+    "maio": "May", "junho": "June", "julho": "July", "agosto": "August", "setembro": "September",
+    "outubro": "October", "novembro": "November", "dezembro": "December",
+    "jan": "Jan", "fev": "Feb", "mar": "Mar", "abr": "Apr", "mai": "May", "jun": "Jun", "jul": "Jul",
+    "ago": "Aug", "set": "Sep", "out": "Oct", "nov": "Nov", "dez": "Dec",
+}
+
+
+def parse_date(s: pd.Series, fmt: str) -> tuple[pd.Series, int]:
+    """A coluna como data, no formato dado, e quantos valores não seguiram o formato (ficam vazios)."""
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return s, 0
+    code = strftime_format(fmt)
+    text = s.astype("string").str.strip()
+    # Um número inteiro lido do CSV (20240131) volta a ser o texto que estava no arquivo.
+    if pd.api.types.is_numeric_dtype(s):
+        text = s.map(lambda v: "" if pd.isna(v) else (str(int(v)) if float(v).is_integer() else str(v))).astype("string")
+    if "%b" in code or "%B" in code:
+        # Os meses em português ("31/jan/2024", "5 de março de 2024") viram os do Python.
+        names = "|".join(sorted(_MONTHS_PT, key=len, reverse=True))
+        text = text.str.replace(rf"(?i)(?<![a-zà-ú])({names})(?![a-zà-ú])", lambda m: _MONTHS_PT[m.group(1).lower()], regex=True)
+    parsed = pd.to_datetime(text, format=code, errors="coerce")
+    failed = int((parsed.isna() & text.notna() & (text != "")).sum())
+    return parsed, failed
 
 
 def sheets(path: str | Path) -> list[str]:
@@ -310,6 +381,20 @@ def histogram(values: pd.Series, bins: int = HIST_BINS) -> dict:
     return {"edges": [float(e) for e in edges], "counts": [int(c) for c in counts]}
 
 
+def date_periods(values: pd.Series) -> dict:
+    """Quantas linhas em cada período (o gráfico da data na aba Dados): por dia num período curto,
+    por mês até uns anos e por ano depois disso."""
+    days = (values.max() - values.min()).days
+    if days <= 62:
+        freq, fmt = "D", "%d/%m"
+    elif days <= 365 * 4:
+        freq, fmt = "M", "%m/%Y"
+    else:
+        freq, fmt = "Y", "%Y"
+    counts = values.dt.to_period(freq).value_counts().sort_index()
+    return {"labels": [p.strftime(fmt) for p in counts.index], "counts": [int(c) for c in counts]}
+
+
 def summary(df: pd.DataFrame, kinds: dict[str, str]) -> list[dict]:
     out = []
     for col in df.columns:
@@ -330,6 +415,7 @@ def summary(df: pd.DataFrame, kinds: dict[str, str]) -> list[dict]:
             values = to_date(s).dropna()
             if len(values):
                 item.update(min=values.min().isoformat(), max=values.max().isoformat())
+                item["periods"] = date_periods(values)
         elif kind == "category":
             top = to_category(s).value_counts().head(TOP_VALUES)
             item["top"] = [{"value": str(v), "count": int(c)} for v, c in top.items()]
@@ -345,6 +431,10 @@ def warnings(df: pd.DataFrame, kinds: dict[str, str], target: str | None = None)
         return [{"code": "empty", "column": None, "message": "A tabela não tem nenhuma linha."}]
     for col in df.columns:
         s = df[col]
+        failed, fmt = df.attrs.get("date_failed", {}).get(col, (0, ""))
+        if failed:
+            out.append({"code": "date_format", "column": col,
+                        "message": f"{failed} valores de \"{col}\" não seguem o formato \"{fmt}\" e ficaram vazios."})
         empty = float(s.isna().mean())
         if empty >= 0.5:
             out.append({"code": "mostly_empty", "column": col,
@@ -521,13 +611,22 @@ def inspect(job: dict) -> dict:
         kinds=kinds,
         summary=summary(df, kinds),
         warnings=warnings(df, kinds, target),
-        preview=[["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)],
+        preview=[[_cell(v) for v in row] for row in head.itertuples(index=False)],
         fingerprint=fingerprint(df),
         suggested_target=suggested,
     )
     if target:
         info["problem"] = problem_type(df[target], kinds.get(target))
     return info
+
+
+def _cell(v) -> str:
+    """Um valor da prévia como texto; a data sem a hora quando ela é meia-noite."""
+    if pd.isna(v):
+        return ""
+    if isinstance(v, pd.Timestamp):
+        return v.strftime("%Y-%m-%d") if v == v.normalize() else v.strftime("%Y-%m-%d %H:%M:%S")
+    return str(v)
 
 
 def _suggest_target(df: pd.DataFrame, kinds: dict[str, str]) -> str | None:

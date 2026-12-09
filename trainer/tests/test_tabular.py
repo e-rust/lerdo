@@ -194,3 +194,16 @@ def test_comando_train_e_predict(tmp_path):
     assert res["type"] == "table_predictions", res
     assert res["r2"] > 0.8
     assert len(res["actual"]) == len(res["predicted"]) == 200
+
+
+@pytest.mark.parametrize("modelo", ["lightgbm", "mlp"])
+def test_colunas_com_traco_espaco_e_acento(tmp_path, modelo):
+    # O Adult tem "education-num" e "capital-gain": a entrada do ONNX não aceita o traço.
+    rng = np.random.default_rng(5)
+    n = 400
+    df = pd.DataFrame({"education-num": rng.integers(1, 16, n), "ganho de capital": rng.normal(size=n),
+                       "região": rng.choice(["norte", "sul"], n)})
+    df["renda alta"] = np.where(df["education-num"] + 3 * df["ganho de capital"] > 9, "sim", "não")
+    fim, meta, _, _ = treinar(tmp_path, df, "renda alta", model=modelo, epochs=60)
+    assert {c["input"] for c in meta["columns"]} == {"education_num", "ganho_de_capital", "regiao"}
+    assert meta["check"]  # o ONNX respondeu igual ao Python (senão o treino falha)

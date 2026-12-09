@@ -8,7 +8,7 @@ use aylis::prelude::*;
 
 use serde_json::{Value, json};
 
-use crate::generated::{ChartSeries, FraComparar};
+use crate::generated::{ChartSeries, ColumnSpec, FraComparar};
 use crate::store::{self, Task};
 use crate::{runs, session};
 
@@ -54,6 +54,7 @@ impl FraComparar {
         // A primeira métrica que os treinos têm (numa tabela, o F1 de uma categoria ou o R² de um número).
         let headline = metrics[0];
         let table = task.table();
+        self.set_columns(ui, table);
         let loss_key = if task == Task::Classification { "val_loss" } else { "train_loss" };
         // O melhor resultado entre os treinos (marcado na situação); no empate, a menor perda final.
         let best_number = self
@@ -113,6 +114,34 @@ impl FraComparar {
         );
         self.data.selected = None;
         self.render(ui);
+    }
+
+    /// As colunas da grade: numa tabela, rodadas no lugar de épocas e sem o lote e o tempo por
+    /// imagem (que não existem ali).
+    fn set_columns(&mut self, ui: &mut Ui, table: bool) {
+        let col = |field: &str, title: &str, width: f64| ColumnSpec { field: field.into(), title: title.into(), width: Some(width), ..Default::default() };
+        let mut specs = vec![col("numero", "#", 40.0), col("quando", "Quando", 80.0), col("modelo", "Modelo", 180.0)];
+        if table {
+            specs.extend([
+                col("epocas", "Rodadas", 70.0),
+                col("taxa", "Taxa", 70.0),
+                col("resultado", "Resultado % ↑", 115.0),
+                col("melhor_epoca", "Melhor rodada", 105.0),
+                col("perda_final", "Perda final ↓", 100.0),
+            ]);
+        } else {
+            specs.extend([
+                col("epocas", "Épocas", 65.0),
+                col("lote", "Lote", 55.0),
+                col("taxa", "Taxa", 70.0),
+                col("resultado", "Resultado % ↑", 115.0),
+                col("melhor_epoca", "Melhor época", 95.0),
+                col("perda_final", "Perda final ↓", 100.0),
+                col("velocidade", "ms/imagem ↓", 100.0),
+            ]);
+        }
+        specs.extend([col("tempo", "Tempo", 80.0), col("situacao", "Situação", 120.0)]);
+        self.dgTreinos.set_columns(ui, &specs);
     }
 
     /// As métricas da tarefa que algum treino tem (numa tabela, as de categoria ou as de número,

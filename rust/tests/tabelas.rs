@@ -128,3 +128,15 @@ fn os_nomes_das_listas_nao_tem_ponto_e_virgula() {
         }
     }
 }
+
+/// O formato da data vai junto com a fonte: o inspect, o treino e o teste leem a coluna igual.
+#[test]
+fn o_formato_da_data_vai_com_a_fonte() {
+    let mut data = DataSource { file: "vendas.csv".into(), ..Default::default() };
+    data.date_formats.insert("quando".into(), "aaaammdd".into());
+    let job = tables::job(&data);
+    assert_eq!(job["source"]["date_formats"]["quando"], "aaaammdd");
+    // Um projeto gravado antes do formato abre sem ele.
+    let antigo: DataSource = serde_json::from_value(json!({ "file": "a.csv" })).unwrap();
+    assert!(antigo.date_formats.is_empty());
+}

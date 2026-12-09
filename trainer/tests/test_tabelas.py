@@ -332,3 +332,40 @@ def test_resumo_tem_o_histograma_e_os_mais_comuns():
     assert sum(hist["counts"]) == df["b"].notna().sum()
     assert [t["value"] for t in resumo["cor"]["top"]][:2] in (["azul", "verde"], ["verde", "azul"])
     assert tabdata.histogram(pd.Series([5.0, 5.0])) == {"edges": [5.0, 5.0], "counts": [2]}
+
+
+@pytest.mark.parametrize("formato,codigo", [
+    ("dd/mm/aaaa", "%d/%m/%Y"),
+    ("aaaammdd", "%Y%m%d"),
+    ("dd/mm/aaaa hh:mm", "%d/%m/%Y %H:%M"),
+    ("mm/dd/yy", "%m/%d/%y"),
+    ("dd-mmm-aaaa", "%d-%b-%Y"),
+    ("yyyy-mm-dd hh:nn:ss", "%Y-%m-%d %H:%M:%S"),
+    ("%d.%m.%Y", "%d.%m.%Y"),
+])
+def test_formato_da_data_da_tela(formato, codigo):
+    assert tabdata.strftime_format(formato) == codigo
+
+
+def test_data_num_formato_que_nao_se_adivinha(tmp_path):
+    # 20240131 parece um número, e 03/04/2024 seria lido como 3 de abril: o formato decide.
+    csv = tmp_path / "vendas.csv"
+    csv.write_text("quando;mes;valor\n20240131;04/03/2024;10\n20231201;12/25/2023;20\nxx;01/02/2024;30\n", encoding="utf-8")
+    fonte = {"path": str(csv), "date_formats": {"quando": "aaaammdd", "mes": "mm/dd/aaaa"}}
+    df = tabdata.read_table(fonte)
+    assert df["quando"].dt.strftime("%Y-%m-%d").tolist()[:2] == ["2024-01-31", "2023-12-01"]
+    assert df["mes"].dt.strftime("%Y-%m-%d").tolist() == ["2024-04-03", "2023-12-25", "2024-01-02"]
+    info = tabdata.inspect({"source": fonte})
+    assert info["kinds"]["quando"] == "date" and info["kinds"]["mes"] == "date"
+    assert info["preview"][0][:2] == ["2024-01-31", "2024-04-03"]
+    aviso = [w for w in info["warnings"] if w["code"] == "date_format"]
+    assert aviso and aviso[0]["column"] == "quando" and "1 valores" in aviso[0]["message"]
+    resumo = {i["name"]: i for i in info["summary"]}
+    assert sum(resumo["mes"]["periods"]["counts"]) == 3 and "12/2023" in resumo["mes"]["periods"]["labels"]
+
+
+def test_mes_por_extenso_em_portugues(tmp_path):
+    csv = tmp_path / "d.csv"
+    csv.write_text("dia\n31/jan/2024\n05/mar/2024\n10/dez/2023\n", encoding="utf-8")
+    df = tabdata.read_table({"path": str(csv), "date_formats": {"dia": "dd/mmm/aaaa"}})
+    assert df["dia"].dt.month.tolist() == [1, 3, 12]

@@ -164,7 +164,19 @@ pub fn list(project: &Project) -> Vec<Run> {
             let job = read_json(&dir.join("job.json"))?;
             let train = job.get("train")?;
             let key = train.get("model").or_else(|| train.get("size")).and_then(Value::as_str).unwrap_or_default();
-            let model = models.iter().find(|m| m.key == key).map_or(key.to_string(), |m| m.label.to_string());
+            let mut model = models.iter().find(|m| m.key == key).map_or(key.to_string(), |m| m.label.to_string());
+            // O Automático da tabela: o modelo que ganhou (gravado no meta.json do treino).
+            if key == "auto" {
+                if let Some(won) = read_json(&dir.join("meta.json")).and_then(|m| m.get("model")?.as_str().map(str::to_string)) {
+                    let name = match won.as_str() {
+                        "lightgbm" => "LightGBM",
+                        "xgboost" => "XGBoost",
+                        "mlp" => "rede neural",
+                        other => other,
+                    };
+                    model = format!("Automático: {name}");
+                }
+            }
             // No desempenho automático o job vai com o lote 0: o escolhido está no perf.json.
             let batch = train.get("batch_size").and_then(Value::as_u64).filter(|b| *b > 0);
             let batch = batch.or_else(|| read_json(&dir.join("perf.json"))?.get("batch_size")?.as_u64());

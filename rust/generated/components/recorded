@@ -16,8 +16,8 @@
     "len": 15296
   },
   "rust/fraComparar": {
-    "nanos": 1796834516593644300,
-    "len": 7980
+    "nanos": 1796836246850969500,
+    "len": 9425
   },
   "rust/fraCopias": {
     "nanos": 1796509922955116900,
@@ -52,24 +52,24 @@
     "len": 464
   },
   "rust/fraTabela": {
-    "nanos": 1796784639578040100,
-    "len": 14365
+    "nanos": 1796836583830574000,
+    "len": 17872
   },
   "rust/fraTestar": {
     "nanos": 1796520247429133300,
     "len": 31454
   },
   "rust/fraTesteTabela": {
-    "nanos": 1796834464817435400,
-    "len": 16668
+    "nanos": 1796839453446743400,
+    "len": 16941
   },
   "rust/fraTrechos": {
     "nanos": 1796528236598805000,
     "len": 14793
   },
   "rust/fraTreino": {
-    "nanos": 1796834209093837500,
-    "len": 54236
+    "nanos": 1796836495644232400,
+    "len": 54421
   },
   "rust/fraZoom": {
     "nanos": 1796496675190252800,

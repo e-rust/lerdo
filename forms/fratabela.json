@@ -97,9 +97,63 @@
                     "on_change": "cbTipoColuna_change",
                     "align": "client",
                     "margins": [0, 3],
-                    "hint": "Número, categoria e data entram no treino. Texto e identificador ficam fora."
+                    "hint": "Número e categoria entram no modelo. A data separa a validação (e serve às séries no tempo). Texto e identificador ficam fora."
                   }
                 ]
+              },
+              {
+                "class": "Layout",
+                "name": "lyFormatoData",
+                "left": 8,
+                "top": 8,
+                "height": 36,
+                "align": "top",
+                "visible": false,
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblFormatoData",
+                    "text": "Formato",
+                    "left": 8,
+                    "top": 8,
+                    "width": 60,
+                    "align": "left"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnFormatoData",
+                    "text": "Aplicar",
+                    "left": 8,
+                    "top": 8,
+                    "width": 80,
+                    "align": "right",
+                    "margins": [6, 3, 0, 3],
+                    "hint": "Lê a coluna de novo com este formato.",
+                    "on_click": "btnFormatoData_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtFormatoData",
+                    "text": "Edit1",
+                    "placeholder": "Vazio: descobre sozinho (ex.: dd/mm/aaaa)",
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "margins": [0, 3],
+                    "hint": "Como a data está escrita: dd (dia), mm (mês), mmm (jan, fev...), aaaa ou aa (ano), hh:mm:ss (hora). Ex.: dd/mm/aaaa, aaaammdd, mm/dd/aa hh:mm."
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblFormatoDica",
+                "wrap": true,
+                "left": 8,
+                "top": 8,
+                "height": 40,
+                "align": "top",
+                "visible": false,
+                "text_color": "text_muted"
               },
               {
                 "class": "CheckBox",

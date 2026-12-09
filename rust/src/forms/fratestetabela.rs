@@ -169,6 +169,9 @@ impl FraTesteTabela {
                         Ok(x) if columns[i] == "confiança" => format!("{}%", store::decimal(x * 100.0, 1)),
                         // A previsão e o erro de um número, curtos como no resumo.
                         Ok(x) if PREDICTION_COLUMNS.contains(&columns[i].as_str()) => short_number(x),
+                        // Os números da tabela com a vírgula, como a previsão ao lado (sem
+                        // arredondar: é o valor que estava no arquivo).
+                        Ok(x) if x.is_finite() && !cell.contains(['e', 'E']) => cell.replace('.', ","),
                         _ => short_cell(cell),
                     };
                     obj.insert(format!("c{i}"), json!(text));

@@ -31,6 +31,13 @@ leitura da tabela, a aba Dados, o ONNX com as colunas na entrada e as biblioteca
   arquivos, que podem ser trocados entre um treino e outro.
 - O tipo de cada coluna é descoberto e pode ser trocado: **número**, **categoria**, **data**,
   **texto** (fica fora do treino nesta versão) e **identificador** (fica fora do treino).
+- Uma **data** fica fora do modelo (ela serve para separar a validação pelo tempo e, na fase 2, é o
+  eixo da série). Quando o arquivo traz a data num jeito que não dá para adivinhar (`20240315`,
+  `15-mar-24`, `março/2024`), a aba Dados pede o **formato** da coluna, no jeito de quem escreve
+  (`dd/mm/aaaa`, `aaaammdd`, `mmm/aa`, `dd/mm/aaaa hh:nn`; o mês por extenso vale em português e
+  em inglês; quem preferir usa o `%d/%m/%Y` do Python). O formato vai com a fonte (`date_formats`)
+  para o treino e o Testar; os valores que não seguem o formato ficam vazios e viram um aviso com
+  quantos foram. O gráfico da coluna mostra quantas linhas há em cada dia, mês ou ano.
 - A leitura é toda no Python (pandas + pyarrow), pelo comando novo `inspect`, para o Excel, o
   Parquet, o CSV e o SQLite saírem iguais. O Rust guarda só o caminho, a tabela ou a consulta e o
   que o `inspect` devolve: nenhum banco é aberto no código da tela (a regra do AGENTS.md).
@@ -301,8 +308,8 @@ conhecidas):
 | 2. Preparar (**feito e conferido**: um ambiente já preparado só instala as bibliotecas novas, sem baixar o PyTorch de novo) | As bibliotecas novas no Python do Lerdo, com as versões fixas; o `env` diz se elas estão (o `tables` do `env.json`), e quem preparou antes é avisado para preparar de novo | Preparar numa pasta limpa |
 | 3. Base no app (**feito e testado; falta abrir o Adult no app**) | `Task::Tabular` e `DataKind::Table`; o arquivo, a tabela ou a consulta e a coluna a prever no Novo projeto e na aba Projeto; o `inspect` na conferência (`tables.rs`); a aba Dados (`fratabela`); as opções da Tabela no Avançado. O treino ainda recusa com uma mensagem | `cargo test` (`tests/tabelas.rs`) + abrir o Adult no app |
 | 4. Fase 1 no Python (**feito**) | `tabular.py` (LightGBM, XGBoost, a rede e o Automático; a separação aleatória, pela data ou por grupo; a validação cruzada; o peso da classe rara; a importância das colunas) e o `predict` da tabela (a previsão, a confiança e o CSV). O botão Treinar do app já treina a tabela | `pytest` (`test_tabular.py`): a regra, a importância e o ONNX igual |
-| 5. Fase 1 no app (**feito; falta treinar o Adult e o California Housing**) | O Novo projeto, o Treino (por rodada, sem os campos das imagens), o Avançado, a aba Testar da tabela (`fratestetabela`: na validação, noutra tabela e salvar o CSV com as previsões; o peso das colunas, o previsto × real de um número e a matriz de uma categoria) e o Comparar (só as métricas que os treinos têm). Conferido pela tela com duas tabelas geradas: uma categoria rara num CSV brasileiro e um preço | Treinar o Adult e o California Housing pela tela |
-| 6. Fase 2 no Python | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida | `pytest`: MASE < 1, a cobertura e o ONNX igual |
+| 5. Fase 1 no app (**feito e conferido**: o Adult, 48.842 linhas, F1 81,7% em 1 min 50 s no Automático; o California Housing, R² 0,852 em 10 s no LightGBM) | O Novo projeto, o Treino (por rodada, sem os campos das imagens), o Avançado, a aba Testar da tabela (`fratestetabela`: na validação, noutra tabela e salvar o CSV com as previsões; o peso das colunas, o previsto × real de um número e a matriz de uma categoria) e o Comparar (só as métricas que os treinos têm). Conferido pela tela com duas tabelas geradas: uma categoria rara num CSV brasileiro e um preço | Treinar o Adult e o California Housing pela tela |
+| 6. Fase 2 no Python | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida (**conferida antes**: sai com a atenção "eager" do T5 e o `nanmean` trocado por uma soma; responde igual, com o lote variável) | `pytest`: MASE < 1, a cobertura e o ONNX igual |
 | 7. Fase 2 no app | Os campos da série, o horizonte, o gráfico com a faixa e o Comparar | Treinar o ETT ou o Electricity pela tela |
 | 8. Fase 3 no Python | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
 | 9. Fase 3 no app | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |

@@ -16,6 +16,11 @@ pub struct FraTabela {
     pub lyTipoColuna: Layout,
     pub lblTipoColuna: Label,
     pub cbTipoColuna: ComboBox,
+    pub lyFormatoData: Layout,
+    pub lblFormatoData: Label,
+    pub btnFormatoData: Button,
+    pub edtFormatoData: Edit,
+    pub lblFormatoDica: Label,
     pub chkUsarColuna: CheckBox,
     pub chtColuna: Chart,
     pub splColunas: Splitter,
@@ -47,6 +52,11 @@ pub struct FraTabelaComponents {
     pub lyTipoColuna: Layout,
     pub lblTipoColuna: Label,
     pub cbTipoColuna: ComboBox,
+    pub lyFormatoData: Layout,
+    pub lblFormatoData: Label,
+    pub btnFormatoData: Button,
+    pub edtFormatoData: Edit,
+    pub lblFormatoDica: Label,
     pub chkUsarColuna: CheckBox,
     pub chtColuna: Chart,
     pub splColunas: Splitter,
@@ -87,6 +97,11 @@ impl FraTabela {
             lyTipoColuna: Layout { id: handles::resolve(ui, root, "lyTipoColuna", "Layout", &mut problems) },
             lblTipoColuna: Label { id: handles::resolve(ui, root, "lblTipoColuna", "Label", &mut problems) },
             cbTipoColuna: ComboBox { id: handles::resolve(ui, root, "cbTipoColuna", "ComboBox", &mut problems) },
+            lyFormatoData: Layout { id: handles::resolve(ui, root, "lyFormatoData", "Layout", &mut problems) },
+            lblFormatoData: Label { id: handles::resolve(ui, root, "lblFormatoData", "Label", &mut problems) },
+            btnFormatoData: Button { id: handles::resolve(ui, root, "btnFormatoData", "Button", &mut problems) },
+            edtFormatoData: Edit { id: handles::resolve(ui, root, "edtFormatoData", "Edit", &mut problems) },
+            lblFormatoDica: Label { id: handles::resolve(ui, root, "lblFormatoDica", "Label", &mut problems) },
             chkUsarColuna: CheckBox { id: handles::resolve(ui, root, "chkUsarColuna", "CheckBox", &mut problems) },
             chtColuna: Chart { id: handles::resolve(ui, root, "chtColuna", "Chart", &mut problems) },
             splColunas: Splitter { id: handles::resolve(ui, root, "splColunas", "Splitter", &mut problems) },
@@ -117,6 +132,11 @@ impl FraTabela {
             lyTipoColuna: instance.lyTipoColuna,
             lblTipoColuna: instance.lblTipoColuna,
             cbTipoColuna: instance.cbTipoColuna,
+            lyFormatoData: instance.lyFormatoData,
+            lblFormatoData: instance.lblFormatoData,
+            btnFormatoData: instance.btnFormatoData,
+            edtFormatoData: instance.edtFormatoData,
+            lblFormatoDica: instance.lblFormatoDica,
             chkUsarColuna: instance.chkUsarColuna,
             chtColuna: instance.chtColuna,
             splColunas: instance.splColunas,
@@ -186,6 +206,7 @@ impl FraTabela {
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
             "btnTabelaLer" => Some(self.btnTabelaLer),
+            "btnFormatoData" => Some(self.btnFormatoData),
             _ => None,
         }
     }
@@ -277,6 +298,19 @@ impl FraTabela {
         self.find_data_source(ui.name(sender)?)
     }
 
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtFormatoData" => Some(self.edtFormatoData),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -285,6 +319,8 @@ impl FraTabela {
             "lblTabelaAvisos" => Some(self.lblTabelaAvisos),
             "lblColunaNome" => Some(self.lblColunaNome),
             "lblTipoColuna" => Some(self.lblTipoColuna),
+            "lblFormatoData" => Some(self.lblFormatoData),
+            "lblFormatoDica" => Some(self.lblFormatoDica),
             "lblPrevia" => Some(self.lblPrevia),
             _ => None,
         }
@@ -301,6 +337,7 @@ impl FraTabela {
             "lyTabelaTopo" => Some(self.lyTabelaTopo),
             "lyColunas" => Some(self.lyColunas),
             "lyTipoColuna" => Some(self.lyTipoColuna),
+            "lyFormatoData" => Some(self.lyFormatoData),
             _ => None,
         }
     }

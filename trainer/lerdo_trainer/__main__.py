@@ -8,6 +8,20 @@ import traceback
 
 from .events import emit
 
+# As tarefas de tabela: as árvores (LightGBM, XGBoost) e o PyTorch no mesmo processo.
+TABLE_TASKS = ("tabular", "forecast", "patterns")
+
+
+def quiet_openmp() -> None:
+    """Os threads parados do OpenMP dormem em vez de girar.
+
+    O PyTorch traz o OpenMP dele, e o LightGBM usa o do Windows: os dois no mesmo processo, com os
+    threads girando à espera, brigam pelos núcleos e o treino da árvore fica até 100 vezes mais
+    lento (no Adult, 173 s em vez de 2 s). Vale antes de importar qualquer um dos dois.
+    """
+    os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+    os.environ.setdefault("KMP_BLOCKTIME", "0")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="lerdo_trainer")
@@ -40,6 +54,8 @@ def main() -> int:
 
         with open(args.job, encoding="utf-8-sig") as f:  # aceita o BOM de editores do Windows
             job = json.load(f)
+        if job.get("task") in TABLE_TASKS or job.get("source") or args.command == "inspect":
+            quiet_openmp()
         if args.command == "preview":
             from .augment import preview as preview_run
 

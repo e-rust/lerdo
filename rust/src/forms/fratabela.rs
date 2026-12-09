@@ -38,6 +38,12 @@ impl FraTabela {
             return;
         }
         self.lblTabelaResumo.set_text(ui, "Lendo a tabela...");
+        // Enquanto lê, o painel da coluna fica vazio (sem o gráfico de exemplo do designer).
+        self.chtColuna.set_title(ui, "");
+        self.chtColuna.set_labels(ui, &Vec::<String>::new());
+        self.chtColuna.set_series(ui, &[]);
+        self.lyFormatoData.set_visible(ui, false);
+        self.lblFormatoDica.set_visible(ui, false);
         let data = session::project().data;
         if data.check(session::task()).is_err() {
             self.lblTabelaResumo.set_text(ui, "Escolha o arquivo da tabela na aba Projeto.");
@@ -103,6 +109,8 @@ impl FraTabela {
                     "a resposta"
                 } else if features.contains(&name) {
                     "entra"
+                } else if kind == "date" {
+                    "separa a validação"
                 } else {
                     "fora"
                 };
@@ -171,11 +179,19 @@ impl FraTabela {
         self.cbTipoColuna.set_items(ui, &labels);
         let index = COLUMN_KINDS.iter().position(|(k, _)| *k == kind).map_or(-1, |i| i as i64);
         self.cbTipoColuna.set_item_index(ui, index);
-        let usable = matches!(kind.as_str(), "number" | "category" | "date") && name != target;
+        let usable = matches!(kind.as_str(), "number" | "category") && name != target;
         self.chkUsarColuna.set_checked(ui, usable && !data.ignored.contains(&name));
         self.chkUsarColuna.set_enabled(ui, usable);
-        self.chkUsarColuna.set_text(ui, if name == target { "É a coluna a prever" } else { "Entra no treino" });
-        self.data.filling = false;
+        self.chkUsarColuna.set_text(
+            ui,
+            if name == target {
+                "É a coluna a prever"
+            } else if kind == "date" {
+                "Fora do modelo: a data separa a validação"
+            } else {
+                "Entra no treino"
+            },
+        );
         let item = info
             .get("summary")
             .and_then(Value::as_array)
@@ -184,6 +200,15 @@ impl FraTabela {
             .find(|i| worker::text(i, "name") == name)
             .cloned()
             .unwrap_or(Value::Null);
+        // A data: o formato (vazio: descoberto sozinho) e o período lido com ele.
+        let date = kind == "date";
+        self.lyFormatoData.set_visible(ui, date);
+        self.lblFormatoDica.set_visible(ui, date);
+        if date {
+            self.edtFormatoData.set_text(ui, data.date_formats.get(&name).cloned().unwrap_or_default());
+            self.lblFormatoDica.set_text(ui, date_range_text(&item));
+        }
+        self.data.filling = false;
         self.draw_chart(ui, &item, &kind);
     }
 
@@ -201,6 +226,11 @@ impl FraTabela {
                 let labels = top.iter().map(|t| display_value(&worker::text(t, "value"))).collect();
                 let values = top.iter().map(|t| t.get("count").and_then(Value::as_f64).unwrap_or(0.0)).collect();
                 ("Os valores mais comuns", labels, values)
+            }
+            "date" => {
+                let labels = item.pointer("/periods/labels").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
+                let values = item.pointer("/periods/counts").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+                ("Quantas linhas em cada período", labels, values)
             }
             _ => ("Sem gráfico para este tipo", Vec::new(), Vec::new()),
         };
@@ -257,6 +287,25 @@ impl FraTabela {
         })
     }
 
+    /// O formato da data da coluna escolhida: grava e lê a tabela de novo com ele.
+    pub fn btnFormatoData_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let Some(column) = self.data.selected.clone() else { return Ok(()) };
+        let format = self.edtFormatoData.text(ui).trim().to_string();
+        self.change_data(ui, move |d| {
+            if format.is_empty() {
+                // Sem o formato, o tipo volta a ser o descoberto (o "data" forçado pelo formato sai).
+                if d.date_formats.remove(&column).is_some() && d.kinds.get(&column).is_some_and(|k| k == "date") {
+                    d.kinds.remove(&column);
+                }
+            } else {
+                d.date_formats.insert(column.clone(), format);
+                // Com o formato, a coluna é uma data (um 20240131 seria lido como número).
+                d.kinds.insert(column, "date".into());
+            }
+        })
+    }
+
     pub fn chkUsarColuna_change(&mut self, ui: &mut Ui, sender: crate::generated::CheckBox, value: bool) -> Result<(), String> {
         let _ = sender;
         if self.data.filling {
@@ -308,6 +357,28 @@ fn range_text(item: &Value, kind: &str) -> String {
             .join(", "),
         _ => String::new(),
     }
+}
+
+/// O período de uma coluna de data, como a tela mostra ("De 31/01/2023 a 15/12/2024.").
+pub fn date_range_text(item: &Value) -> String {
+    let (min, max) = (worker::text(item, "min"), worker::text(item, "max"));
+    if min.is_empty() || max.is_empty() {
+        return "Nenhum valor virou data: escreva o formato (ex.: dd/mm/aaaa) e clique em Aplicar.".into();
+    }
+    format!("De {} a {}. Se as datas estão trocadas, escreva o formato e clique em Aplicar.", br_date(&min), br_date(&max))
+}
+
+/// "2024-01-31T10:30:00" → "31/01/2024 10:30" (sem a hora quando é meia-noite).
+fn br_date(iso: &str) -> String {
+    let (day, time) = iso.split_once('T').unwrap_or((iso, ""));
+    let parts: Vec<&str> = day.split('-').collect();
+    let day = match parts.as_slice() {
+        [y, m, d] => format!("{d}/{m}/{y}"),
+        _ => day.to_string(),
+    };
+    // Os segundos zerados saem ("10:30:00" → "10:30").
+    let time = time.strip_suffix(":00").unwrap_or(time);
+    if time.is_empty() || time == "00:00" { day } else { format!("{day} {time}") }
 }
 
 /// O vazio aparece como "(vazio)".

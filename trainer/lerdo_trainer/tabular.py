@@ -65,6 +65,7 @@ class Data:
     fingerprint: dict = field(default_factory=dict)
     ignored: list[str] = field(default_factory=list)
     origin: np.ndarray | None = None  # a linha de cada exemplo na tabela lida (a partir de 0)
+    all_kinds: dict[str, str] = field(default_factory=dict)  # o tipo de todas as colunas (a data, o grupo)
 
     @property
     def classes(self) -> int:
@@ -125,7 +126,7 @@ def load(data_job: dict) -> Data:
     if len(y) < MIN_ROWS:
         raise ValueError(f"A tabela tem só {len(y)} linhas com \"{target}\": são precisas pelo menos {MIN_ROWS}.")
     return Data(problem=problem, target=target, columns=columns, kinds={c: kinds[c] for c in columns}, x=x, y=y,
-                labels=labels, frame=df, fingerprint=fingerprint, ignored=ignored, origin=origin)
+                labels=labels, frame=df, fingerprint=fingerprint, ignored=ignored, origin=origin, all_kinds=kinds)
 
 
 def split(data: Data, cfg: dict) -> tuple[np.ndarray, np.ndarray, str]:
@@ -158,7 +159,7 @@ def split(data: Data, cfg: dict) -> tuple[np.ndarray, np.ndarray, str]:
 def _split_column(data: Data, cfg: dict, kind: str | None) -> str:
     column = (cfg.get("tab_split_column") or "").strip()
     if not column and kind == "date":
-        dates = [c for c in data.frame.columns if tabdata.detect_kind(data.frame[c], c) == "date"]
+        dates = [c for c in data.frame.columns if data.all_kinds.get(c) == "date"]
         if not dates:
             raise ValueError("Separar pela data pede uma coluna de data: escolha a coluna da separação no Avançado.")
         column = dates[0]
@@ -422,7 +423,9 @@ def train_mlp(data: Data, tr: np.ndarray, va: np.ndarray, cfg: dict, live: bool,
     optimizer = torch.optim.AdamW(net.parameters(), lr=_mlp_lr(cfg), weight_decay=1e-4)
     total = int(epochs or cfg.get("epochs") or 200)
     patience = int(cfg.get("patience") or 0) if epochs is None else 0
-    batch = int(cfg.get("batch_size") or 256) or 256
+    # O lote automático cresce com a tabela (uns 50 passos por época): na GPU, lotes pequenos
+    # numa tabela grande gastam mais tempo chamando a placa que calculando.
+    batch = int(cfg.get("batch_size") or 0) or int(np.clip(len(a_tr) // 50, 256, 4096))
     batch = max(8, min(batch, len(a_tr)))
     x_t = torch.from_numpy(a_tr).to(device)
     t_tr = t_tr.to(device)

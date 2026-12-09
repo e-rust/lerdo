@@ -77,6 +77,7 @@
     "fraOpcao.dlgPastaOpcao_select": 2,
     "fraOpcao.edtValor_change": 2,
     "fraOpcao.nbValor_change": 2,
+    "fraTabela.btnFormatoData_click": 2,
     "fraTabela.btnTabelaLer_click": 1,
     "fraTabela.cbAlvo_change": 1,
     "fraTabela.cbTipoColuna_change": 1,
@@ -275,6 +276,7 @@
         "fraOpcao/dlgPastaOpcao.on_select": "dlgPastaOpcao_select",
         "fraOpcao/edtValor.on_change": "edtValor_change",
         "fraOpcao/nbValor.on_change": "nbValor_change",
+        "fraTabela/btnFormatoData.on_click": "btnFormatoData_click",
         "fraTabela/btnTabelaLer.on_click": "btnTabelaLer_click",
         "fraTabela/cbAlvo.on_change": "cbAlvo_change",
         "fraTabela/cbTipoColuna.on_change": "cbTipoColuna_change",
@@ -699,6 +701,10 @@
         },
         "fraOpcao.nbValor_change": {
           "hash": "v2:8293b72aab16e057",
+          "seen": 2
+        },
+        "fraTabela.btnFormatoData_click": {
+          "hash": "v2:3a5622869fc52da3",
           "seen": 2
         },
         "fraTabela.btnTabelaLer_click": {
@@ -1167,6 +1173,7 @@
     "btnEscolherTeste",
     "btnEsqueleto",
     "btnExcluir",
+    "btnFormatoData",
     "btnImagens",
     "btnImportarCancelar",
     "btnImportarOk",
@@ -1307,6 +1314,7 @@
     "edtClasses",
     "edtCores",
     "edtEsqueleto",
+    "edtFormatoData",
     "edtImagens",
     "edtNome",
     "edtOnnxDir",
@@ -1472,6 +1480,8 @@
     "lblExplica",
     "lblFiltro",
     "lblFiltrosAjuda",
+    "lblFormatoData",
+    "lblFormatoDica",
     "lblGaleria",
     "lblGama",
     "lblGirar",
@@ -1643,6 +1653,7 @@
     "lyEsquerda",
     "lyFiltros",
     "lyFolha",
+    "lyFormatoData",
     "lyFoto",
     "lyGaleriaTopo",
     "lyGama",

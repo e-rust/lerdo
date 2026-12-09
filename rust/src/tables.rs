@@ -201,12 +201,13 @@ pub fn target(info: &Value, data: &DataSource) -> String {
     worker::text(info, "suggested_target")
 }
 
-/// As colunas que entram no treino: sem a resposta, sem as tiradas, sem texto e sem IDs.
+/// As colunas que entram no modelo: sem a resposta, sem as tiradas, sem texto, sem IDs e sem
+/// datas (a data separa a validação e serve às séries no tempo, mas não é entrada do ONNX).
 pub fn features(info: &Value, data: &DataSource) -> Vec<String> {
     let target = target(info, data);
     columns(info)
         .into_iter()
-        .filter(|c| *c != target && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category" | "date"))
+        .filter(|c| *c != target && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category"))
         .collect()
 }
 

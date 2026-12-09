@@ -330,6 +330,9 @@ pub struct DataSource {
     pub kinds: std::collections::BTreeMap<String, String>,
     /// Tabelas: as colunas tiradas do treino.
     pub ignored: Vec<String>,
+    /// Tabelas: o formato de cada coluna de data que não se descobre sozinho (`dd/mm/aaaa`,
+    /// `aaaammdd`; o `tabdata.strftime_format` explica as partes).
+    pub date_formats: std::collections::BTreeMap<String, String>,
 }
 
 /// Os tipos de coluna de uma tabela (os do `tabdata.py`), com o texto da tela.
@@ -418,6 +421,7 @@ impl DataSource {
             "sheet": self.table,
             "table": self.table,
             "query": self.query.trim(),
+            "date_formats": self.date_formats,
         })
     }
 

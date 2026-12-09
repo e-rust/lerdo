@@ -78,12 +78,34 @@ def as_float32(x: pd.DataFrame, kinds: dict[str, str]) -> pd.DataFrame:
     return out
 
 
+def with_input_names(model, names: dict[str, str]):
+    """Uma cópia do preparo (ou do `Pipeline` com ele) que chama as colunas pelo nome da entrada do
+    ONNX: o skl2onnx liga cada coluna do `ColumnTransformer` à entrada de mesmo nome, e a entrada
+    não pode ter "-", espaço ou acento (`education-num` vira `education_num`)."""
+    import copy
+
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import Pipeline
+
+    model = copy.deepcopy(model)
+    ct = model.steps[0][1] if isinstance(model, Pipeline) else model
+    if not isinstance(ct, ColumnTransformer):
+        return model
+    rename = lambda cols: [names.get(c, c) for c in cols] if isinstance(cols, (list, tuple)) else cols  # noqa: E731
+    ct.transformers_ = [(n, t, rename(cols)) for n, t, cols in ct.transformers_]
+    ct.transformers = [(n, t, rename(cols)) for n, t, cols in ct.transformers]
+    if hasattr(ct, "feature_names_in_"):
+        ct.feature_names_in_ = np.array([names.get(c, c) for c in ct.feature_names_in_], dtype=object)
+    return model
+
+
 def export_pipeline(pipeline, columns: list[str], kinds: dict[str, str], path: Path, classifier: bool) -> dict:
     """Um `Pipeline` do scikit-learn (o preparo e o modelo) num ONNX só. Devolve os nomes das entradas."""
     from skl2onnx import convert_sklearn
 
     register_converters()
     names = tabdata.input_names(columns)
+    pipeline = with_input_names(pipeline, names)
     model = pipeline.steps[-1][1]
     options = {id(model): {"zipmap": False}} if classifier else None
     onx = convert_sklearn(pipeline, initial_types=initial_types(columns, kinds, names),
@@ -99,7 +121,8 @@ def export_preprocessor(preprocessor, columns: list[str], kinds: dict[str, str])
     from skl2onnx import convert_sklearn
 
     names = tabdata.input_names(columns)
-    onx = convert_sklearn(preprocessor, initial_types=initial_types(columns, kinds, names), target_opset=OPSET)
+    onx = convert_sklearn(with_input_names(preprocessor, names), initial_types=initial_types(columns, kinds, names),
+                          target_opset=OPSET)
     rename_output(onx, onx.graph.output[0].name, "features")
     return onx, names
 

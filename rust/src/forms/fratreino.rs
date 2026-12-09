@@ -800,11 +800,13 @@ impl FraTreino {
         self.chtMetricas.set_series(ui, &series);
         self.data.metric = Some(v.clone());
         // A métrica atrasada não volta a barra nem a etapa, que já estão na época seguinte.
+        // Nas árvores de uma tabela são rodadas (a rede da tabela também conta assim, para ler igual).
+        let unit = if session::task().table() { "Rodada" } else { "Época" };
         if epoch >= self.data.epoch {
             self.pbTreino.set_value(ui, (epoch / epochs * 0.95).clamp(0.0, 0.95));
-            self.lblEtapa.set_text(ui, format!("Época {epoch}/{epochs} concluída"));
+            self.lblEtapa.set_text(ui, format!("{unit} {epoch}/{epochs} concluída"));
         }
-        self.push_log(format!("Época {epoch}/{epochs}: {}", parts.join(" · ")));
+        self.push_log(format!("{unit} {epoch}/{epochs}: {}", parts.join(" · ")));
     }
 
     /// O processo terminou: grava como foi e libera a tela.

@@ -70,6 +70,7 @@ Cada projeto gera um ONNX. Vários casos pedem um depois do outro.
 | Colunas calculadas e filtros | feito | Na aba Dados: as partes de uma data (ano, mês, dia, dia da semana...) e as contas com as colunas viram colunas novas, que a previsão calcula sozinha numa tabela nova; os filtros tiram do treino as linhas com ruído ou erradas. Também no MCP (`update_project`). |
 | Outros bancos | feito | DuckDB (`.duckdb`), PostgreSQL e MySQL (o endereço `postgresql://` ou `mysql://`) pelo mesmo caminho do SQLite, só leitura; a senha fica nas chaves do Lerdo (`bancos.json`), nunca no projeto. |
 | Juntar, repetidas, contas e filtros novos | feito | Na aba Dados: juntar colunas de outra tabela pela chave, tirar as linhas repetidas (e o aviso das respostas que brigam), as contas com `se`, `faixa` e as funções de texto, os filtros com **e o de cima**, `não contém` e `é um de`. |
+| Corte no ONNX, pesos das classes e aviso de dados mudados | feito | O ponto de corte (e os pesos das classes, com três ou mais) vai dentro do ONNX: o `label` já sai com ele. Com três classes ou mais, o peso de cada classe e os de melhor F1 médio. A aba Dados e o Testar avisam quando a tabela mudou desde o último treino. |
 | Texto livre, porquê e ponto de corte | feito | Uma coluna de frases entra pelas palavras (TF-IDF dentro do ONNX); o Testar diz por que cada previsão saiu assim; nas duas classes, o ponto de corte com a precisão e a revocação de cada um. |
 
 ## 6. Casos discutidos

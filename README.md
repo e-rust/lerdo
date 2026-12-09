@@ -157,8 +157,18 @@ Numa categoria de **duas classes**, o **ponto de corte** diz a partir de que cha
 responde a classe rara (a "positiva"): abaixo de 0,5, avisa mais e erra mais para o lado do aviso
 (acha mais fraudes, com mais alarmes falsos); acima, avisa menos. A linha diz, na validação, quanto
 ele avisa, quantos dos avisados eram (a precisão) e quantos dos que eram ele acha (a revocação).
-**O de melhor F1** escolhe o corte do melhor equilíbrio. O corte fica no `.json` do ONNX
-(`threshold`), continua no próximo treino e vale no Testar, no Salvar e no MCP.
+**O de melhor F1** escolhe o corte do melhor equilíbrio. O corte fica no `.json` e dentro do
+próprio ONNX (o `label` já sai com ele), continua no próximo treino e vale no Testar, no Salvar e no
+MCP.
+
+Com **três classes ou mais**, a mesma linha mostra o **peso das classes** (`alto = 2,8; baixo = 0,5;
+médio = 1`): a resposta é a classe de maior chance × peso, e um peso maior faz o modelo responder
+mais aquela classe (acha mais casos dela, com mais alarmes falsos). **O de melhor F1** escolhe os
+pesos do melhor F1 médio na validação. Os pesos também vão para o `.json` e para dentro do ONNX.
+
+Quando a tabela muda depois do treino (linhas novas, outro conteúdo, outros ajustes da aba Dados),
+a aba Dados e o Testar na validação avisam: o modelo não viu os dados de agora, e as linhas da
+validação podem não ser mais as mesmas.
 
 ![Testar: o porquê de cada previsão e o ponto de corte](docs/images/testar-porque.webp)
 
@@ -492,8 +502,8 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | `suggest_annotations` | Caixas, contornos ou pontos sugeridos (o modelo do projeto, OWLv2, Grounding DINO, SAM 3, Qwen3-VL, ViTPose, MediaPipe), sem gravar: o agente confere e grava com `set_annotations`. As perguntas em inglês de cada classe mudam em `edit_classes` (`prompts`) |
 | `measure_suggestions` | Mede uma ou mais fontes nas imagens já anotadas: precisão, recall e F1 no limiar das opções, o melhor limiar e o recall sem olhar a classe |
 | `import_videos` | Tira imagens de vídeos para o projeto, como o **Importar vídeos...** da Galeria (o intervalo, o lado maior e a categoria) |
-| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas, se os dados servem para a tarefa, quantas linhas cada filtro tira, quantas acharam par em cada junção e quantas repetidas saíram |
-| `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; o porquê de cada previsão na tabela; `threshold` muda o ponto de corte (duas classes); `save` grava o CSV |
+| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas, se os dados servem para a tarefa, quantas linhas cada filtro tira, quantas acharam par em cada junção, quantas repetidas saíram e se a tabela mudou desde o último treino |
+| `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; o porquê de cada previsão na tabela; `threshold` muda o ponto de corte (duas classes) e `weights` o peso das classes (três ou mais); `save` grava o CSV |
 | `explain` | O que o modelo de tabela aprendeu: o peso de cada coluna, as métricas, o erro da série ou o que cada grupo tem de diferente e o normal de cada coluna |
 | `search_datasets` | Procura datasets prontos (Hugging Face, OpenML nas tarefas de tabela, bases conhecidas e, com a chave, Roboflow Universe e Kaggle) pelo texto e pela tarefa, com a licença e se pode usar comercialmente (`commercial`: yes, conditions, no, unknown); `download_id` é o que passar ao `download_dataset` |
 | `download_dataset` | Baixa um dataset (Hugging Face, OpenML, Roboflow, Kaggle ou uma base conhecida de tabela) e cria o projeto, como o **Baixar e criar projeto** (`max_images`: 1000 por padrão, 0 o inteiro; `plan`: true só mostra o que viria, sem baixar) |
@@ -566,8 +576,9 @@ escala): passe as colunas como estão na tabela. O `.json` ao lado diz as coluna
 As colunas calculadas são entradas como as outras: o `derived` do `.json` diz como calcular cada
 uma (a parte da data ou a conta), e o `joins` diz as tabelas juntadas (sem a senha), para quem
 usa o ONNX fora do Lerdo. Uma coluna de texto livre é uma entrada de texto como as categorias. Numa
-categoria de duas classes, o `threshold` diz o ponto de corte escolhido: o `label` do ONNX usa 0,5;
-quem quiser o corte compara `probabilities` da classe `threshold.positive` com `threshold.value`.
+categoria, o `label` do ONNX já sai com o ponto de corte (duas classes, o `threshold` do `.json`) ou
+com os pesos das classes (três ou mais, o `class_weights`): o ONNX calcula
+`argmax(probabilities × class_weights)`, e o Lerdo regrava os pesos no ONNX quando o corte muda.
 
 | Tarefa | Saída do ONNX |
 |---|---|

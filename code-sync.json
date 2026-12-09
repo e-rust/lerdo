@@ -108,8 +108,8 @@
     "fraTestar.dlgPastaTeste_select": 1,
     "fraTestar.dlgTeste_select": 1,
     "fraTestar.edtAlinhar_change": 1,
-    "fraTesteTabela.btnCorteAplicar_click": 1,
-    "fraTesteTabela.btnCorteMelhor_click": 1,
+    "fraTesteTabela.btnCorteAplicar_click": 2,
+    "fraTesteTabela.btnCorteMelhor_click": 2,
     "fraTesteTabela.btnTesteArquivo_click": 1,
     "fraTesteTabela.btnTesteSalvar_click": 1,
     "fraTesteTabela.btnTesteValidacao_click": 3,
@@ -868,12 +868,12 @@
           "seen": 1
         },
         "fraTesteTabela.btnCorteAplicar_click": {
-          "hash": "v2:44853bb664d2bbbc",
-          "seen": 1
+          "hash": "v2:21ba6f151be8e1db",
+          "seen": 2
         },
         "fraTesteTabela.btnCorteMelhor_click": {
-          "hash": "v2:f643305d8fda41dc",
-          "seen": 1
+          "hash": "v2:0a9fa3042e48b5f0",
+          "seen": 2
         },
         "fraTesteTabela.btnTesteArquivo_click": {
           "hash": "v2:b0f54677b0f54625",

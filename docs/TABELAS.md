@@ -405,3 +405,25 @@ treino e no Testar na tabela do projeto.
   rodam com `LERDO_TEST_PG` e `LERDO_TEST_MYSQL`.
 - **No MCP**: `update_project` recebe `joins` e `dedupe`; `inspect_table` diz as junções e as
   repetidas; `predict_table` aceita `threshold` e devolve o `por quê`.
+
+## Depois da 0.8.1: o corte no ONNX, os pesos das classes e o aviso de dados mudados (**feito**)
+
+- **O corte dentro do ONNX**: o ONNX de uma categoria ganha um `class_weights` (`[classes]`, float32)
+  e o `label` passa a ser `ArgMax(probabilities × class_weights)`; o `label` original do modelo
+  sai do grafo. Com duas classes, o ponto de corte `t` vira os pesos `1 − t` (a positiva) e `t`
+  (a outra): `p ≥ t` ⇔ `p(1 − t) ≥ (1 − p)t`. O ONNX é conferido com os pesos 1 (a maior chance,
+  como o Python) e depois recebe os pesos escolhidos. O Lerdo prevê com a mesma conta, em float32.
+- **Mudar o corte ou os pesos**: o Testar manda o pedido (`cut`: `{"threshold": 0,3}` ou
+  `{"weights": {"alto": 2}}`) no próprio `predict`, que grava o `.json` e o ONNX antes de prever
+  (`tabular.apply_cut`, `tabonnx.set_class_weights`). Um ONNX antigo, sem `class_weights`, só tem
+  o `.json` mudado.
+- **Os pesos das classes** (três ou mais): `class_weights` no `.json` = `{labels, values, best,
+  f1, best_f1, base_f1}`. Os de melhor F1 médio saem de uma busca uma classe por vez, pelos pesos
+  de 0,25 a 4, três voltas (até 50 classes). Os pesos escolhidos continuam no próximo treino.
+- **O aviso de dados mudados**: o `.json` do modelo guarda a marca da tabela do treino
+  (`fingerprint`: as linhas, as colunas e o hash). A aba Dados (`tables::changed_since_training`), o
+  `inspect_table` do MCP e o Testar na validação (`changed` no `predict` com `rows`) comparam com a
+  tabela de agora. Os ajustes da aba Dados (junções, contas, filtros, repetidas) entram na marca.
+- **Na aba Dados**: a tela repõe os valores das caixas ao reler a tabela, e o evento chegava como uma
+  mudança (com um treino rodando, era um erro na tela; sem treino, gravava o projeto à toa). Uma
+  mudança que não muda nada agora não grava nem reclama.

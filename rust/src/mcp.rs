@@ -588,7 +588,8 @@ fn tools() -> Value {
                     "table": { "type": "string", "description": "Com `file`: a aba do Excel ou a tabela do SQLite." },
                     "query": { "type": "string", "description": "Com `file` no SQLite: a consulta SELECT." },
                     "validation": { "type": "boolean", "description": "Tabela: só as linhas da validação do último treino (as que o modelo não viu)." },
-                    "threshold": { "type": "number", "minimum": 0.01, "maximum": 0.99, "description": "Tabela de duas classes: o ponto de corte (a chance da classe positiva a partir da qual a resposta é ela; padrão 0,5). Fica gravado no .json do modelo e vale nas próximas previsões; o explain mostra a curva da validação (precisão e revocação em cada ponto)." },
+                    "threshold": { "type": "number", "minimum": 0.01, "maximum": 0.99, "description": "Tabela de duas classes: o ponto de corte (a chance da classe positiva a partir da qual a resposta é ela; padrão 0,5). Fica gravado no .json e no ONNX do modelo (o label do ONNX já sai com ele) e vale nas próximas previsões; o explain mostra a curva da validação (precisão e revocação em cada ponto)." },
+                    "weights": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }, "description": "Tabela de três classes ou mais: o peso de cada classe ({\"classe\": 2}; 1 = como o modelo aprendeu; as que faltam ficam como estão). A classe vem da maior chance × peso: um peso maior faz o modelo responder mais aquela classe. Fica gravado no .json e no ONNX; o explain mostra os pesos de melhor F1 médio na validação (class_weights.best)." },
                     "save": { "type": "string", "description": "Grava a tabela com a previsão neste CSV." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Quantas linhas voltam (padrão 20)." }
                 },
@@ -1677,8 +1678,10 @@ fn table_args(data: &mut store::DataSource, args: &Value) {
 
 fn inspect_table(args: &Value) -> Result<Value, String> {
     let has_project = args.get("project").and_then(Value::as_str).is_some_and(|p| !p.trim().is_empty());
+    let mut trained_project = None;
     let (mut data, task) = if has_project {
         let project = table_project(args)?;
+        trained_project = Some(project.clone());
         (project.data.clone(), project.task)
     } else {
         let key = args.get("task").and_then(Value::as_str).unwrap_or("tabular");
@@ -1739,6 +1742,11 @@ fn inspect_table(args: &Value) -> Result<Value, String> {
             "duplicate_keys": info.pointer(&format!("/joined/{i}/duplicates")),
             "error": info.pointer(&format!("/joined/{i}/error")) })).collect::<Vec<_>>(),
         "duplicates_removed": info.get("deduped"),
+        // A tabela lida agora contra a do último treino (só com `project` e sem outra tabela).
+        "changed_since_training": trained_project
+            .as_ref()
+            .filter(|p| p.data.file == data.file && p.data.table == data.table && p.data.query == data.query)
+            .and_then(|p| tables::changed_since_training(p, &info)),
         "rows": table_rows(info.get("columns").unwrap_or(&Value::Null), info.get("preview").unwrap_or(&Value::Null), rows),
     }))
 }
@@ -1752,8 +1760,22 @@ fn predict_table(args: &Value) -> Result<Value, String> {
     if other && !store::is_server(&data.file) && !Path::new(&data.file).is_file() {
         return Err(format!("Arquivo não encontrado: {}", data.file));
     }
+    let mut cut = None;
     if let Some(value) = args.get("threshold").and_then(Value::as_f64) {
-        tables::set_threshold(&onnx, value)?;
+        if tables::threshold(&onnx).is_none() {
+            return Err("`threshold` vale para um modelo de tabela de duas classes (com mais, use `weights`).".into());
+        }
+        cut = Some(tables::threshold_cut(value)?);
+    }
+    if let Some(weights) = args.get("weights").filter(|w| !w.is_null()) {
+        let cw = tables::class_weights(&onnx).ok_or("`weights` vale para um modelo de tabela de três classes ou mais (com duas, use `threshold`).")?;
+        let labels: Vec<String> = cw.get("labels").and_then(Value::as_array).into_iter().flatten().map(|l| l.as_str().map_or_else(|| l.to_string(), str::to_string)).collect();
+        let text = match weights {
+            Value::Object(map) => map.iter().map(|(k, v)| format!("{k} = {}", v.as_f64().map_or_else(|| v.to_string(), |f| f.to_string()))).collect::<Vec<_>>().join("; "),
+            Value::String(s) => s.clone(),
+            _ => return Err("`weights`: um objeto com o peso de cada classe ({\"classe\": 2}).".into()),
+        };
+        cut = Some(tables::weights_cut(&text, &labels)?);
     }
     let save = args.get("save").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     if project.task == Task::Forecast {
@@ -1768,7 +1790,10 @@ fn predict_table(args: &Value) -> Result<Value, String> {
     } else {
         None
     };
-    let mut res = tables::predict(&onnx, data.table_source(), rows, save)?;
+    if cut.is_some() && project.task != Task::Tabular {
+        return Err("`threshold` e `weights` valem para a tarefa Tabela.".into());
+    }
+    let mut res = tables::predict(&onnx, data.table_source(), rows, save, cut)?;
     let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 500) as usize;
     let rows = table_rows(res.get("columns").unwrap_or(&Value::Null), res.get("preview").unwrap_or(&Value::Null), limit);
     if let Value::Object(map) = &mut res {
@@ -1837,7 +1862,7 @@ fn explain(args: &Value) -> Result<Value, String> {
     let how = match project.task {
         Task::Forecast => "mase abaixo de 1: melhor que repetir a última estação; coverage: quanto do real caiu dentro da faixa.",
         Task::Patterns => "profiles: o que cada grupo tem de diferente da tabela toda; threshold: a nota a partir da qual a linha é estranha; stats: o normal de cada coluna (low e high, de 1% a 99%).",
-        _ => "importance: quanto cada coluna pesa na previsão (maior pesa mais); val_*: as métricas na validação.",
+        _ => "importance: quanto cada coluna pesa na previsão (maior pesa mais); val_*: as métricas na validação; threshold (duas classes): o ponto de corte e a curva da validação; class_weights (três ou mais): os pesos das classes (values), os de melhor F1 médio (best) e o F1 médio de cada um; fingerprint: a marca da tabela do treino.",
     };
     Ok(json!({ "project": project.name, "task": project.task.key(), "onnx": onnx, "how_to_read": how, "model": meta }))
 }

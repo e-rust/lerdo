@@ -73,10 +73,15 @@ pub fn val_rows(project: &Project) -> Option<Vec<u64>> {
 /// Roda o ONNX de uma tabela no worker (`predict` com `source`): a previsão de cada linha e os
 /// padrões (a matriz de confusão ou o previsto × real, e a importância das colunas).
 /// `rows`: só essas linhas da tabela (a validação); `save`: grava o CSV com as previsões.
-pub fn predict(onnx: &std::path::Path, source: Value, rows: Option<Vec<u64>>, save: Option<String>) -> Result<Value, String> {
+/// `cut`: grava antes o ponto de corte ou os pesos das classes (`threshold_cut`, `weights_cut`)
+/// no `.json` e no ONNX.
+pub fn predict(onnx: &std::path::Path, source: Value, rows: Option<Vec<u64>>, save: Option<String>, cut: Option<Value>) -> Result<Value, String> {
     let mut job = json!({ "onnx": onnx, "source": source, "max_rows": PREVIEW_ROWS * 5 });
     if let Some(rows) = rows {
         job["rows"] = json!(rows);
+    }
+    if let Some(cut) = cut {
+        job["cut"] = cut;
     }
     if let Some(save) = save {
         job["save"] = json!(save);
@@ -238,21 +243,106 @@ pub fn threshold(onnx: &std::path::Path) -> Option<Value> {
     meta.get("threshold").filter(|t| t.is_object()).cloned()
 }
 
-/// Grava o ponto de corte escolhido no `.json` do modelo: a previsão do Lerdo e quem usar o ONNX
-/// fora dele leem dali (o próximo treino mantém o valor).
-pub fn set_threshold(onnx: &std::path::Path, value: f64) -> Result<(), String> {
-    if !(0.0..=1.0).contains(&value) || value <= 0.0 || value >= 1.0 {
+/// Os pesos das classes de um modelo de três classes ou mais (o `class_weights` do `.json`): as
+/// classes, os pesos escolhidos, os de melhor F1 médio e o F1 médio de cada um na validação.
+pub fn class_weights(onnx: &std::path::Path) -> Option<Value> {
+    let text = std::fs::read_to_string(onnx.with_extension("json")).ok()?;
+    let meta: Value = serde_json::from_str(&text).ok()?;
+    meta.get("class_weights").filter(|t| t.is_object()).cloned()
+}
+
+/// O pedido que grava o ponto de corte junto com o próximo teste (`predict` com `cut`): o worker
+/// muda o `.json` e o ONNX, e quem usar o ONNX fora do Lerdo já recebe a classe com o corte (o
+/// próximo treino mantém o valor).
+pub fn threshold_cut(value: f64) -> Result<Value, String> {
+    if !value.is_finite() || value <= 0.0 || value >= 1.0 {
         return Err("O ponto de corte vai de 0,01 a 0,99.".into());
     }
-    let path = onnx.with_extension("json");
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("Não li {}: {e}", path.display()))?;
-    let mut meta: Value = serde_json::from_str(&text).map_err(|e| format!("{} inválido: {e}", path.display()))?;
-    let Some(cut) = meta.get_mut("threshold").filter(|t| t.is_object()) else {
-        return Err("O ponto de corte vale para prever uma categoria de duas classes (treine de novo um modelo antigo).".into());
+    Ok(json!({ "threshold": (value * 1000.0).round() / 1000.0 }))
+}
+
+/// Os pesos como se escrevem na tela: "a = 1; b = 1,5; c = 3" (`key`: `values` ou `best`).
+pub fn weights_text(cw: &Value, key: &str) -> String {
+    let labels = cw.get("labels").and_then(Value::as_array).cloned().unwrap_or_default();
+    let values = cw.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+    labels
+        .iter()
+        .zip(values.iter())
+        .map(|(l, v)| format!("{} = {}", l.as_str().map_or_else(|| l.to_string(), str::to_string), weight_number(v.as_f64().unwrap_or(1.0))))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn weight_number(v: f64) -> String {
+    let text = format!("{:.3}", v);
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    text.replace('.', ",")
+}
+
+/// Lê "a = 1; b = 1,5" (as classes que faltam ficam como estão) no pedido do `predict`.
+pub fn weights_cut(text: &str, labels: &[String]) -> Result<Value, String> {
+    let mut out = serde_json::Map::new();
+    for part in text.split([';', '\n']).map(str::trim).filter(|p| !p.is_empty()) {
+        let (label, value) = part
+            .rsplit_once('=')
+            .or_else(|| part.rsplit_once(':'))
+            .ok_or_else(|| format!("Escreva cada peso como classe = número (ex.: {} = 2): \"{part}\".", labels.first().map_or("a", String::as_str)))?;
+        let label = label.trim().trim_matches('"');
+        if !labels.iter().any(|l| l == label) {
+            return Err(format!("O modelo não tem a classe \"{label}\" (as classes: {}).", labels.join(", ")));
+        }
+        let value: f64 = value
+            .trim()
+            .replace(',', ".")
+            .parse()
+            .map_err(|_| format!("O peso de \"{label}\" não é um número: \"{}\".", value.trim()))?;
+        if !value.is_finite() || value <= 0.0 {
+            return Err(format!("O peso de \"{label}\" precisa ser maior que zero (1 = como o modelo aprendeu)."));
+        }
+        out.insert(label.to_string(), json!(value));
+    }
+    if out.is_empty() {
+        return Err("Escreva os pesos como classe = número, separados por ; (ex.: a = 1; b = 2).".into());
+    }
+    Ok(json!({ "weights": out }))
+}
+
+/// "Com esses pesos, o F1 médio na validação é 71% (sem pesos, 64%; o melhor, 74%)."
+pub fn weights_hint(cw: &Value) -> String {
+    let pct = |k: &str| cw.get(k).and_then(Value::as_f64).map(|v| format!("{}%", store::decimal(v * 100.0, 0)));
+    let mut parts = Vec::new();
+    if let Some(base) = pct("base_f1") {
+        parts.push(format!("sem pesos, {base}"));
+    }
+    if let Some(best) = pct("best_f1") {
+        parts.push(format!("com os de melhor F1, {best}"));
+    }
+    let tail = if parts.is_empty() { String::new() } else { format!(" ({})", parts.join("; ")) };
+    match pct("f1") {
+        Some(f1) => format!("Na validação, o F1 médio com esses pesos é {f1}{tail}."),
+        None => format!("O F1 médio na validação{tail}: o teste mostra o acerto com os pesos de agora."),
+    }
+}
+
+/// O aviso de que a tabela não é mais a do último treino (as linhas, o conteúdo ou os ajustes da
+/// aba Dados): a marca (`fingerprint`) da tabela lida agora contra a do `.json` do modelo.
+pub fn changed_since_training(project: &Project, info: &Value) -> Option<String> {
+    let onnx = project.trained_onnx()?;
+    let meta: Value = serde_json::from_str(&std::fs::read_to_string(onnx.with_extension("json")).ok()?).ok()?;
+    let old = meta.get("fingerprint")?;
+    let new = info.get("fingerprint")?;
+    let hash = |v: &Value| v.get("hash").and_then(Value::as_str).map(str::to_string);
+    let (old_hash, new_hash) = (hash(old)?, hash(new)?);
+    if old_hash == new_hash {
+        return None;
+    }
+    let rows = |v: &Value| v.get("rows").and_then(Value::as_u64).unwrap_or(0);
+    let what = if rows(old) != rows(new) {
+        format!("tinha {} linhas e agora tem {}", thousands(rows(old)), thousands(rows(new)))
+    } else {
+        "o mesmo número de linhas, com outro conteúdo ou outros ajustes".to_string()
     };
-    cut["value"] = json!((value * 1000.0).round() / 1000.0);
-    let text = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("Não gravei {}: {e}", path.display()))
+    Some(format!("A tabela mudou desde o último treino ({what}): o modelo não viu os dados de agora. Treine de novo para usá-los."))
 }
 
 /// O ponto da curva mais perto de `value`: "Em 0,30: avisa 18% das linhas; dos avisados, 72% eram

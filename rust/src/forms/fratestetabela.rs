@@ -42,6 +42,8 @@ pub struct Data {
     /// Série no tempo: o que o gráfico mostra (o `forecast.json` do treino ou a previsão de
     /// outra tabela), com uma entrada por série.
     chart: Option<Value>,
+    /// O ponto de corte ou os pesos que o próximo teste grava antes de prever.
+    cut: Option<Value>,
 }
 
 /// O treino concluído do projeto aberto (o início dele).
@@ -122,7 +124,10 @@ impl FraTesteTabela {
         let meta = trained.and_then(|p| metadata(&p));
         let importance = meta.as_ref().and_then(|m| m.get("importance").cloned()).unwrap_or(Value::Null);
         self.show_importance(ui, &importance);
-        self.show_threshold(ui, meta.as_ref().and_then(|m| m.get("threshold")));
+        match meta.as_ref().and_then(|m| m.get("class_weights")) {
+            Some(cw) => self.show_weights(ui, Some(cw)),
+            None => self.show_threshold(ui, meta.as_ref().and_then(|m| m.get("threshold"))),
+        }
     }
 
     /// A aba apareceu: um treino terminado depois do último teste muda o que ela mostra.
@@ -153,7 +158,8 @@ impl FraTesteTabela {
             });
             return Ok(());
         }
-        ui.background(form, move || tables::predict(&onnx, source, rows, save), move |ui, result| {
+        let cut = self.data.cut.take();
+        ui.background(form, move || tables::predict(&onnx, source, rows, save, cut), move |ui, result| {
             ui.with_form(form, move |f: &mut FraTesteTabela, ui| f.done(ui, tested, result));
         });
         Ok(())
@@ -386,7 +392,12 @@ impl FraTesteTabela {
         self.data.last = Some(tested);
         self.set_buttons(ui, true);
         let patterns = worker::text(&res, "task") == "patterns";
-        self.lblTesteResumo.set_text(ui, if patterns { patterns_text(&res, &what) } else { summary_text(&res, &what) });
+        let mut text = if patterns { patterns_text(&res, &what) } else { summary_text(&res, &what) };
+        let changed = worker::text(&res, "changed");
+        if !changed.is_empty() {
+            text = format!("⚠ {changed}\n{text}");
+        }
+        self.lblTesteResumo.set_text(ui, text);
         self.fill_grid(ui, &res);
         if patterns {
             self.show_groups(ui, &res);
@@ -395,6 +406,8 @@ impl FraTesteTabela {
             self.show_patterns(ui, &res);
             if res.get("threshold").is_some() {
                 self.show_threshold(ui, res.get("threshold"));
+            } else if res.get("class_weights").is_some() {
+                self.show_weights(ui, res.get("class_weights"));
             }
         }
         let saved = worker::text(&res, "saved");
@@ -569,38 +582,86 @@ impl FraTesteTabela {
         let Some(cut) = cut else { return };
         let value = cut.get("value").and_then(Value::as_f64).unwrap_or(0.5);
         self.edtCorte.set_text(ui, store::decimal(value, 2));
+        self.edtCorte.set_width(ui, 70.0);
+        self.edtCorte.set_hint(
+            ui,
+            "A chance da classe positiva a partir da qual o modelo responde ela (de 0,01 a 0,99; o padrão é 0,5). Mais baixo: acha mais casos e dá mais alarmes falsos.",
+        );
+        self.btnCorteAplicar.set_hint(ui, "Grava o ponto de corte no .json e no ONNX do modelo (vale aqui, no MCP e para quem usar o ONNX) e testa de novo.");
+        self.btnCorteMelhor.set_hint(ui, "O ponto de corte que deu o melhor equilíbrio entre a precisão e a revocação na validação.");
         let positive = worker::text(cut, "positive");
         self.lblCorte.set_text(ui, "Ponto de corte");
+        self.lblCorte.set_width(ui, 110.0);
         self.lblCorteDica.set_text(ui, format!("Responde \"{positive}\" com a chance a partir daqui. {}", tables::threshold_text(cut, value)));
     }
 
-    /// Grava o ponto de corte e testa de novo (o último teste, ou a validação).
-    fn apply_threshold(&mut self, ui: &mut Ui, value: f64) -> Result<(), String> {
-        let onnx = Self::onnx()?;
-        tables::set_threshold(&onnx, value)?;
-        self.show_threshold(ui, tables::threshold(&onnx).as_ref());
-        match self.data.last.clone() {
-            Some(tested) => self.run(ui, tested, None),
+    /// Os pesos das classes (três ou mais), na mesma linha do ponto de corte.
+    fn show_weights(&mut self, ui: &mut Ui, cw: Option<&Value>) {
+        let cw = cw.filter(|c| c.get("labels").is_some() && session::task() == Task::Tabular);
+        self.lyCorte.set_visible(ui, cw.is_some());
+        let Some(cw) = cw else { return };
+        self.lblCorte.set_text(ui, "Peso das classes");
+        self.lblCorte.set_width(ui, 125.0);
+        self.edtCorte.set_text(ui, tables::weights_text(cw, "values"));
+        self.edtCorte.set_width(ui, 300.0);
+        self.edtCorte.set_hint(
+            ui,
+            "classe = peso, separados por ; (1 = como o modelo aprendeu). Um peso maior faz o modelo responder mais aquela classe: acha mais casos dela e erra mais para o lado dela.",
+        );
+        self.btnCorteAplicar.set_hint(ui, "Grava os pesos no .json e no ONNX do modelo (valem aqui, no MCP e para quem usar o ONNX) e testa de novo.");
+        self.btnCorteMelhor.set_hint(ui, "Os pesos que deram o melhor F1 médio (o equilíbrio entre as classes) na validação.");
+        self.lblCorteDica.set_text(ui, tables::weights_hint(cw));
+    }
+
+    /// Grava o ponto de corte ou os pesos e testa de novo (o último teste, ou a validação).
+    fn apply_cut(&mut self, ui: &mut Ui, cut: Value) -> Result<(), String> {
+        if self.data.busy {
+            return Err("Espere o teste em andamento terminar.".into());
+        }
+        let tested = match self.data.last.clone() {
+            Some(tested) => tested,
             None => {
                 let project = session::project();
                 let rows = tables::val_rows(&project).ok_or("O último treino não guardou as linhas da validação: treine de novo.")?;
-                self.run(ui, Tested { source: project.data.table_source(), rows: Some(rows), what: "validação".into() }, None)
+                Tested { source: project.data.table_source(), rows: Some(rows), what: "validação".into() }
             }
+        };
+        self.data.cut = Some(cut);
+        let result = self.run(ui, tested, None);
+        if result.is_err() {
+            self.data.cut = None;
         }
+        result
     }
 
     pub fn btnCorteAplicar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
         let _ = sender;
-        let text = self.edtCorte.text(ui).trim().replace(',', ".");
-        let value: f64 = text.parse().map_err(|_| "Escreva o ponto de corte como um número de 0,01 a 0,99 (ex.: 0,3).".to_string())?;
-        self.apply_threshold(ui, value)
+        let onnx = Self::onnx()?;
+        let text = self.edtCorte.text(ui);
+        if let Some(cw) = tables::class_weights(&onnx) {
+            let labels: Vec<String> = cw.get("labels").and_then(Value::as_array).into_iter().flatten().map(|l| l.as_str().map_or_else(|| l.to_string(), str::to_string)).collect();
+            return self.apply_cut(ui, tables::weights_cut(&text, &labels)?);
+        }
+        let value: f64 = text
+            .trim()
+            .replace(',', ".")
+            .parse()
+            .map_err(|_| "Escreva o ponto de corte como um número de 0,01 a 0,99 (ex.: 0,3).".to_string())?;
+        self.apply_cut(ui, tables::threshold_cut(value)?)
     }
 
     pub fn btnCorteMelhor_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
         let _ = sender;
-        let cut = tables::threshold(&Self::onnx()?).ok_or("Este modelo não tem ponto de corte (treine de novo).")?;
+        let onnx = Self::onnx()?;
+        if let Some(cw) = tables::class_weights(&onnx) {
+            let best = cw.get("best").cloned().ok_or("Este modelo não tem os pesos de melhor F1 (treine de novo).")?;
+            self.edtCorte.set_text(ui, tables::weights_text(&cw, "best"));
+            return self.apply_cut(ui, json!({ "weights": best }));
+        }
+        let cut = tables::threshold(&onnx).ok_or("Este modelo não tem ponto de corte (treine de novo).")?;
         let best = cut.get("best_f1").and_then(Value::as_f64).unwrap_or(0.5);
-        self.apply_threshold(ui, best)
+        self.edtCorte.set_text(ui, store::decimal(best, 2));
+        self.apply_cut(ui, tables::threshold_cut(best)?)
     }
 }
 

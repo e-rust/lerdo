@@ -189,6 +189,52 @@ def rename_output(model, old: str, new: str) -> None:
             out.name = new
 
 
+WEIGHTS = "class_weights"
+
+
+def add_class_weights(path: Path, classes: int) -> None:
+    """Troca a saída `label` por `argmax(probabilities × class_weights)`: o peso de cada classe (e,
+    com duas, o ponto de corte) vale dentro do ONNX. Os pesos começam em 1 (a maior chance);
+    `set_class_weights` os muda sem treinar de novo."""
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    model = onnx.load(str(path))
+    graph = model.graph
+    if any(i.name == WEIGHTS for i in graph.initializer):
+        return
+    if not any(o.name == "label" for o in graph.output) or not any(o.name == "probabilities" for o in graph.output):
+        return
+    rename_output(model, "label", "label_sem_pesos")
+    for i, out in enumerate(graph.output):
+        if out.name == "label_sem_pesos":
+            del graph.output[i]
+            break
+    graph.initializer.append(numpy_helper.from_array(np.ones(classes, dtype=np.float32), WEIGHTS))
+    graph.node.append(helper.make_node("Mul", ["probabilities", WEIGHTS], ["probabilities_pesadas"], name="lerdo_pesos"))
+    graph.node.append(helper.make_node("ArgMax", ["probabilities_pesadas"], ["label"], name="lerdo_classe", axis=1, keepdims=0))
+    graph.output.insert(0, helper.make_tensor_value_info("label", TensorProto.INT64, [None]))
+    onnx.checker.check_model(model)
+    _save(model, path)
+
+
+def set_class_weights(path: Path, weights) -> bool:
+    """Grava os pesos das classes no ONNX (o `class_weights`). Falso num ONNX antigo, sem eles."""
+    import onnx
+    from onnx import numpy_helper
+
+    model = onnx.load(str(path))
+    for i, init in enumerate(model.graph.initializer):
+        if init.name == WEIGHTS:
+            w = np.asarray(weights, dtype=np.float32).ravel()
+            if w.size != int(np.prod(init.dims)):
+                raise ValueError(f"São {int(np.prod(init.dims))} classes, e vieram {w.size} pesos.")
+            model.graph.initializer[i].CopyFrom(numpy_helper.from_array(w, WEIGHTS))
+            _save(model, path)
+            return True
+    return False
+
+
 def _save(onx, path: Path) -> None:
     import onnx
 

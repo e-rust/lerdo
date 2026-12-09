@@ -207,3 +207,26 @@ fn juntar_repetidas_e_bancos() {
     assert_eq!(lerdo::keys::db_key("mysql://root@127.0.0.1:3307/loja?ssl=1").as_deref(), Some("mysql://root@127.0.0.1:3307/loja"));
     assert_eq!(lerdo::keys::db_key("C:/a.csv"), None);
 }
+
+#[test]
+fn ponto_de_corte_e_pesos_das_classes() {
+    assert_eq!(tables::threshold_cut(0.3).unwrap(), json!({ "threshold": 0.3 }));
+    assert_eq!(tables::threshold_cut(0.12345).unwrap(), json!({ "threshold": 0.123 }));
+    for bad in [0.0, 1.0, -0.2, f64::NAN] {
+        assert!(tables::threshold_cut(bad).is_err());
+    }
+    let cw = json!({ "labels": ["a", "b", "c d"], "values": [1.0, 1.5, 3.0], "best": [1.0, 0.7, 2.0],
+                     "f1": 0.71, "base_f1": 0.64, "best_f1": 0.74 });
+    assert_eq!(tables::weights_text(&cw, "values"), "a = 1; b = 1,5; c d = 3");
+    assert_eq!(tables::weights_text(&cw, "best"), "a = 1; b = 0,7; c d = 2");
+    let hint = tables::weights_hint(&cw);
+    assert!(hint.contains("71%") && hint.contains("sem pesos, 64%") && hint.contains("74%"), "{hint}");
+    let labels: Vec<String> = ["a", "b", "c d"].map(String::from).to_vec();
+    // O que a tela escreve volta igual; a vírgula decimal e as classes que faltam.
+    assert_eq!(tables::weights_cut("a = 1; b = 1,5; c d = 3", &labels).unwrap(), json!({ "weights": { "a": 1.0, "b": 1.5, "c d": 3.0 } }));
+    assert_eq!(tables::weights_cut(" c d: 2 ", &labels).unwrap(), json!({ "weights": { "c d": 2.0 } }));
+    for (bad, msg) in [("x = 2", "não tem a classe"), ("a = dois", "não é um número"), ("a = 0", "maior que zero"), ("a", "classe = número"), ("", "classe = número")] {
+        let err = tables::weights_cut(bad, &labels).unwrap_err();
+        assert!(err.contains(msg), "{bad}: {err}");
+    }
+}

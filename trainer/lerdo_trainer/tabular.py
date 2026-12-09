@@ -676,6 +676,142 @@ def threshold_info(data: Data, tr: np.ndarray, va: np.ndarray, proba: np.ndarray
     return {"positive": positive, "value": value, "best_f1": best["threshold"], "curve": curve}
 
 
+WEIGHT_GRID = (0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0, 2.8, 4.0)
+WEIGHT_MAX_CLASSES = 50
+
+
+def macro_f1(y: np.ndarray, proba: np.ndarray, weights: np.ndarray) -> float:
+    from sklearn.metrics import f1_score
+
+    pred = (proba * weights).argmax(axis=1)
+    return float(f1_score(y, pred, labels=np.arange(proba.shape[1]), average="macro", zero_division=0))
+
+
+def best_weights(y: np.ndarray, proba: np.ndarray) -> np.ndarray:
+    """Os pesos das classes que dão o melhor F1 médio na validação: uma classe de cada vez, pelos
+    valores de `WEIGHT_GRID`, três voltas. No empate fica o peso mais perto de 1."""
+    k = proba.shape[1]
+    w = np.ones(k, dtype=np.float32)
+    if k > WEIGHT_MAX_CLASSES or len(y) == 0:
+        return w
+    for _ in range(3):
+        changed = False
+        for c in range(k):
+            scores = []
+            for g in WEIGHT_GRID:
+                trial = w.copy()
+                trial[c] = g
+                scores.append((round(macro_f1(y, proba, trial), 6), -abs(np.log(g)), g))
+            g = max(scores)[2]
+            if g != w[c]:
+                w[c] = g
+                changed = True
+        if not changed:
+            break
+    return w
+
+
+def class_weights_info(data: Data, va: np.ndarray, proba: np.ndarray, old: dict | None) -> dict | None:
+    """Os pesos das classes (três ou mais): os valores (1, ou os escolhidos antes), os de melhor F1
+    médio na validação e o F1 médio de cada um."""
+    if data.problem != "category" or data.classes < 3 or proba is None:
+        return None
+    proba = np.asarray(proba, dtype=np.float32)
+    y = data.y[va]
+    old = old or {}
+    values = np.ones(len(data.labels), dtype=np.float32)
+    if old.get("labels") == data.labels and len(old.get("values") or []) == len(data.labels):
+        values = np.asarray(old["values"], dtype=np.float32)
+    best = best_weights(y, proba)
+    ones = np.ones(len(data.labels), dtype=np.float32)
+    return {"labels": data.labels, "values": [round(float(v), 3) for v in values], "best": [round(float(v), 3) for v in best],
+            "f1": macro_f1(y, proba, values), "best_f1": macro_f1(y, proba, best), "base_f1": macro_f1(y, proba, ones)}
+
+
+def binary_weights(labels: list, positive, value: float) -> np.ndarray:
+    """O ponto de corte como pesos: `p ≥ corte` ⇔ `p × (1 − corte) ≥ (1 − p) × corte`."""
+    w = np.empty(2, dtype=np.float32)
+    pos = labels.index(positive)
+    w[pos], w[1 - pos] = 1.0 - value, value
+    return w
+
+
+def model_weights(meta: dict) -> np.ndarray | None:
+    """Os pesos das classes do modelo (do ponto de corte ou dos pesos), ou nada."""
+    labels = meta.get("labels") or []
+    cut = meta.get("threshold")
+    if cut and len(labels) == 2 and cut.get("positive") in labels:
+        return binary_weights(labels, cut["positive"], float(cut.get("value", 0.5)))
+    cw = meta.get("class_weights")
+    if cw and len(cw.get("values") or []) == len(labels):
+        return np.asarray(cw["values"], dtype=np.float32)
+    return None
+
+
+def apply_cut(onnx_path: Path, meta: dict, cut: dict) -> dict:
+    """Grava o ponto de corte (`threshold`, duas classes) ou os pesos (`weights`, por classe) no
+    `.json` e no ONNX. Devolve o `.json` novo."""
+    labels = meta.get("labels") or []
+    if cut.get("threshold") is not None:
+        value = float(cut["threshold"])
+        if not 0 < value < 1:
+            raise ValueError("O ponto de corte vai de 0,01 a 0,99.")
+        if not isinstance(meta.get("threshold"), dict):
+            raise ValueError("O ponto de corte vale para prever uma categoria de duas classes (treine de novo um modelo antigo).")
+        meta["threshold"]["value"] = round(value, 3)
+    elif cut.get("weights") is not None:
+        cw = meta.get("class_weights")
+        if not isinstance(cw, dict):
+            raise ValueError("Os pesos das classes valem para prever uma categoria de três classes ou mais (treine de novo um modelo antigo).")
+        raw = cut["weights"]
+        if isinstance(raw, dict):
+            unknown = [k for k in raw if k not in labels]
+            if unknown:
+                raise ValueError("Classes que o modelo não tem: " + ", ".join(f"\"{k}\"" for k in unknown))
+            values = [float(raw.get(label, cw["values"][i])) for i, label in enumerate(labels)]
+        else:
+            values = [float(v) for v in raw]
+        if len(values) != len(labels):
+            raise ValueError(f"São {len(labels)} classes, e vieram {len(values)} pesos.")
+        if any(not np.isfinite(v) or v <= 0 for v in values):
+            raise ValueError("Cada peso é um número maior que zero (1 = como o modelo aprendeu).")
+        cw["values"] = [round(v, 3) for v in values]
+        # O F1 médio da validação é conhecido para os pesos de melhor F1 e para os pesos todos 1;
+        # o de outros pesos sai do próximo teste na validação.
+        ratio = np.asarray(cw["values"]) / max(cw["values"])
+        if np.allclose(ratio, np.asarray(cw.get("best", [0])) / max(cw.get("best", [1]))) and "best_f1" in cw:
+            cw["f1"] = cw["best_f1"]
+        elif np.allclose(ratio, 1.0) and "base_f1" in cw:
+            cw["f1"] = cw["base_f1"]
+        else:
+            cw.pop("f1", None)
+    else:
+        return meta
+    chosen = model_weights(meta)
+    if chosen is not None:
+        tabonnx.set_class_weights(onnx_path, chosen)
+    onnx_path.with_suffix(".json").write_text(json.dumps(_finite(meta), indent=2, ensure_ascii=False), encoding="utf-8")
+    return meta
+
+
+def changed_note(meta: dict, df: pd.DataFrame) -> str:
+    """O aviso de que a tabela não é mais a do treino (as linhas, o conteúdo ou os ajustes)."""
+    old = meta.get("fingerprint") or {}
+    if not old.get("hash"):
+        return ""
+    new = tabdata.fingerprint(df)
+    if new["hash"] == old["hash"]:
+        return ""
+    if new["rows"] != old.get("rows"):
+        what = f"tinha {_n(old.get('rows', 0))} linhas e agora tem {_n(new['rows'])}"
+    elif new["columns"] != old.get("columns"):
+        what = f"tinha {_n(old.get('columns', 0))} colunas e agora tem {_n(new['columns'])}"
+    else:
+        what = "tem o mesmo tamanho, mas outro conteúdo"
+    return (f"A tabela mudou desde o treino ({what}): as linhas da validação podem não ser mais as "
+            "que o modelo não viu. Treine de novo para medir nos dados de agora.")
+
+
 # ---------------------------------------------------------------- a exportação
 
 
@@ -685,6 +821,8 @@ def export(trained: Trained, data: Data, path: Path, out_dir: Path) -> tuple[dic
     category = data.problem == "category"
     if trained.net is None:
         names = tabonnx.export_pipeline(trained.pipeline, data.columns, data.kinds, path, classifier=category)
+        if category:
+            tabonnx.add_class_weights(path, len(data.labels))
         return names, {}
     from .onnx_utils import export_onnx
 
@@ -695,6 +833,8 @@ def export(trained: Trained, data: Data, path: Path, out_dir: Path) -> tuple[dic
     prep_onnx, names = tabonnx.export_preprocessor(trained.prep, data.columns, data.kinds)
     tabonnx.merge_network(prep_onnx, network, path)
     network.unlink(missing_ok=True)
+    if category:
+        tabonnx.add_class_weights(path, len(data.labels))
     return names, {}
 
 
@@ -789,6 +929,13 @@ def run(job: dict) -> None:
         except (OSError, ValueError):
             old_threshold = None
     threshold = threshold_info(data, tr, va, proba, old_threshold)
+    old_weights = None
+    if meta_path.is_file():
+        try:
+            old_weights = json.loads(meta_path.read_text(encoding="utf-8")).get("class_weights")
+        except (OSError, ValueError):
+            old_weights = None
+    class_weights = class_weights_info(data, va, proba, old_weights)
 
     metadata = {
         "lerdo": 1,
@@ -802,8 +949,9 @@ def run(job: dict) -> None:
         "derived": job["data"]["source"].get("derived") or [],
         "joins": public_joins(job["data"]["source"].get("joins") or []),
         "reference": reference(data, tr),
-        "outputs": ({"label": "[batch], o índice da classe em labels (a maior chance; com duas classes, o "
-                              "ponto de corte do threshold vale sobre probabilities)",
+        "outputs": ({"label": "[batch], o índice da classe em labels: a maior chance depois dos pesos das "
+                              "classes (com duas classes, o ponto de corte do threshold; com mais, os "
+                              "class_weights), que já vão dentro do ONNX",
                      "probabilities": "[batch, classes]"}
                     if data.problem == "category" else {"value": "[batch, 1]"}),
         "rounds" if best.name != "mlp" else "epochs": best.best,
@@ -821,6 +969,11 @@ def run(job: dict) -> None:
         metadata["per_class"] = pc
     if threshold:
         metadata["threshold"] = threshold
+    if class_weights:
+        metadata["class_weights"] = class_weights
+    chosen = model_weights(metadata)
+    if chosen is not None and not np.allclose(chosen / chosen.max(), 1.0):
+        tabonnx.set_class_weights(onnx_path, chosen)
     meta_path.write_text(json.dumps(_finite(metadata), indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "meta.json").write_text(json.dumps({"task": "tabular", "model": best.name, "target": data.target,
                                                   "problem": data.problem}, ensure_ascii=False), encoding="utf-8")
@@ -916,7 +1069,10 @@ def predict(job: dict) -> dict:
     meta = json.loads(onnx_path.with_suffix(".json").read_text(encoding="utf-8"))
     if meta.get("task") != "tabular":
         raise ValueError("Este ONNX não é de uma tabela.")
+    if job.get("cut"):
+        meta = apply_cut(onnx_path, meta, job["cut"])
     df = tabdata.read_for_model(job["source"], meta)
+    changed = changed_note(meta, df) if job.get("rows") is not None else ""
     if job.get("rows") is not None:
         rows = [int(i) for i in job["rows"] if 0 <= int(i) < len(df)]
         df = df.iloc[rows].reset_index(drop=True)
@@ -932,17 +1088,22 @@ def predict(job: dict) -> dict:
     category = meta["problem"] == "category"
     result = df.copy()
     summary: dict = {"rows": int(len(df)), "problem": meta["problem"], "target": target}
+    if changed:
+        summary["changed"] = changed
     limit = int(job.get("max_rows", 1000))
     if category:
         labels = meta["labels"]
         proba = np.asarray(out["probabilities"], dtype=np.float64).reshape(len(df), -1)
-        index = proba.argmax(axis=1)
         cut = meta.get("threshold")
-        if cut and len(labels) == 2 and cut.get("positive") in labels:
-            value = float(job["threshold"]) if job.get("threshold") is not None else float(cut.get("value", 0.5))
-            pos = labels.index(cut["positive"])
-            index = np.where(proba[:, pos] >= value, pos, 1 - pos)
-            summary["threshold"] = {**cut, "value": value}
+        if job.get("threshold") is not None and cut and len(labels) == 2:  # só nesta previsão
+            meta = {**meta, "threshold": {**cut, "value": float(job["threshold"])}}
+        chosen = model_weights(meta)
+        # O mesmo que o `label` do ONNX: a maior chance depois dos pesos (em float32, como lá).
+        index = (proba.astype(np.float32) * chosen).argmax(axis=1) if chosen is not None else proba.argmax(axis=1)
+        if meta.get("threshold") and len(labels) == 2:
+            summary["threshold"] = meta["threshold"]
+        if meta.get("class_weights"):
+            summary["class_weights"] = meta["class_weights"]
         result["previsão"] = [labels[i] for i in index]
         result["confiança"] = proba[np.arange(len(df)), index].round(4)
     else:

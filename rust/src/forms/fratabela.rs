@@ -96,7 +96,11 @@ impl FraTabela {
         let mut lines = text.lines();
         let first = lines.next().unwrap_or_default().to_string();
         self.lblTabelaResumo.set_text(ui, if ok { first } else { format!("⚠ {first}") });
-        self.lblTabelaAvisos.set_text(ui, lines.collect::<Vec<_>>().join("\n"));
+        let mut warnings: Vec<String> = lines.map(str::to_string).collect();
+        if let Some(changed) = tables::changed_since_training(&session::project(), &info) {
+            warnings.insert(0, format!("⚠ {changed}"));
+        }
+        self.lblTabelaAvisos.set_text(ui, warnings.join("\n"));
         self.data.filling = true;
         self.fill_target(ui, &info, &data);
         self.fill_columns(ui, &info, &data);
@@ -355,11 +359,17 @@ impl FraTabela {
 
     /// Muda os dados do projeto, grava e pede a conferência de novo (ela relê esta aba).
     fn change_data(&mut self, ui: &mut Ui, f: impl FnOnce(&mut DataSource)) -> Result<(), String> {
+        let mut project = session::project();
+        let before = serde_json::to_value(&project.data).ok();
+        f(&mut project.data);
+        // A tela repõe os valores ao reler a aba (o tipo, a caixa "entra no treino"...), e o
+        // evento chega como uma mudança: o que não muda nada não grava (nem reclama do treino).
+        if before.is_some() && before == serde_json::to_value(&project.data).ok() {
+            return Ok(());
+        }
         if session::training() {
             return Err("Espere o treino terminar para mudar as colunas.".into());
         }
-        let mut project = session::project();
-        f(&mut project.data);
         project.save()?;
         session::change(move |p| *p = project);
         ui.with_form(self.form.id, |f: &mut FrmProjeto, ui| f.project_saved(ui, true));

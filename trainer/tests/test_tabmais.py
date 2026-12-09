@@ -209,6 +209,116 @@ def test_corte_escolhido_fica_no_retreino(tmp_path):
     assert json.loads(meta_path.read_text(encoding="utf-8"))["threshold"]["value"] == 0.3
 
 
+def onnx_label(onnx: Path, csv: Path) -> np.ndarray:
+    """O `label` que o próprio ONNX dá (como quem o usa fora do Lerdo)."""
+    from lerdo_trainer import tabonnx
+
+    meta = json.loads(onnx.with_suffix(".json").read_text(encoding="utf-8"))
+    kinds = {c["name"]: c["kind"] for c in meta["columns"]}
+    names = {c["name"]: c["input"] for c in meta["columns"]}
+    df = tabdata.read_for_model({"path": str(csv)}, meta)
+    x = tabdata.model_frame(df, list(kinds), kinds)
+    return np.asarray(tabonnx.run(onnx, x, kinds, names)["label"]).ravel()
+
+
+def previsto(r: dict) -> list[str]:
+    i = r["columns"].index("previsão")
+    return [row[i] for row in r["preview"]]
+
+
+@pytest.mark.parametrize("modelo", ["lightgbm", "mlp"])
+def test_corte_dentro_do_onnx(tmp_path, modelo):
+    comentarios(400).to_csv(tmp_path / "t.csv", index=False)
+    out = tmp_path / modelo
+    onnx = out / "m.onnx"
+    tabular.run({"out_dir": str(out), "onnx_path": str(onnx),
+                 "data": {"source": {"path": str(tmp_path / "t.csv")}, "target": "reclamou"},
+                 "train": {"model": modelo, "epochs": 40}})
+    meta = json.loads(onnx.with_suffix(".json").read_text(encoding="utf-8"))
+    labels = meta["labels"]
+    # Em 0,5, o ONNX dá a mesma classe que o Lerdo.
+    r = tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "explain": False})
+    assert [labels[i] for i in onnx_label(onnx, tmp_path / "t.csv")][:len(r["preview"])] == previsto(r)
+    # O corte gravado pelo Testar muda o .json e o ONNX juntos.
+    r = tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "explain": False,
+                         "cut": {"threshold": 0.02}})
+    assert json.loads(onnx.with_suffix(".json").read_text(encoding="utf-8"))["threshold"]["value"] == 0.02
+    assert r["threshold"]["value"] == 0.02
+    onnx_sim = [labels[i] for i in onnx_label(onnx, tmp_path / "t.csv")]
+    assert onnx_sim[:len(r["preview"])] == previsto(r)
+    assert onnx_sim.count("sim") > (np.asarray(pd.read_csv(tmp_path / "t.csv")["reclamou"]) == "sim").sum()
+    with pytest.raises(ValueError, match="0,01 a 0,99"):
+        tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "cut": {"threshold": 1.5}})
+    with pytest.raises(ValueError, match="três classes ou mais"):
+        tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "cut": {"weights": [1, 2]}})
+
+
+def tres_classes(n: int = 900, seed: int = 4) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(n, 2))
+    # A classe rara ("c") se mistura com a "b": sem peso, o modelo quase não a responde.
+    y = np.where(x[:, 0] > 1.1, "c", np.where(x[:, 0] > 0, "b", "a"))
+    flip = rng.random(n) < 0.25
+    y = np.where(flip & (y == "c"), "b", y)
+    return pd.DataFrame({"x1": x[:, 0] + rng.normal(0, 0.6, n), "x2": x[:, 1], "classe": y})
+
+
+@pytest.mark.parametrize("modelo", ["lightgbm", "mlp"])
+def test_pesos_das_classes(tmp_path, modelo):
+    tres_classes().to_csv(tmp_path / "t.csv", index=False)
+    out = tmp_path / modelo
+    onnx = out / "m.onnx"
+    job = {"out_dir": str(out), "onnx_path": str(onnx),
+           "data": {"source": {"path": str(tmp_path / "t.csv")}, "target": "classe"},
+           "train": {"model": modelo, "epochs": 60}}
+    tabular.run(job)
+    meta = json.loads(onnx.with_suffix(".json").read_text(encoding="utf-8"))
+    cw = meta["class_weights"]
+    assert "threshold" not in meta and cw["labels"] == meta["labels"] == ["a", "b", "c"]
+    assert cw["values"] == [1.0, 1.0, 1.0] and len(cw["best"]) == 3
+    assert cw["best_f1"] >= cw["base_f1"] == pytest.approx(cw["f1"])
+    # Os pesos por nome: a classe "c" pesa mais, e o ONNX responde "c" mais vezes, como o Lerdo.
+    antes = list(onnx_label(onnx, tmp_path / "t.csv")).count(2)
+    r = tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "explain": False,
+                         "max_rows": 5000, "cut": {"weights": {"c": 3}}})
+    assert r["class_weights"]["values"] == [1.0, 1.0, 3.0] and "f1" not in r["class_weights"]
+    volta = tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "explain": False,
+                            "cut": {"weights": [1, 1, 1]}})
+    assert volta["class_weights"]["f1"] == cw["base_f1"]
+    tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "explain": False,
+                     "cut": {"weights": {"c": 3}}})
+    depois = onnx_label(onnx, tmp_path / "t.csv")
+    assert list(depois).count(2) > antes
+    assert [meta["labels"][i] for i in depois] == previsto(r)
+    # Os pesos continuam no próximo treino.
+    tabular.run(job)
+    assert json.loads(onnx.with_suffix(".json").read_text(encoding="utf-8"))["class_weights"]["values"] == [1.0, 1.0, 3.0]
+    assert list(onnx_label(onnx, tmp_path / "t.csv")).count(2) > antes
+    for errado, msg in (({"x": 2}, "não tem"), ([1, 2], "3 classes"), ({"a": 0}, "maior que zero")):
+        with pytest.raises(ValueError, match=msg):
+            tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "cut": {"weights": errado}})
+    with pytest.raises(ValueError, match="duas classes"):
+        tabular.predict({"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "cut": {"threshold": 0.3}})
+
+
+def test_aviso_da_tabela_mudada(tmp_path):
+    df = comentarios(300)
+    df.to_csv(tmp_path / "t.csv", index=False)
+    onnx = tmp_path / "m" / "m.onnx"
+    tabular.run({"out_dir": str(tmp_path / "m"), "onnx_path": str(onnx),
+                 "data": {"source": {"path": str(tmp_path / "t.csv")}, "target": "reclamou"},
+                 "train": {"model": "lightgbm", "epochs": 20}})
+    validacao = json.loads((tmp_path / "m" / "val_rows.json").read_text())
+    job = {"onnx": str(onnx), "source": {"path": str(tmp_path / "t.csv")}, "rows": validacao, "explain": False}
+    assert "changed" not in tabular.predict(job)
+    pd.concat([df, df.head(20)]).to_csv(tmp_path / "t.csv", index=False)
+    assert "tinha 300 linhas e agora tem 320" in tabular.predict(job)["changed"]
+    df.assign(preco=df["preco"] + 1).to_csv(tmp_path / "t.csv", index=False)
+    assert "outro conteúdo" in tabular.predict(job)["changed"]
+    # Numa tabela nova (sem as linhas da validação) não há o que comparar.
+    assert "changed" not in tabular.predict({**job, "rows": None})
+
+
 def test_porque_num_numero(tmp_path):
     rng = np.random.default_rng(3)
     n = 400

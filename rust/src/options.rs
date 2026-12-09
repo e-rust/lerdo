@@ -50,6 +50,7 @@ const ASSIST: &[Task] = &[Task::Detection, Task::Segmentation];
 const IMAGES: &[Task] = &Task::IMAGES;
 const MOTION: &[Task] = &[Task::Motion];
 const TABLE: &[Task] = &[Task::Tabular];
+const FORECAST: &[Task] = &[Task::Forecast];
 /// As tarefas que separam a validação sorteando imagens (a semelhança separa por identidade).
 const SPLIT: &[Task] = &[Task::Classification, Task::MultiLabel, Task::Detection, Task::Segmentation, Task::Keypoints, Task::Anomaly];
 
@@ -105,6 +106,7 @@ pub const GROUPS: &[&str] = &[
     "Sugestões na anotação",
     "Movimento",
     "Tabela",
+    "Série",
 ];
 
 pub const TABLE_SPLITS: &[(&str, &str)] = &[
@@ -114,6 +116,10 @@ pub const TABLE_SPLITS: &[(&str, &str)] = &[
 ];
 pub const TABLE_BALANCES: &[(&str, &str)] = &[("auto", "Automático"), ("none", "Não")];
 pub const TABLE_IMPUTES: &[(&str, &str)] = &[("median", "A mediana"), ("mean", "A média"), ("zero", "Zero")];
+pub const FORECAST_FILLS: &[(&str, &str)] =
+    &[("ffill", "Repetir o anterior"), ("interpolate", "A reta entre os vizinhos"), ("zero", "Zero")];
+pub const FORECAST_AGGREGATES: &[(&str, &str)] = &[("sum", "A soma"), ("mean", "A média")];
+pub const FORECAST_HOLIDAYS: &[(&str, &str)] = &[("br", "Os do Brasil"), ("none", "Nenhum")];
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -773,6 +779,83 @@ pub const SPECS: &[Spec] = &[
         down: "Mais categorias ficam com o nome delas; 0 guarda todas.",
         kind: Kind::Float { min: 0.0, max: 0.2, decimals: 3 },
         tasks: TABLE,
+    },
+    Spec {
+        key: "fc_horizon",
+        label: "Horizonte",
+        group: "Série",
+        hint: "Quantos passos à frente prever: 7 numa série por dia é a semana que vem; 24 numa por hora, o dia \
+               seguinte. O Chronos-Bolt prevê até 64.",
+        up: "Prevê mais longe, com a faixa mais larga: quanto mais longe, menos certo.",
+        down: "Prevê mais perto, com mais acerto.",
+        kind: Kind::Int { min: 1, max: 365 },
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_window",
+        label: "Janela",
+        group: "Série",
+        hint: "Quantos valores do passado o LightGBM e o ingênuo olham para prever (0: 4 vezes o horizonte, no \
+               mínimo dois ciclos). O Chronos olha sempre até 512.",
+        up: "Vê padrões mais longos; precisa de uma série mais comprida e treina mais devagar.",
+        down: "Olha só o passado recente: serve para séries curtas.",
+        kind: Kind::Int { min: 0, max: 512 },
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_season",
+        label: "Ciclo",
+        group: "Série",
+        hint: "De quantos em quantos passos o padrão se repete (0: o do intervalo, 7 nos dias, 24 nas horas, 12 nos \
+               meses). É o que o ingênuo repete e a régua do MASE.",
+        up: "Um ciclo mais longo (52 semanas num ano): o ingênuo repete um trecho maior do passado.",
+        down: "Um ciclo mais curto: o ingênuo repete o passado mais recente.",
+        kind: Kind::Int { min: 0, max: 512 },
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_fill",
+        label: "Vazios na série",
+        group: "Série",
+        hint: "O que entra num dia (ou hora, mês) que não está na tabela: o valor anterior, a reta entre os \
+               vizinhos ou zero (para vendas: dia sem venda é zero).",
+        up: "",
+        down: "",
+        kind: Kind::Choice(FORECAST_FILLS),
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_aggregate",
+        label: "Datas repetidas",
+        group: "Série",
+        hint: "Quando a tabela tem várias linhas no mesmo dia (uma por venda), elas viram uma: a soma (o total \
+               do dia) ou a média (uma medição).",
+        up: "",
+        down: "",
+        kind: Kind::Choice(FORECAST_AGGREGATES),
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_backtests",
+        label: "Validações no fim",
+        group: "Série",
+        hint: "Quantas vezes o fim da série vira validação: o modelo vê a série até um ponto e prevê o horizonte \
+               seguinte, recuando um horizonte a cada vez. O erro fica mais confiável com mais vezes.",
+        up: "O erro fica mais confiável; o treino demora mais e a série precisa ser mais longa.",
+        down: "O treino mais rápido, com o erro medido num pedaço só.",
+        kind: Kind::Int { min: 1, max: 10 },
+        tasks: FORECAST,
+    },
+    Spec {
+        key: "fc_holidays",
+        label: "Feriados",
+        group: "Série",
+        hint: "Os feriados nacionais (com o Carnaval e o Corpus Christi) viram uma coluna do calendário do \
+               LightGBM, nas séries por dia ou por hora.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(FORECAST_HOLIDAYS),
+        tasks: FORECAST,
     },
 ];
 

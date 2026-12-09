@@ -63,7 +63,7 @@ impl FraComparar {
             .iter()
             .filter_map(|r| r.best(headline).map(|(v, _)| (v, r.last(loss_key).unwrap_or(f64::MAX), r.number)))
             .fold(None, |best: Option<(f64, f64, usize)>, (v, loss, n)| match best {
-                Some((b, bl, _)) if b > v || (b == v && bl <= loss) => best,
+                Some((b, bl, _)) if (if headline.higher { b > v } else { b < v }) || (b == v && bl <= loss) => best,
                 _ => Some((v, loss, n)),
             })
             .map(|(_, _, n)| n);
@@ -88,7 +88,8 @@ impl FraComparar {
                     "lote": if table { Value::Null } else { json!(r.batch) },
                     "taxa": runs::short_number(r.lr),
                     // Em %, com uma casa (acurácia e mAP vão de 0 a 1); número, para ordenar certo.
-                    "resultado": best.map(|(v, _)| (v * 1000.0).round() / 10.0),
+                    // O MASE da série vai como é (abaixo de 1 ganhou da régua).
+                    "resultado": best.map(|(v, _)| if headline.higher { (v * 1000.0).round() / 10.0 } else { (v * 1000.0).round() / 1000.0 }),
                     "melhor_epoca": best.map(|(_, e)| e),
                     "perda_final": r.last(loss_key).map(|v| (v * 10_000.0).round() / 10_000.0),
                     "tempo": r.seconds.map(runs::duration).unwrap_or_default(),
@@ -104,11 +105,17 @@ impl FraComparar {
             return;
         }
         // O resultado é a primeira métrica da tarefa (o AUROC na anomalia, o mAP 50-95 na detecção).
-        let what = format!("o melhor valor de {}, em %", headline.label.trim_end_matches([' ', '↑', '↓']));
+        let name = headline.label.trim_end_matches([' ', '↑', '↓']);
+        let what = if headline.higher {
+            format!("o melhor valor de {name}, em % (maior é melhor)")
+        } else {
+            format!("o {name} no fim (menor é melhor; abaixo de 1, ganhou da régua)")
+        };
         self.lblComparar.set_text(
             ui,
             format!(
-                "{count} treinos. Resultado: {what} (maior é melhor). O gráfico mostra os {} mais recentes; escolha uma linha para destacar a curva dela.",
+                "{count} {}. Resultado: {what}. O gráfico mostra os {} mais recentes; escolha uma linha para destacar a curva dela.",
+                if count == 1 { "treino" } else { "treinos" },
                 COMPARE_CURVES.min(count)
             ),
         );
@@ -121,7 +128,15 @@ impl FraComparar {
     fn set_columns(&mut self, ui: &mut Ui, table: bool) {
         let col = |field: &str, title: &str, width: f64| ColumnSpec { field: field.into(), title: title.into(), width: Some(width), ..Default::default() };
         let mut specs = vec![col("numero", "#", 40.0), col("quando", "Quando", 80.0), col("modelo", "Modelo", 180.0)];
-        if table {
+        if session::task() == Task::Forecast {
+            specs.extend([
+                col("epocas", "Rodadas", 70.0),
+                col("taxa", "Taxa", 70.0),
+                col("resultado", "MASE ↓", 80.0),
+                col("melhor_epoca", "Rodada", 70.0),
+                col("perda_final", "Perda final ↓", 100.0),
+            ]);
+        } else if table {
             specs.extend([
                 col("epocas", "Rodadas", 70.0),
                 col("taxa", "Taxa", 70.0),
@@ -167,10 +182,11 @@ impl FraComparar {
             .iter()
             .rev()
             .map(|r| {
-                // Sem o valor numa época: repete o anterior (as curvas do mesmo tamanho).
-                let mut last = None;
-                let values = r
-                    .values(metric.key)
+                // Sem o valor numa época: repete o anterior (as curvas do mesmo tamanho). Antes do
+                // primeiro, o primeiro (o MASE da série só vem no fim: a linha fica reta nele).
+                let raw = r.values(metric.key);
+                let mut last = raw.iter().flatten().next().copied();
+                let values = raw
                     .into_iter()
                     .map(|v| {
                         last = v.or(last);

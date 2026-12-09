@@ -57,6 +57,68 @@
         ]
       },
       {
+        "class": "Layout",
+        "name": "lySerieTeste",
+        "align": "client",
+        "visible": false,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lySerieEscolha",
+            "left": 8,
+            "top": 8,
+            "height": 40,
+            "align": "top",
+            "margins": [0, 0, 0, 8],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblSerieTeste",
+                "text": "Série",
+                "left": 8,
+                "top": 8,
+                "width": 48,
+                "align": "left"
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbSerieTeste",
+                "on_change": "cbSerieTeste_change",
+                "left": 8,
+                "top": 8,
+                "width": 280,
+                "align": "left",
+                "margins": [0, 3, 16, 3],
+                "hint": "A série que o gráfico mostra (as maiores primeiro)."
+              },
+              {
+                "class": "Label",
+                "name": "lblSerieMetricas",
+                "wrap": true,
+                "left": 8,
+                "top": 8,
+                "align": "client",
+                "style": "muted"
+              }
+            ]
+          },
+          {
+            "class": "Chart",
+            "name": "chtSerie",
+            "kind": "mixed",
+            "legend": false,
+            "animate": false,
+            "time_axis": true,
+            "area_opacity": 0.25,
+            "legend_position": "top",
+            "left": 8,
+            "top": 8,
+            "align": "client",
+            "hint": "A linha cheia é a série de verdade. Na última validação, o tracejado é o que o modelo previu sem ver aqueles valores; depois do fim, a previsão. A faixa vai de 10% a 90%: 8 em cada 10 valores devem cair dentro dela."
+          }
+        ]
+      },
+      {
         "class": "Panel",
         "name": "pnlPadroes",
         "width": 400,

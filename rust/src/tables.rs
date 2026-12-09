@@ -84,6 +84,24 @@ pub fn predict(onnx: &std::path::Path, source: Value, rows: Option<Vec<u64>>, sa
     run_worker("predict", &job, "table_predictions")
 }
 
+/// Série no tempo: prevê o horizonte depois do fim de cada série da tabela (`forecast.predict`);
+/// `save` grava o CSV com a data, a previsão e a faixa.
+pub fn forecast(onnx: &std::path::Path, source: Value, save: Option<String>) -> Result<Value, String> {
+    let mut job = json!({ "onnx": onnx, "source": source });
+    if let Some(save) = save {
+        job["save"] = json!(save);
+    }
+    run_worker("predict", &job, "forecast_predictions")
+}
+
+/// Série no tempo: o gráfico do último treino (o fim de cada série, a última validação e o
+/// futuro), gravado pelo `forecast.py` na pasta do treino.
+pub fn forecast_chart(project: &Project) -> Option<Value> {
+    let run = project.last_run.as_ref()?;
+    let text = std::fs::read_to_string(project.run_dir(run.started).join("forecast.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
 /// Roda o `inspect` do worker e espera o evento `table` (ou o erro).
 fn run_inspect(job: &Value) -> Result<Value, String> {
     run_worker("inspect", job, "table")
@@ -222,7 +240,79 @@ pub fn summary(project: &Project) -> (bool, String) {
         Ok(info) => info,
         Err(e) => return (false, e),
     };
-    summary_of(&info, data)
+    if project.task == crate::store::Task::Forecast { series_summary_of(&info, data) } else { summary_of(&info, data) }
+}
+
+/// Série no tempo: a coluna do valor (a escolhida ou a última de números que não é a data).
+pub fn value_column(info: &Value, data: &DataSource) -> String {
+    let wanted = data.target.trim();
+    if !wanted.is_empty() {
+        return wanted.to_string();
+    }
+    let date = date_column(info, data);
+    columns(info).into_iter().rev().find(|c| *c != date && kind_of(info, c) == "number").unwrap_or_default()
+}
+
+/// Série no tempo: a coluna da data (a escolhida ou a primeira de datas).
+pub fn date_column(info: &Value, data: &DataSource) -> String {
+    let wanted = data.date_column.trim();
+    if !wanted.is_empty() {
+        return wanted.to_string();
+    }
+    columns(info).into_iter().find(|c| kind_of(info, c) == "date").unwrap_or_default()
+}
+
+/// Quantos valores diferentes a coluna tem (o `distinct` do resumo).
+pub fn distinct(info: &Value, column: &str) -> u64 {
+    info.get("summary")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|i| worker::text(i, "name") == column)
+        .and_then(|i| i.get("distinct")?.as_u64())
+        .unwrap_or(0)
+}
+
+/// O resumo de uma série no tempo: as linhas, a data, o valor e quantas séries.
+pub fn series_summary_of(info: &Value, data: &DataSource) -> (bool, String) {
+    let columns = columns(info);
+    if columns.is_empty() {
+        return summary_of(info, data);
+    }
+    let rows = info.pointer("/fingerprint/rows").and_then(Value::as_u64).unwrap_or(0);
+    let date = date_column(info, data);
+    let value = value_column(info, data);
+    let mut ok = true;
+    let mut text = format!("{} linhas, {}.", thousands(rows), store::plural(columns.len(), "coluna", "colunas"));
+    if date.is_empty() || !columns.contains(&date) {
+        ok = false;
+        text.push_str(" Escolha a coluna da data (se ela não foi reconhecida, diga o formato dela no painel da coluna).");
+    } else if kind_of(info, &date) != "date" {
+        ok = false;
+        text.push_str(&format!(" A coluna \"{date}\" não foi lida como data: escolha o tipo Data e o formato dela no painel da coluna."));
+    } else if value.is_empty() || !columns.contains(&value) {
+        ok = false;
+        text.push_str(" Escolha a coluna do valor (uma coluna de números).");
+    } else if kind_of(info, &value) != "number" {
+        ok = false;
+        text.push_str(&format!(" A coluna \"{value}\" não é de números: a série prevê um número."));
+    } else {
+        let series = data.series_column.trim();
+        let how = if series.is_empty() {
+            "uma série".to_string()
+        } else {
+            let n = distinct(info, series);
+            format!("{} (uma por \"{series}\")", store::plural(n as usize, "série", "séries"))
+        };
+        text.push_str(&format!(" Prever \"{value}\" pela data \"{date}\": {how}."));
+    }
+    for w in info.get("warnings").and_then(Value::as_array).into_iter().flatten() {
+        // Os avisos da coluna a prever (o vazamento, a classe rara) não valem para a série.
+        if !matches!(worker::text(w, "code").as_str(), "target_missing" | "imbalance" | "one_class" | "leak" | "id") {
+            text.push_str(&format!("\n⚠ {}", worker::text(w, "message")));
+        }
+    }
+    (ok, text)
 }
 
 /// O resumo de um `inspect` já feito.

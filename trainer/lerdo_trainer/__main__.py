@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import traceback
+from pathlib import Path
 
 from .events import emit
 
@@ -21,6 +22,15 @@ def quiet_openmp() -> None:
     """
     os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
     os.environ.setdefault("KMP_BLOCKTIME", "0")
+
+
+def _onnx_task(job: dict) -> str:
+    """A tarefa do ONNX de uma tabela, pelo `.json` ao lado (a Tabela ou a Série no tempo)."""
+    try:
+        meta = Path(job["onnx"]).with_suffix(".json")
+        return json.loads(meta.read_text(encoding="utf-8")).get("task") or ""
+    except (KeyError, OSError, ValueError):
+        return ""
 
 
 def main() -> int:
@@ -62,7 +72,10 @@ def main() -> int:
             preview_run(job)
             return 0
         if args.command == "predict" and job.get("source"):
-            from .tabular import run_predict
+            if _onnx_task(job) == "forecast":
+                from .forecast import run_predict
+            else:
+                from .tabular import run_predict
 
             run_predict(job)
             return 0
@@ -112,6 +125,8 @@ def main() -> int:
             from .motion import run
         elif task == "tabular":
             from .tabular import run
+        elif task == "forecast":
+            from .forecast import run
         else:
             raise ValueError(f"tarefa desconhecida: {task!r}")
         run(job)

@@ -128,6 +128,8 @@ pub enum Task {
     Motion,
     /// Uma tabela (CSV, Excel, Parquet ou SQLite): prever o valor de uma coluna.
     Tabular,
+    /// Uma série no tempo (a data e o valor de uma tabela): prever os próximos valores.
+    Forecast,
 }
 
 /// De onde vêm os dados de cada tarefa.
@@ -159,7 +161,7 @@ impl Task {
     ];
 
     /// Na ordem da tela (Novo projeto).
-    pub const ALL: [Task; 9] = [
+    pub const ALL: [Task; 10] = [
         Task::Classification,
         Task::MultiLabel,
         Task::Detection,
@@ -169,6 +171,7 @@ impl Task {
         Task::Similarity,
         Task::Motion,
         Task::Tabular,
+        Task::Forecast,
     ];
 
     /// Os dados são uma tabela (a aba Dados no lugar da Galeria).
@@ -187,6 +190,7 @@ impl Task {
             Task::Similarity => "Semelhança",
             Task::Motion => "Movimento",
             Task::Tabular => "Tabela",
+            Task::Forecast => "Série no tempo",
         }
     }
 
@@ -202,6 +206,7 @@ impl Task {
             Task::Similarity => "Imagens parecidas ficam perto: \"essa parece com quais?\".",
             Task::Motion => "O movimento de uma pessoa nos vídeos (pegar, cair, acenar), pelos pontos do corpo.",
             Task::Tabular => "O valor de uma coluna de uma tabela (CSV, Excel, Parquet ou SQLite): o cliente que vai cancelar, o preço.",
+            Task::Forecast => "Os próximos valores de uma série no tempo (uma data e um valor): as vendas da semana que vem.",
         }
     }
 
@@ -217,6 +222,7 @@ impl Task {
             Task::Similarity => "similarity",
             Task::Motion => "motion",
             Task::Tabular => "tabular",
+            Task::Forecast => "forecast",
         }
     }
 
@@ -232,7 +238,7 @@ impl Task {
             Task::Detection | Task::Segmentation | Task::Keypoints => DataKind::Annotated,
             Task::MultiLabel => DataKind::Csv,
             Task::Motion => DataKind::Videos,
-            Task::Tabular => DataKind::Table,
+            Task::Tabular | Task::Forecast => DataKind::Table,
         }
     }
 
@@ -333,6 +339,10 @@ pub struct DataSource {
     /// Tabelas: o formato de cada coluna de data que não se descobre sozinho (`dd/mm/aaaa`,
     /// `aaaammdd`; o `tabdata.strftime_format` explica as partes).
     pub date_formats: std::collections::BTreeMap<String, String>,
+    /// Série no tempo: a coluna da data (vazio: a primeira coluna de data). O valor é o `target`.
+    pub date_column: String,
+    /// Série no tempo: a coluna que separa as séries (uma por loja, por máquina; vazio: uma série só).
+    pub series_column: String,
 }
 
 /// Os tipos de coluna de uma tabela (os do `tabdata.py`), com o texto da tela.
@@ -478,6 +488,10 @@ impl DataSource {
                 "target": self.target,
                 "kinds": self.kinds,
                 "ignored": self.ignored,
+                // A série no tempo (`forecast.py`): a data, o valor (o mesmo `target`) e a série.
+                "date_column": self.date_column,
+                "value_column": self.target,
+                "series_column": self.series_column,
             }),
         }
     }
@@ -548,9 +562,19 @@ pub const TABULAR_MODELS: &[ModelChoice] = &[
     ModelChoice { key: "auto", label: "Automático (treina os três e fica com o melhor)" },
 ];
 
+/// Série no tempo: o LightGBM com os atrasos, o Chronos-Bolt sem treinar, a régua e o Automático
+/// (`forecast.py`).
+pub const FORECAST_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "lightgbm", label: "LightGBM (aprende com a série, rápido)" },
+    ModelChoice { key: "chronos", label: "Chronos-Bolt (já vem treinado, prevê sem treinar)" },
+    ModelChoice { key: "naive", label: "Ingênuo sazonal (repete o último ciclo, a régua)" },
+    ModelChoice { key: "auto", label: "Automático (testa os três e fica com o melhor)" },
+];
+
 pub fn models(task: Task) -> &'static [ModelChoice] {
     match task {
         Task::Tabular => TABULAR_MODELS,
+        Task::Forecast => FORECAST_MODELS,
         Task::Classification | Task::MultiLabel | Task::Similarity => CLASSIFICATION_MODELS,
         Task::Detection => DETECTION_MODELS,
         Task::Segmentation => SEGMENTATION_MODELS,
@@ -702,6 +726,20 @@ pub struct Advanced {
     pub tab_impute: String,
     /// Tabela: as categorias abaixo desta fração viram "outras".
     pub tab_rare: f64,
+    /// Série: quantos passos à frente prever.
+    pub fc_horizon: u32,
+    /// Série: quantos valores do passado o modelo olha (0: 4 × o horizonte, no mínimo dois ciclos).
+    pub fc_window: u32,
+    /// Série: o ciclo (0: o do intervalo, 7 nos dias, 24 nas horas, 12 nos meses).
+    pub fc_season: u32,
+    /// Série: os buracos (`ffill`, `interpolate` ou `zero`).
+    pub fc_fill: String,
+    /// Série: as datas repetidas (`sum` ou `mean`).
+    pub fc_aggregate: String,
+    /// Série: quantas vezes o fim da série vira validação.
+    pub fc_backtests: u32,
+    /// Série: os feriados no calendário (`br` ou `none`).
+    pub fc_holidays: String,
 }
 
 impl Default for Advanced {
@@ -775,6 +813,13 @@ impl Advanced {
             tab_balance: "auto".into(),
             tab_impute: "median".into(),
             tab_rare: 0.01,
+            fc_horizon: 7,
+            fc_window: 0,
+            fc_season: 0,
+            fc_fill: "ffill".into(),
+            fc_aggregate: "sum".into(),
+            fc_backtests: 3,
+            fc_holidays: "br".into(),
         }
     }
 }
@@ -819,6 +864,8 @@ impl TrainSettings {
             // Nas árvores, as "épocas" são as rodadas (com a parada quando a validação não melhora);
             // o lote e a taxa valem para a rede.
             Task::Tabular => Self { model: TABULAR_MODELS[0].key.into(), epochs: 500, batch_size: 256, lr: 0.05, patience: 50, ..base },
+            // As rodadas do LightGBM; o Automático compara com o Chronos e a régua.
+            Task::Forecast => Self { model: "auto".into(), epochs: 500, batch_size: 256, lr: 0.05, patience: 50, ..base },
         }
     }
 }
@@ -1051,7 +1098,7 @@ impl Copies {
             // espelha as janelas no treino (a opção dele), sem cópias de imagens.
             Task::Anomaly | Task::Motion => {}
             // A tabela não tem imagens: nenhuma cópia.
-            Task::Tabular => return Self { enabled: false, recipes: Vec::new() },
+            Task::Tabular | Task::Forecast => return Self { enabled: false, recipes: Vec::new() },
         }
         Self { enabled: true, recipes }
     }

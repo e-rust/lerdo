@@ -52,6 +52,9 @@ const LIBRARIES: &[&str] = &[
     "openpyxl==3.1.5",
     "skl2onnx==1.20.0",
     "onnxmltools==1.16.0",
+    // A série no tempo: o Chronos-Bolt (Amazon, Apache 2.0) prevê sem treinar.
+    "chronos-forecasting==3.0.0",
+    "einops==0.8.2",
 ];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -123,7 +126,7 @@ impl EnvStatus {
 }
 
 /// As chaves do evento `env` que precisam vir preenchidas para as tarefas de tabela.
-const TABLE_PACKAGES: [&str; 6] = ["sklearn", "lightgbm", "xgboost", "pandas", "skl2onnx", "onnxmltools"];
+const TABLE_PACKAGES: [&str; 7] = ["sklearn", "lightgbm", "xgboost", "pandas", "skl2onnx", "onnxmltools", "chronos"];
 
 /// O ambiente pronto para as tabelas; senão, a mensagem para o usuário.
 pub fn tables_ready() -> Result<(), String> {

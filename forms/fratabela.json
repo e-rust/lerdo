@@ -50,6 +50,65 @@
         ]
       },
       {
+        "class": "Layout",
+        "name": "lySerie",
+        "height": 40,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "visible": false,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDataSerie",
+            "text": "Coluna da data",
+            "left": 8,
+            "top": 8,
+            "width": 104,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbDataSerie",
+            "on_change": "cbDataSerie_change",
+            "left": 8,
+            "top": 8,
+            "width": 220,
+            "align": "left",
+            "margins": [8, 3, 16, 3],
+            "hint": "A coluna com a data (ou a data e a hora) de cada valor. Se ela não for lida direito, diga o formato no painel da coluna, à direita."
+          },
+          {
+            "class": "Label",
+            "name": "lblColunaSerie",
+            "text": "Uma série por",
+            "left": 8,
+            "top": 8,
+            "width": 104,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cbColunaSerie",
+            "on_change": "cbColunaSerie_change",
+            "left": 8,
+            "top": 8,
+            "width": 220,
+            "align": "left",
+            "margins": [8, 3, 16, 3],
+            "hint": "Quando a tabela tem várias séries juntas (as vendas de cada loja, a carga de cada máquina), a coluna que diz de qual série é cada linha. Um modelo só aprende com todas."
+          },
+          {
+            "class": "Label",
+            "name": "lblSerieDica",
+            "wrap": true,
+            "left": 8,
+            "top": 8,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
         "class": "Label",
         "name": "lblTabelaAvisos",
         "wrap": true,

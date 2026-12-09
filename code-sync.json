@@ -80,6 +80,8 @@
     "fraTabela.btnFormatoData_click": 2,
     "fraTabela.btnTabelaLer_click": 1,
     "fraTabela.cbAlvo_change": 1,
+    "fraTabela.cbColunaSerie_change": 1,
+    "fraTabela.cbDataSerie_change": 1,
     "fraTabela.cbTipoColuna_change": 1,
     "fraTabela.cdsColunas_after_scroll": 1,
     "fraTabela.chkUsarColuna_change": 1,
@@ -93,7 +95,8 @@
     "fraTestar.edtAlinhar_change": 1,
     "fraTesteTabela.btnTesteArquivo_click": 1,
     "fraTesteTabela.btnTesteSalvar_click": 1,
-    "fraTesteTabela.btnTesteValidacao_click": 1,
+    "fraTesteTabela.btnTesteValidacao_click": 2,
+    "fraTesteTabela.cbSerieTeste_change": 1,
     "fraTesteTabela.dlgSalvarPrevisoes_select": 1,
     "fraTesteTabela.dlgTesteTabela_select": 1,
     "fraTrechos.btnTreAdicionar_click": 1,
@@ -279,6 +282,8 @@
         "fraTabela/btnFormatoData.on_click": "btnFormatoData_click",
         "fraTabela/btnTabelaLer.on_click": "btnTabelaLer_click",
         "fraTabela/cbAlvo.on_change": "cbAlvo_change",
+        "fraTabela/cbColunaSerie.on_change": "cbColunaSerie_change",
+        "fraTabela/cbDataSerie.on_change": "cbDataSerie_change",
         "fraTabela/cbTipoColuna.on_change": "cbTipoColuna_change",
         "fraTabela/cdsColunas.after_scroll": "cdsColunas_after_scroll",
         "fraTabela/chkUsarColuna.on_change": "chkUsarColuna_change",
@@ -293,6 +298,7 @@
         "fraTesteTabela/btnTesteArquivo.on_click": "btnTesteArquivo_click",
         "fraTesteTabela/btnTesteSalvar.on_click": "btnTesteSalvar_click",
         "fraTesteTabela/btnTesteValidacao.on_click": "btnTesteValidacao_click",
+        "fraTesteTabela/cbSerieTeste.on_change": "cbSerieTeste_change",
         "fraTesteTabela/dlgSalvarPrevisoes.on_select": "dlgSalvarPrevisoes_select",
         "fraTesteTabela/dlgTesteTabela.on_select": "dlgTesteTabela_select",
         "fraTrechos/btnTreAdicionar.on_click": "btnTreAdicionar_click",
@@ -715,6 +721,14 @@
           "hash": "v2:431e4dd0c0f81a54",
           "seen": 1
         },
+        "fraTabela.cbColunaSerie_change": {
+          "hash": "v2:58c4c63903a503e0",
+          "seen": 1
+        },
+        "fraTabela.cbDataSerie_change": {
+          "hash": "v2:90c6b87f244d2979",
+          "seen": 1
+        },
         "fraTabela.cbTipoColuna_change": {
           "hash": "v2:6a5fab9fbcc81e70",
           "seen": 1
@@ -768,7 +782,11 @@
           "seen": 1
         },
         "fraTesteTabela.btnTesteValidacao_click": {
-          "hash": "v2:a1bc5b9c79ada729",
+          "hash": "v2:78e586a9bdfa3887",
+          "seen": 2
+        },
+        "fraTesteTabela.cbSerieTeste_change": {
+          "hash": "v2:7ecaceff51bc56cd",
           "seen": 1
         },
         "fraTesteTabela.dlgSalvarPrevisoes_select": {
@@ -1237,6 +1255,8 @@
     "cbCadeia",
     "cbCategoriaDestino",
     "cbCategoriaVideo",
+    "cbColunaSerie",
+    "cbDataSerie",
     "cbDesempenho",
     "cbDispositivo",
     "cbEconomia",
@@ -1248,6 +1268,7 @@
     "cbPrecisao",
     "cbRecorteDe",
     "cbRecorteProp",
+    "cbSerieTeste",
     "cbTamanhoImagem",
     "cbTarefa",
     "cbTipoColuna",
@@ -1277,6 +1298,7 @@
     "chtImportancia",
     "chtMetricas",
     "chtPrevisto",
+    "chtSerie",
     "dgColunas",
     "dgPrevia",
     "dgTeste",
@@ -1450,6 +1472,7 @@
     "lblClassesDica",
     "lblClassesTitulo",
     "lblColunaNome",
+    "lblColunaSerie",
     "lblComoLer",
     "lblComparar",
     "lblContraste",
@@ -1458,6 +1481,7 @@
     "lblCores",
     "lblDados",
     "lblDadosProj",
+    "lblDataSerie",
     "lblDesempenho",
     "lblDesfoque",
     "lblDetAviso",
@@ -1539,6 +1563,9 @@
     "lblRuido",
     "lblSaturacao",
     "lblSegundos",
+    "lblSerieDica",
+    "lblSerieMetricas",
+    "lblSerieTeste",
     "lblSomarLotes",
     "lblSubtitulo",
     "lblSugestoes",
@@ -1711,6 +1738,9 @@
     "lyRotulos",
     "lyRuido",
     "lySaturacao",
+    "lySerie",
+    "lySerieEscolha",
+    "lySerieTeste",
     "lySomarEconomia",
     "lySomarLotes",
     "lySomarLotesRotulo",

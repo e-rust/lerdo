@@ -137,8 +137,14 @@ impl FrmNovoProjeto {
         self.lblAnotacoes.set_text(ui, "A aba do Excel, a tabela do SQLite ou uma consulta (SELECT ... JOIN ...)");
         self.edtAnotacoes.set_placeholder(ui, "Opcional: vazio, a primeira (ou a única)");
         self.lyAnotacoes.set_visible(ui, true);
-        self.lblClasses.set_text(ui, "A coluna a prever (dá para trocar depois, na aba Dados)");
-        self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última que dá para prever");
+        if self.task(ui) == Task::Forecast {
+            // A data e a série (uma por loja) se escolhem na aba Dados, com a tabela à vista.
+            self.lblClasses.set_text(ui, "A coluna do valor a prever (a data e a série se escolhem na aba Dados)");
+            self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última coluna de números");
+        } else {
+            self.lblClasses.set_text(ui, "A coluna a prever (dá para trocar depois, na aba Dados)");
+            self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última que dá para prever");
+        }
         self.lblClasses.set_visible(ui, true);
         self.lyClasses.set_visible(ui, true);
         let rows = 210.0;

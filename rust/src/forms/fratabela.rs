@@ -12,11 +12,13 @@ use aylis::prelude::*;
 use serde_json::{Value, json};
 
 use crate::generated::{ChartSeries, ColumnSpec, FraTabela, FrmProjeto};
-use crate::store::{self, COLUMN_KINDS, DataSource};
+use crate::store::{self, COLUMN_KINDS, DataSource, Task};
 use crate::{session, tables, worker};
 
 /// Quantas colunas da prévia cabem na grade (as outras ficam no resumo).
 const PREVIEW_COLUMNS: usize = 60;
+/// O primeiro item da coluna das séries: a tabela inteira é uma série só.
+const ONE_SERIES: &str = "(uma série só)";
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -66,7 +68,10 @@ impl FraTabela {
             }
         };
         let data = session::project().data;
-        let (ok, text) = tables::summary_of(&info, &data);
+        let series = session::task() == Task::Forecast;
+        let (ok, text) = if series { tables::series_summary_of(&info, &data) } else { tables::summary_of(&info, &data) };
+        self.lySerie.set_visible(ui, series);
+        self.lblAlvo.set_text(ui, if series { "Valor a prever" } else { "Coluna a prever" });
         let mut lines = text.lines();
         let first = lines.next().unwrap_or_default().to_string();
         self.lblTabelaResumo.set_text(ui, if ok { first } else { format!("⚠ {first}") });
@@ -83,20 +88,63 @@ impl FraTabela {
 
     /// A coluna a prever: as que dão para prever (números e categorias).
     fn fill_target(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
+        let series = session::task() == Task::Forecast;
+        // A série prevê um número; a tabela, um número ou uma categoria.
         let choices: Vec<String> = tables::columns(info)
             .into_iter()
-            .filter(|c| matches!(tables::kind_of(info, c).as_str(), "number" | "category"))
+            .filter(|c| match tables::kind_of(info, c).as_str() {
+                "number" => true,
+                "category" => !series,
+                _ => false,
+            })
             .collect();
-        let target = tables::target(info, data);
+        let target = if series { tables::value_column(info, data) } else { tables::target(info, data) };
         self.cbAlvo.set_items(ui, &choices);
         let index = choices.iter().position(|c| *c == target).map_or(-1, |i| i as i64);
         self.cbAlvo.set_item_index(ui, index);
+        if series {
+            self.fill_series(ui, info, data);
+        }
+    }
+
+    /// Série no tempo: a coluna da data (as de datas primeiro; uma data que não foi reconhecida
+    /// também pode ser escolhida, e vira o tipo Data) e a coluna que separa as séries.
+    fn fill_series(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
+        let columns = tables::columns(info);
+        let value = tables::value_column(info, data);
+        let mut dates: Vec<String> = columns.iter().filter(|c| tables::kind_of(info, c) == "date").cloned().collect();
+        dates.extend(columns.iter().filter(|c| tables::kind_of(info, c) != "date" && **c != value).cloned());
+        let date = tables::date_column(info, data);
+        self.cbDataSerie.set_items(ui, &dates);
+        self.cbDataSerie.set_item_index(ui, dates.iter().position(|c| *c == date).map_or(-1, |i| i as i64));
+        let mut groups = vec![ONE_SERIES.to_string()];
+        groups.extend(
+            columns
+                .iter()
+                .filter(|c| **c != value && **c != date && matches!(tables::kind_of(info, c).as_str(), "category" | "id" | "text" | "number"))
+                .cloned(),
+        );
+        let series = data.series_column.trim();
+        self.cbColunaSerie.set_items(ui, &groups);
+        self.cbColunaSerie.set_item_index(ui, groups.iter().position(|c| c == series).map_or(0, |i| i as i64));
+        self.lblSerieDica.set_text(
+            ui,
+            if series.is_empty() {
+                "A tabela inteira é uma série: um valor por data.".to_string()
+            } else {
+                format!("{} juntas num modelo só.", store::plural(tables::distinct(info, series) as usize, "série", "séries"))
+            },
+        );
     }
 
     /// O resumo: uma linha por coluna.
     fn fill_columns(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
-        let target = tables::target(info, data);
-        let features = tables::features(info, data);
+        let series = session::task() == Task::Forecast;
+        let target = if series { tables::value_column(info, data) } else { tables::target(info, data) };
+        // A série usa só a data, o valor e a coluna das séries: as outras ficam fora.
+        let features = if series { Vec::new() } else { tables::features(info, data) };
+        let date = if series { tables::date_column(info, data) } else { String::new() };
+        let group = data.series_column.trim().to_string();
         let rows: Vec<Value> = info
             .get("summary")
             .and_then(Value::as_array)
@@ -106,7 +154,13 @@ impl FraTabela {
                 let name = worker::text(item, "name");
                 let kind = worker::text(item, "kind");
                 let use_text = if name == target {
-                    "a resposta"
+                    if series { "o valor" } else { "a resposta" }
+                } else if series && name == date {
+                    "a data"
+                } else if series && !group.is_empty() && name == group {
+                    "separa as séries"
+                } else if series {
+                    "fora"
                 } else if features.contains(&name) {
                     "entra"
                 } else if kind == "date" {
@@ -179,7 +233,10 @@ impl FraTabela {
         self.cbTipoColuna.set_items(ui, &labels);
         let index = COLUMN_KINDS.iter().position(|(k, _)| *k == kind).map_or(-1, |i| i as i64);
         self.cbTipoColuna.set_item_index(ui, index);
+        let series = session::task() == Task::Forecast;
         let usable = matches!(kind.as_str(), "number" | "category") && name != target;
+        // Na série, as colunas não entram uma a uma: a caixa some.
+        self.chkUsarColuna.set_visible(ui, !series);
         self.chkUsarColuna.set_checked(ui, usable && !data.ignored.contains(&name));
         self.chkUsarColuna.set_enabled(ui, usable);
         self.chkUsarColuna.set_text(
@@ -264,6 +321,34 @@ impl FraTabela {
             d.ignored.retain(|c| *c != value);
             d.target = value;
         })
+    }
+
+    pub fn cbDataSerie_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) -> Result<(), String> {
+        let _ = sender;
+        if self.data.filling || value.is_empty() {
+            return Ok(());
+        }
+        let is_date = self.data.info.as_ref().is_some_and(|info| tables::kind_of(info, &value) == "date");
+        self.change_data(ui, move |d| {
+            // Uma coluna que não foi lida como data passa a ser data (e o painel pede o formato).
+            if !is_date {
+                d.kinds.insert(value.clone(), "date".into());
+            }
+            d.date_column = value;
+        })?;
+        self.load(ui);
+        Ok(())
+    }
+
+    pub fn cbColunaSerie_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) -> Result<(), String> {
+        let _ = sender;
+        if self.data.filling {
+            return Ok(());
+        }
+        let column = if value == ONE_SERIES { String::new() } else { value };
+        self.change_data(ui, move |d| d.series_column = column)?;
+        self.load(ui);
+        Ok(())
     }
 
     pub fn btnTabelaLer_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {

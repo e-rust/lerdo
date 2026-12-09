@@ -89,6 +89,17 @@ pub fn metrics(task: Task) -> &'static [Metric] {
             Metric { key: "val_r2", label: "R² ↑", higher: true },
             Metric { key: "val_mae", label: "Erro médio (MAE) ↓", higher: false },
         ],
+        // A série: o MASE (abaixo de 1 ganhou da régua), o erro médio, o erro em % e quanto a
+        // faixa de 80% cobriu de verdade.
+        Task::Forecast => &[
+            Metric { key: "mase", label: "MASE ↓", higher: false },
+            Metric { key: "mae", label: "Erro médio (MAE) ↓", higher: false },
+            Metric { key: "smape", label: "Erro em % (sMAPE) ↓", higher: false },
+            Metric { key: "coverage", label: "Cobertura da faixa", higher: true },
+            // As rodadas do LightGBM (a régua e o Chronos não têm).
+            Metric { key: "val_loss", label: "Perda na validação ↓", higher: false },
+            Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
+        ],
     }
 }
 
@@ -180,11 +191,19 @@ pub fn list(project: &Project) -> Vec<Run> {
             // No desempenho automático o job vai com o lote 0: o escolhido está no perf.json.
             let batch = train.get("batch_size").and_then(Value::as_u64).filter(|b| *b > 0);
             let batch = batch.or_else(|| read_json(&dir.join("perf.json"))?.get("batch_size")?.as_u64());
-            let metrics: Vec<Value> = std::fs::read_to_string(dir.join(METRICS_FILE))
+            let mut metrics: Vec<Value> = std::fs::read_to_string(dir.join(METRICS_FILE))
                 .unwrap_or_default()
                 .lines()
                 .filter_map(|l| serde_json::from_str(l).ok())
                 .collect();
+            // A série no tempo: o resultado do fim (o MASE do backtest) entra na última rodada;
+            // a régua e o Chronos, sem rodadas, ficam com essa linha só.
+            if let Some(Value::Object(scores)) = read_json(&dir.join("meta.json")).and_then(|m| m.get("scores").cloned()) {
+                match metrics.last_mut() {
+                    Some(Value::Object(last)) => last.extend(scores),
+                    _ => metrics.push(Value::Object(scores)),
+                }
+            }
             let end = read_json(&dir.join(END_FILE));
             // Sem o run.json (treinos de antes dele): o último treino tem a situação no projeto.
             let status = end

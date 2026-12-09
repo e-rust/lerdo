@@ -16,8 +16,8 @@
     "len": 15296
   },
   "rust/fraComparar": {
-    "nanos": 1796836246850969500,
-    "len": 9425
+    "nanos": 1796841048124760100,
+    "len": 10345
   },
   "rust/fraCopias": {
     "nanos": 1796509922955116900,
@@ -52,24 +52,24 @@
     "len": 464
   },
   "rust/fraTabela": {
-    "nanos": 1796836583830574000,
-    "len": 17872
+    "nanos": 1796840419910738400,
+    "len": 22233
   },
   "rust/fraTestar": {
     "nanos": 1796520247429133300,
     "len": 31454
   },
   "rust/fraTesteTabela": {
-    "nanos": 1796839453446743400,
-    "len": 16941
+    "nanos": 1796840884403282500,
+    "len": 29137
   },
   "rust/fraTrechos": {
     "nanos": 1796528236598805000,
     "len": 14793
   },
   "rust/fraTreino": {
-    "nanos": 1796836495644232400,
-    "len": 54421
+    "nanos": 1796840773306767700,
+    "len": 55265
   },
   "rust/fraZoom": {
     "nanos": 1796496675190252800,
@@ -84,8 +84,8 @@
     "len": 21624
   },
   "rust/frmNovoProjeto": {
-    "nanos": 1796784346712703400,
-    "len": 13310
+    "nanos": 1796840321289444800,
+    "len": 13702
   },
   "rust/frmPrincipal": {
     "nanos": 1796833962840417200,

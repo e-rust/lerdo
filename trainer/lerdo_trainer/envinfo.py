@@ -52,6 +52,7 @@ def report() -> None:
         "skl2onnx": _version("skl2onnx"),
         "onnxmltools": _version("onnxmltools"),
         "openpyxl": _version("openpyxl"),
+        "chronos": _version("chronos-forecasting"),
         "device": "cpu",
         "gpu": None,
         "backend": None,

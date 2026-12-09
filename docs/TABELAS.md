@@ -8,8 +8,8 @@ Legenda: **a fazer**, **em andamento**, **feito**.
 
 | Fase | Tarefa nova (Novo projeto) | Pergunta que responde | Exemplo | Situação |
 |---|---|---|---|---|
-| 1 | **Tabela** | "Qual o valor desta coluna?" | o cliente que vai cancelar, o preço de um imóvel, a peça que vai falhar | a fazer |
-| 2 | **Série no tempo** | "Quanto vai ser daqui a N dias?" | as vendas do mês que vem, o consumo de amanhã por loja | a fazer |
+| 1 | **Tabela** | "Qual o valor desta coluna?" | o cliente que vai cancelar, o preço de um imóvel, a peça que vai falhar | feito |
+| 2 | **Série no tempo** | "Quanto vai ser daqui a N dias?" | as vendas do mês que vem, o consumo de amanhã por loja | feito |
 | 3 | **Padrões** | "Que grupos existem? O que foge do normal?" | separar clientes em grupos, achar compras suspeitas | a fazer |
 
 As três ficam prontas antes da release, nesta ordem: cada fase usa o que a anterior deixou (a
@@ -140,35 +140,41 @@ conferida, e o download é grande) e o CatBoost.
 
 ### Como o usuário usa
 
-1. **Novo projeto** → **Série no tempo**: o arquivo, a **coluna da data**, a **coluna do valor** e,
-   se houver várias séries na mesma tabela (uma por loja, por máquina), a **coluna da série**.
+1. **Novo projeto** → **Série no tempo**: o arquivo e a **coluna do valor**. Na aba **Dados**, a
+   **coluna da data** e, se houver várias séries na mesma tabela (uma por loja, por máquina), a
+   coluna que **separa as séries**. A data ilegível se acerta com o formato dela (como na Tabela).
 2. O Lerdo descobre o **intervalo** (hora, dia, semana, mês) e avisa os buracos e as datas
    repetidas; dá para trocar.
 3. **Dados**: a linha da série escolhida, o resumo e os avisos.
-4. **Treino**: o **horizonte** (quantos passos à frente) e o modelo. A validação é sempre o fim da
-   série (o último horizonte), nunca aleatória.
+4. **Treino**: o modelo (o horizonte fica no Avançado). A validação é sempre o fim da série
+   (os últimos horizontes, um de cada vez), nunca aleatória.
 5. **Testar**: escolhe a série e vê o **gráfico** com o passado, a previsão e a **faixa de
-   incerteza** (o Chart com a área entre duas séries). Dá para prever a partir de uma tabela nova
-   (os dados mais recentes) e salvar a previsão num CSV.
-6. **Comparar**: os modelos lado a lado, com a métrica da série.
+   incerteza** (o Chart com a área entre duas séries): na última validação (o que o modelo previu
+   sem ver) e depois do fim. Dá para prever a partir de uma tabela nova (os dados mais recentes) e
+   salvar a previsão num CSV (a série, a data, a previsão e a faixa).
+6. **Comparar**: os modelos lado a lado, pelo MASE do fim (a régua e o Chronos não têm rodadas).
 
 ### Os modelos
 
 | Modelo | Por quê |
 |---|---|
-| **LightGBM com os atrasos** (padrão) | O valor de ontem, da semana passada, as médias móveis e o calendário (o dia da semana, o mês, o feriado) viram colunas; reaproveita a fase 1 e treina rápido. A faixa vem de dois modelos de quantil (10% e 90%) |
-| **Chronos-Bolt** (Amazon, Apache 2.0, PyTorch) | Já vem treinado em milhares de séries: prevê **sem treinar** e já dá a faixa. O ajuste fino com os dados do usuário é uma opção |
+| **LightGBM com a janela** | A janela dos últimos valores (dividida pela média dela, para as séries de tamanhos diferentes caberem num modelo só), o passo à frente e o calendário (a hora, o dia da semana, o mês, o feriado) viram colunas. Três modelos de quantil (10%, 50% e 90%): o do meio é a previsão e os outros, a faixa |
+| **Chronos-Bolt Small** (Amazon, Apache 2.0, PyTorch) | Já vem treinado em milhares de séries: prevê **sem treinar** e já dá a faixa (até 64 passos). Nem sempre ganha: numa série muito regular e sem ruído, o LightGBM e até a régua acertam mais; numa real (o ETTh1), ganhou dos dois |
 | **Ingênuo sazonal** | Repete o último ciclo (a semana, o ano). Não é para usar: é a régua que os outros precisam vencer |
-| **Automático** | Treina os três e fica com o melhor no fim da série |
+| **Automático** (padrão) | Mede os três no fim da série, fica com o de menor MASE e o treina de novo com a série inteira |
 
 ### O ONNX
 
-- **LightGBM**: a entrada é a janela dos últimos valores e as colunas do calendário; um modelo por
-  passo do horizonte (a previsão direta). O `.json` diz o tamanho da janela, o intervalo e o
-  horizonte.
-- **Chronos-Bolt**: exportado com a janela de tamanho fixo. **A conferir na etapa:** se a
-  exportação do T5 dele sai sem perder a resposta (o teste de igualdade); se não sair, o Chronos
-  fica só para prever dentro do Lerdo, e o ONNX sai só do LightGBM.
+- Todos saem com a mesma saída: `forecast` [lote, horizonte, 3] (os quantis 10%, 50% e 90%), na
+  escala dos dados (a divisão pela média fica dentro do ONNX).
+- **LightGBM**: as entradas `window` [lote, janela] e `calendar` [lote, horizonte, colunas do
+  calendário]. Os três modelos de quantil num grafo só (um modelo para todos os passos, com o passo
+  como coluna). O `.json` diz a janela, o intervalo, o horizonte, o ciclo e as colunas do
+  calendário.
+- **Ingênuo sazonal**: a entrada `window`; o grafo repete o último ciclo, com a faixa medida nos erros dele no passado.
+- **Chronos-Bolt**: a entrada `context` [lote, 512] (o começo vazio é NaN). Exportado com a
+  atenção "eager" do T5 e o `nanmean` trocado por uma soma; uns 190 MB.
+- No fim, o ONNX é conferido contra o modelo na última validação e no futuro.
 
 ### As métricas
 
@@ -309,8 +315,8 @@ conhecidas):
 | 3. Base no app (**feito e testado; falta abrir o Adult no app**) | `Task::Tabular` e `DataKind::Table`; o arquivo, a tabela ou a consulta e a coluna a prever no Novo projeto e na aba Projeto; o `inspect` na conferência (`tables.rs`); a aba Dados (`fratabela`); as opções da Tabela no Avançado. O treino ainda recusa com uma mensagem | `cargo test` (`tests/tabelas.rs`) + abrir o Adult no app |
 | 4. Fase 1 no Python (**feito**) | `tabular.py` (LightGBM, XGBoost, a rede e o Automático; a separação aleatória, pela data ou por grupo; a validação cruzada; o peso da classe rara; a importância das colunas) e o `predict` da tabela (a previsão, a confiança e o CSV). O botão Treinar do app já treina a tabela | `pytest` (`test_tabular.py`): a regra, a importância e o ONNX igual |
 | 5. Fase 1 no app (**feito e conferido**: o Adult, 48.842 linhas, F1 81,7% em 1 min 50 s no Automático; o California Housing, R² 0,852 em 10 s no LightGBM) | O Novo projeto, o Treino (por rodada, sem os campos das imagens), o Avançado, a aba Testar da tabela (`fratestetabela`: na validação, noutra tabela e salvar o CSV com as previsões; o peso das colunas, o previsto × real de um número e a matriz de uma categoria) e o Comparar (só as métricas que os treinos têm). Conferido pela tela com duas tabelas geradas: uma categoria rara num CSV brasileiro e um preço | Treinar o Adult e o California Housing pela tela |
-| 6. Fase 2 no Python | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida (**conferida antes**: sai com a atenção "eager" do T5 e o `nanmean` trocado por uma soma; responde igual, com o lote variável) | `pytest`: MASE < 1, a cobertura e o ONNX igual |
-| 7. Fase 2 no app | Os campos da série, o horizonte, o gráfico com a faixa e o Comparar | Treinar o ETT ou o Electricity pela tela |
+| 6. Fase 2 no Python (**feito**) | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida (**conferida antes**: sai com a atenção "eager" do T5 e o `nanmean` trocado por uma soma; responde igual, com o lote variável) | `pytest`: MASE < 1, a cobertura e o ONNX igual |
+| 7. Fase 2 no app (**feito e conferido**: três lojas pela tela, MASE 0,95 do LightGBM contra 1,24 da régua, em 1 min; o ETTh1, 17.420 horas, MASE 0,36 do Chronos contra 0,44 do LightGBM e 0,66 da régua, em 2 min 40 s) | A data e a série na aba Dados, as opções da Série no Avançado, o gráfico com a faixa no Testar (`fratestetabela`, no modo da série), prever outra tabela, o CSV e o Comparar pelo MASE | Treinar o ETT ou o Electricity pela tela |
 | 8. Fase 3 no Python | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
 | 9. Fase 3 no app | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
 | 10. Datasets prontos | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |

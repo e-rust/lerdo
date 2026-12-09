@@ -265,6 +265,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("fraTabela", FraTabela::bind);
     ui.register_handler("fraTabela.cbAlvo_change", aylis::prelude::instances::form_handler(FraTabela::cbAlvo_change));
     ui.register_handler("fraTabela.btnTabelaLer_click", aylis::prelude::instances::form_handler(FraTabela::btnTabelaLer_click));
+    ui.register_handler("fraTabela.cbDataSerie_change", aylis::prelude::instances::form_handler(FraTabela::cbDataSerie_change));
+    ui.register_handler("fraTabela.cbColunaSerie_change", aylis::prelude::instances::form_handler(FraTabela::cbColunaSerie_change));
     ui.register_handler("fraTabela.cbTipoColuna_change", aylis::prelude::instances::form_handler(FraTabela::cbTipoColuna_change));
     ui.register_handler("fraTabela.btnFormatoData_click", aylis::prelude::instances::form_handler(FraTabela::btnFormatoData_click));
     ui.register_handler("fraTabela.chkUsarColuna_change", aylis::prelude::instances::form_handler(FraTabela::chkUsarColuna_change));
@@ -273,6 +275,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraTesteTabela.btnTesteValidacao_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteValidacao_click));
     ui.register_handler("fraTesteTabela.btnTesteArquivo_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteArquivo_click));
     ui.register_handler("fraTesteTabela.btnTesteSalvar_click", aylis::prelude::instances::form_handler(FraTesteTabela::btnTesteSalvar_click));
+    ui.register_handler("fraTesteTabela.cbSerieTeste_change", aylis::prelude::instances::form_handler(FraTesteTabela::cbSerieTeste_change));
     ui.register_handler("fraTesteTabela.dlgTesteTabela_select", aylis::prelude::instances::form_handler(FraTesteTabela::dlgTesteTabela_select));
     ui.register_handler("fraTesteTabela.dlgSalvarPrevisoes_select", aylis::prelude::instances::form_handler(FraTesteTabela::dlgSalvarPrevisoes_select));
 }

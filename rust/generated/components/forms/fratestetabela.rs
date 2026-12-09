@@ -9,6 +9,12 @@ pub struct FraTesteTabela {
     pub btnTesteArquivo: Button,
     pub btnTesteSalvar: Button,
     pub lblTesteResumo: Label,
+    pub lySerieTeste: Layout,
+    pub lySerieEscolha: Layout,
+    pub lblSerieTeste: Label,
+    pub cbSerieTeste: ComboBox,
+    pub lblSerieMetricas: Label,
+    pub chtSerie: Chart,
     pub pnlPadroes: Panel,
     pub lblPadroes: Label,
     pub chtImportancia: Chart,
@@ -34,6 +40,12 @@ pub struct FraTesteTabelaComponents {
     pub btnTesteArquivo: Button,
     pub btnTesteSalvar: Button,
     pub lblTesteResumo: Label,
+    pub lySerieTeste: Layout,
+    pub lySerieEscolha: Layout,
+    pub lblSerieTeste: Label,
+    pub cbSerieTeste: ComboBox,
+    pub lblSerieMetricas: Label,
+    pub chtSerie: Chart,
     pub pnlPadroes: Panel,
     pub lblPadroes: Label,
     pub chtImportancia: Chart,
@@ -68,6 +80,12 @@ impl FraTesteTabela {
             btnTesteArquivo: Button { id: handles::resolve(ui, root, "btnTesteArquivo", "Button", &mut problems) },
             btnTesteSalvar: Button { id: handles::resolve(ui, root, "btnTesteSalvar", "Button", &mut problems) },
             lblTesteResumo: Label { id: handles::resolve(ui, root, "lblTesteResumo", "Label", &mut problems) },
+            lySerieTeste: Layout { id: handles::resolve(ui, root, "lySerieTeste", "Layout", &mut problems) },
+            lySerieEscolha: Layout { id: handles::resolve(ui, root, "lySerieEscolha", "Layout", &mut problems) },
+            lblSerieTeste: Label { id: handles::resolve(ui, root, "lblSerieTeste", "Label", &mut problems) },
+            cbSerieTeste: ComboBox { id: handles::resolve(ui, root, "cbSerieTeste", "ComboBox", &mut problems) },
+            lblSerieMetricas: Label { id: handles::resolve(ui, root, "lblSerieMetricas", "Label", &mut problems) },
+            chtSerie: Chart { id: handles::resolve(ui, root, "chtSerie", "Chart", &mut problems) },
             pnlPadroes: Panel { id: handles::resolve(ui, root, "pnlPadroes", "Panel", &mut problems) },
             lblPadroes: Label { id: handles::resolve(ui, root, "lblPadroes", "Label", &mut problems) },
             chtImportancia: Chart { id: handles::resolve(ui, root, "chtImportancia", "Chart", &mut problems) },
@@ -92,6 +110,12 @@ impl FraTesteTabela {
             btnTesteArquivo: instance.btnTesteArquivo,
             btnTesteSalvar: instance.btnTesteSalvar,
             lblTesteResumo: instance.lblTesteResumo,
+            lySerieTeste: instance.lySerieTeste,
+            lySerieEscolha: instance.lySerieEscolha,
+            lblSerieTeste: instance.lblSerieTeste,
+            cbSerieTeste: instance.cbSerieTeste,
+            lblSerieMetricas: instance.lblSerieMetricas,
+            chtSerie: instance.chtSerie,
             pnlPadroes: instance.pnlPadroes,
             lblPadroes: instance.lblPadroes,
             chtImportancia: instance.chtImportancia,
@@ -176,6 +200,7 @@ impl FraTesteTabela {
     /// O Chart deste form com o nome (`None` se não há um Chart com ele).
     pub fn find_chart(&self, name: &str) -> Option<Chart> {
         match name {
+            "chtSerie" => Some(self.chtSerie),
             "chtImportancia" => Some(self.chtImportancia),
             "chtPrevisto" => Some(self.chtPrevisto),
             _ => None,
@@ -198,6 +223,19 @@ impl FraTesteTabela {
     /// O ClientDataSet que disparou o evento (`None` se o `sender` não é um ClientDataSet deste form).
     pub fn sender_as_client_data_set(&self, ui: &Ui, sender: ComponentId) -> Option<ClientDataSet> {
         self.find_client_data_set(ui.name(sender)?)
+    }
+
+    /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
+    pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
+        match name {
+            "cbSerieTeste" => Some(self.cbSerieTeste),
+            _ => None,
+        }
+    }
+
+    /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
+    pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
+        self.find_combo_box(ui.name(sender)?)
     }
 
     /// O DataGrid deste form com o nome (`None` se não há um DataGrid com ele).
@@ -230,6 +268,8 @@ impl FraTesteTabela {
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
             "lblTesteResumo" => Some(self.lblTesteResumo),
+            "lblSerieTeste" => Some(self.lblSerieTeste),
+            "lblSerieMetricas" => Some(self.lblSerieMetricas),
             "lblPadroes" => Some(self.lblPadroes),
             _ => None,
         }
@@ -244,6 +284,8 @@ impl FraTesteTabela {
     pub fn find_layout(&self, name: &str) -> Option<Layout> {
         match name {
             "lyTesteTopo" => Some(self.lyTesteTopo),
+            "lySerieTeste" => Some(self.lySerieTeste),
+            "lySerieEscolha" => Some(self.lySerieEscolha),
             _ => None,
         }
     }

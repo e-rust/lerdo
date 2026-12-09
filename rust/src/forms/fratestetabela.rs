@@ -14,7 +14,8 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use crate::generated::{ChartSeries, ChartSeriesKind, ChartSeriesPoint, ColumnSpec, FraTesteTabela};
+use crate::generated::{ChartSeries, ChartSeriesFill, ChartSeriesKind, ChartSeriesPoint, ColumnSpec, FraTesteTabela};
+use crate::store::Task;
 use crate::{runs, session, store, tables, worker};
 
 /// As tabelas que o teste abre.
@@ -36,6 +37,9 @@ pub struct Data {
     busy: bool,
     /// O treino que a aba mostra (o início dele): outro treino terminado refaz a aba.
     shown: Option<u64>,
+    /// Série no tempo: o que o gráfico mostra (o `forecast.json` do treino ou a previsão de
+    /// outra tabela), com uma entrada por série.
+    chart: Option<Value>,
 }
 
 /// O treino concluído do projeto aberto (o início dele).
@@ -65,6 +69,11 @@ impl FraTesteTabela {
         self.chtPrevisto.set_series(ui, &[]);
         if !session::task().table() {
             return;
+        }
+        let series = session::task() == Task::Forecast;
+        self.show_mode(ui, series);
+        if series {
+            return self.load_series(ui);
         }
         let trained = session::project().trained_onnx();
         self.lblTesteResumo.set_text(
@@ -101,10 +110,133 @@ impl FraTesteTabela {
         self.lblTesteResumo.set_text(ui, if save.is_some() { "Gravando as previsões..." } else { "Prevendo..." });
         let form = self.form.id;
         let (source, rows) = (tested.source.clone(), tested.rows.clone());
+        if session::task() == Task::Forecast {
+            ui.background(form, move || tables::forecast(&onnx, source, save), move |ui, result| {
+                ui.with_form(form, move |f: &mut FraTesteTabela, ui| f.series_done(ui, tested, result));
+            });
+            return Ok(());
+        }
         ui.background(form, move || tables::predict(&onnx, source, rows, save), move |ui, result| {
             ui.with_form(form, move |f: &mut FraTesteTabela, ui| f.done(ui, tested, result));
         });
         Ok(())
+    }
+
+    // ---- A série no tempo ----
+
+    /// A série mostra o gráfico no lugar da grade e dos padrões; os botões mudam de nome.
+    fn show_mode(&mut self, ui: &mut Ui, series: bool) {
+        self.lySerieTeste.set_visible(ui, series);
+        self.dgTeste.set_visible(ui, !series);
+        self.pnlPadroes.set_visible(ui, !series);
+        self.splTeste.set_visible(ui, !series);
+        let (first, second, third) = if series {
+            ("Ver o treino", "Prever outra tabela...", "Salvar a previsão...")
+        } else {
+            ("Testar na validação", "Testar outra tabela...", "Salvar com as previsões...")
+        };
+        self.btnTesteValidacao.set_text(ui, first);
+        self.btnTesteArquivo.set_text(ui, second);
+        self.btnTesteSalvar.set_text(ui, third);
+        self.btnTesteValidacao.set_hint(
+            ui,
+            if series {
+                "Mostra o que o último treino deixou: o fim de cada série, a última validação (o que o modelo previu sem ver) e a previsão depois do fim."
+            } else {
+                "Prevê as linhas que ficaram para a validação no último treino: o modelo não as viu ao aprender."
+            },
+        );
+        self.btnTesteArquivo.set_hint(
+            ui,
+            if series {
+                "Abre outra tabela com as mesmas colunas (a mesma série, com os dados mais recentes) e prevê o horizonte depois do fim de cada série."
+            } else {
+                "Abre outra tabela (CSV, Excel, Parquet ou SQLite) com as mesmas colunas. Se ela tiver a coluna prevista, os erros aparecem."
+            },
+        );
+        self.btnTesteSalvar.set_hint(
+            ui,
+            if series {
+                "Grava a previsão num CSV: a data, a previsão e a faixa de cada passo (e a série, quando há várias)."
+            } else {
+                "Grava a tabela testada num CSV, com as colunas da previsão no fim."
+            },
+        );
+    }
+
+    /// O gráfico do último treino, sem rodar nada (o `forecast.json` da pasta do treino).
+    fn load_series(&mut self, ui: &mut Ui) {
+        self.data.chart = None;
+        self.cbSerieTeste.set_items(ui, &Vec::<String>::new());
+        self.chtSerie.set_series(ui, &[]);
+        self.lblSerieMetricas.set_text(ui, "");
+        let project = session::project();
+        if project.trained_onnx().is_none() {
+            self.lblTesteResumo.set_text(ui, "Treine o projeto antes de testar: ainda não há um ONNX.");
+            return;
+        }
+        // O Salvar prevê a partir do fim da tabela do projeto.
+        self.data.last = Some(Tested { source: project.data.table_source(), rows: None, what: "a tabela do projeto".into() });
+        self.btnTesteSalvar.set_enabled(ui, true);
+        match tables::forecast_chart(&project) {
+            Some(chart) => {
+                self.lblTesteResumo.set_text(ui, series_summary(&chart, None));
+                self.show_chart(ui, chart);
+            }
+            None => self.lblTesteResumo.set_text(ui, "O último treino não guardou o gráfico: treine de novo."),
+        }
+    }
+
+    fn series_done(&mut self, ui: &mut Ui, tested: Tested, result: Result<Value, String>) {
+        self.data.busy = false;
+        let res = match result {
+            Ok(res) => res,
+            Err(e) => {
+                self.set_buttons(ui, true);
+                self.lblTesteResumo.set_text(ui, format!("⚠ {e}"));
+                return;
+            }
+        };
+        let what = tested.what.clone();
+        self.data.last = Some(tested);
+        self.set_buttons(ui, true);
+        self.lblTesteResumo.set_text(ui, series_summary(&res, Some(&what)));
+        let saved = worker::text(&res, "saved");
+        self.show_chart(ui, res);
+        if !saved.is_empty() {
+            let text = format!("A previsão foi gravada em:\n{saved}");
+            message_dlg(ui, &text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+        }
+    }
+
+    /// Guarda o gráfico e mostra a primeira série (a maior).
+    fn show_chart(&mut self, ui: &mut Ui, chart: Value) {
+        let keys: Vec<String> = series_items(&chart).iter().map(|s| worker::text(s, "key")).collect();
+        self.data.chart = Some(chart);
+        self.cbSerieTeste.set_items(ui, &keys);
+        self.cbSerieTeste.set_item_index(ui, if keys.is_empty() { -1 } else { 0 });
+        self.draw_series(ui, 0);
+    }
+
+    fn draw_series(&mut self, ui: &mut Ui, index: usize) {
+        let Some(chart) = self.data.chart.clone() else { return };
+        let items = series_items(&chart);
+        let Some(item) = items.get(index) else {
+            self.chtSerie.set_series(ui, &[]);
+            return;
+        };
+        let (labels, series) = series_chart(item);
+        self.chtSerie.set_labels(ui, &labels);
+        self.chtSerie.set_series(ui, &series);
+        self.lblSerieMetricas.set_text(ui, series_metrics(item));
+    }
+
+    pub fn cbSerieTeste_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
+        let _ = value;
+        let index = sender.item_index(ui);
+        if index >= 0 {
+            self.draw_series(ui, index as usize);
+        }
     }
 
     fn set_buttons(&mut self, ui: &mut Ui, enabled: bool) {
@@ -232,6 +364,10 @@ impl FraTesteTabela {
     pub fn btnTesteValidacao_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
         let _ = sender;
         Self::onnx()?;
+        if session::task() == Task::Forecast {
+            self.load_series(ui);
+            return Ok(());
+        }
         let project = session::project();
         let rows = tables::val_rows(&project).ok_or("O último treino não guardou as linhas da validação: treine de novo.")?;
         let tested = Tested { source: project.data.table_source(), rows: Some(rows), what: "validação".into() };
@@ -274,6 +410,137 @@ impl FraTesteTabela {
         let tested = self.data.last.clone().ok_or("Teste uma tabela antes de salvar.")?;
         self.run(ui, tested, Some(path))
     }
+}
+
+/// As séries do gráfico (o `forecast.json` ou a previsão de outra tabela).
+fn series_items(chart: &Value) -> Vec<Value> {
+    chart.get("series").and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
+/// A data do eixo: o dia (`2024-03-15`) ou, com a hora, `2024-03-15 14:00`.
+fn axis_date(iso: &str) -> String {
+    let (day, time) = iso.split_once('T').unwrap_or((iso, ""));
+    let time = time.get(..5).unwrap_or_default();
+    if time.is_empty() || time == "00:00" { day.to_string() } else { format!("{day} {time}") }
+}
+
+fn floats(v: Option<&Value>, key: &str) -> Vec<f64> {
+    v.and_then(|v| v.get(key)).and_then(Value::as_array).into_iter().flatten().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()
+}
+
+fn strings(v: Option<&Value>, key: &str) -> Vec<String> {
+    v.and_then(|v| v.get(key)).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+}
+
+/// O eixo (as datas da série e as do futuro) e as linhas: o real, a faixa e o previsto da última
+/// validação, a faixa e a previsão do futuro. Onde a linha não tem valor, fica vazia (NaN).
+fn series_chart(item: &Value) -> (Vec<String>, Vec<ChartSeries>) {
+    let dates = strings(Some(item), "dates");
+    let values = floats(Some(item), "values");
+    let validation = item.get("validation");
+    let future = item.get("future");
+    let mut axis: Vec<String> = dates.clone();
+    for d in strings(future, "dates") {
+        if !axis.contains(&d) {
+            axis.push(d);
+        }
+    }
+    // O Chart não tem buracos numa linha: cada uma vai do começo do eixo até o fim do trecho dela.
+    // Antes do trecho, a linha segue o real (e fica escondida embaixo dele, desenhado por último).
+    let at = |list: &[String], vals: &[f64]| -> Vec<f64> {
+        let Some(last) = list.last().and_then(|d| axis.iter().position(|x| x == d)) else { return Vec::new() };
+        axis[..=last]
+            .iter()
+            .enumerate()
+            .map(|(i, d)| match list.iter().position(|x| x == d) {
+                Some(j) => vals.get(j).copied().unwrap_or(0.0),
+                None => values.get(i).copied().unwrap_or(0.0),
+            })
+            .collect()
+    };
+    let line = |name: &str, values: Vec<f64>, color: &str, dash: bool| ChartSeries {
+        name: name.into(),
+        values,
+        kind: ChartSeriesKind::Line,
+        color: aylis::prelude::Color::from_hex(color),
+        width: Some(2.0),
+        dash: if dash { vec![6.0, 4.0] } else { Vec::new() },
+        point: ChartSeriesPoint::None,
+        ..Default::default()
+    };
+    // A faixa: a linha de cima, sem traço, e a de baixo pintada até ela.
+    let band = |name: &str, high: Vec<f64>, low: Vec<f64>, color: &str, first: i64| {
+        let top = ChartSeries { width: Some(0.0), ..line(&format!("{name} (90%)"), high, color, false) };
+        let bottom = ChartSeries {
+            width: Some(0.0),
+            kind: ChartSeriesKind::Area,
+            fill: ChartSeriesFill::Series,
+            fill_series: first,
+            ..line(&format!("{name} (10% a 90%)"), low, color, false)
+        };
+        [top, bottom]
+    };
+    let mut out = Vec::new();
+    if validation.is_some() {
+        let vd = strings(validation, "dates");
+        let first = out.len() as i64;
+        out.extend(band("Faixa na validação", at(&vd, &floats(validation, "high")), at(&vd, &floats(validation, "low")), "#F59E0B", first));
+        out.push(line("Previsto na validação", at(&vd, &floats(validation, "mid")), "#F59E0B", true));
+    }
+    if future.is_some() {
+        let fd = strings(future, "dates");
+        let first = out.len() as i64;
+        out.extend(band("Faixa", at(&fd, &floats(future, "high")), at(&fd, &floats(future, "low")), "#9333EA", first));
+        out.push(line("Previsão", at(&fd, &floats(future, "mid")), "#9333EA", false));
+    }
+    // O real por cima de tudo (cobre o começo das outras linhas).
+    out.push(line("Real", values.clone(), "#64748B", false));
+    (axis.iter().map(|d| axis_date(d)).collect(), out)
+}
+
+/// As cores do gráfico (ele não tem legenda: a faixa são duas linhas) e o erro da última
+/// validação da série escolhida.
+fn series_metrics(item: &Value) -> String {
+    const COLORS: &str = "Cinza: o real; laranja: o previsto na última validação; roxo: a previsão. A faixa clara vai de 10% a 90%.";
+    let Some(v) = item.get("validation") else {
+        return format!("{COLORS} Sem a resposta depois do fim, não dá para medir o erro.");
+    };
+    let num = |k: &str| v.get(k).and_then(Value::as_f64);
+    let mut parts = Vec::new();
+    if let Some(m) = num("mase") {
+        let verdict = if m < 1.0 { "ganhou da régua" } else { "não ganhou da régua" };
+        parts.push(format!("MASE {} ({verdict})", store::decimal(m, 2)));
+    }
+    if let Some(e) = num("smape") {
+        parts.push(format!("erro de {}%", store::decimal(e * 100.0, 1)));
+    }
+    if let Some(c) = num("coverage") {
+        parts.push(format!("{}% dentro da faixa", store::decimal(c * 100.0, 0)));
+    }
+    format!("Na última validação: {}. {COLORS}", parts.join(" · "))
+}
+
+/// "3 séries, um valor por dia; previsão de 14 dias depois do fim."
+fn series_summary(chart: &Value, what: Option<&str>) -> String {
+    let total = chart.get("total_series").and_then(Value::as_u64).unwrap_or_else(|| series_items(chart).len() as u64);
+    let horizon = chart.get("horizon").and_then(Value::as_u64).unwrap_or(0);
+    let freq = worker::text(chart, "frequency");
+    let shown = series_items(chart).len() as u64;
+    let mut text = format!(
+        "{}, um valor por {freq}; a previsão vai {horizon} {} depois do fim.",
+        store::plural(total as usize, "série", "séries"),
+        if horizon == 1 { "passo" } else { "passos" }
+    );
+    if let Some(what) = what {
+        text = format!("Previsto com {what}: {text}");
+    }
+    if shown < total {
+        text.push_str(&format!(" O gráfico mostra as {shown} maiores."));
+    }
+    if let Some(skipped) = chart.get("skipped").and_then(Value::as_u64).filter(|n| *n > 0) {
+        text.push_str(&format!(" {} curtas demais para a janela ficaram de fora.", store::plural(skipped as usize, "série", "séries")));
+    }
+    text
 }
 
 /// O `.json` ao lado do ONNX (as colunas, as classes, as métricas e a importância).

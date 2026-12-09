@@ -52,6 +52,7 @@ pub fn how_to_read(task: Task) -> String {
         Task::Similarity => "o acerto da busca",
         Task::Motion => "o acerto e o F1 das janelas de tempo (o F1 sem o \"nada\")",
         Task::Tabular => "o acerto e o F1 (numa categoria) ou o R² (num número)",
+        Task::Forecast => "nada (a curva é a do LightGBM; o resultado de cada modelo sai no registro, pelo MASE)",
     };
     format!(
         "Embaixo: a época (uma passada por todas as imagens).\n\
@@ -165,8 +166,15 @@ fn curves(task: Task) -> &'static [Curve] {
         Task::Similarity => SIMILARITY_CURVES,
         Task::Motion => MOTION_CURVES,
         Task::Tabular => TABULAR_CURVES,
+        Task::Forecast => FORECAST_CURVES,
     }
 }
+
+/// Série: a perda (de quantil, na escala de cada janela) do LightGBM da mediana, por rodada.
+const FORECAST_CURVES: &[Curve] = &[
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+];
 
 /// Tabela: a perda por rodada (nas árvores) ou por época (na rede); à direita, o acerto e o F1
 /// numa categoria, o R² num número (a curva que não vem fica de fora).
@@ -631,6 +639,8 @@ impl FraTreino {
                 }
                 self.push_log(format!("== Retomando depois da época {done}"));
             }
+            // Série no tempo: a linha "== Prever ..." que vem logo depois já diz tudo.
+            "dataset" if v.get("series").is_some() => {}
             "dataset" if v.get("columns").is_some() => {
                 // Tabela: a coluna a prever, quantas colunas entram e as linhas de cada lado.
                 let columns = v.get("columns").and_then(Value::as_array).map_or(0, Vec::len);
@@ -704,6 +714,7 @@ impl FraTreino {
                     Task::Similarity => percent("val_recall1", "acerto no 1º vizinho"),
                     Task::Motion => percent("val_f1", "F1 dos movimentos"),
                     Task::Tabular => percent("val_f1", "F1").or_else(|| num(v, "val_r2").map(|r| format!("R² {}", store::decimal(r, 3)))),
+                    Task::Forecast => num(v, "mase").map(|m| format!("MASE {}", store::decimal(m, 3))),
                 }
                 .unwrap_or_default();
                 // A velocidade medida no fim (vazia se não deu para medir) entra no resumo.
@@ -890,7 +901,12 @@ impl FraTreino {
         self.lyTamanhoImagem.set_visible(ui, !table);
         self.lyValidar.set_visible(ui, !table);
         self.lyDesempenho.set_visible(ui, !table);
-        self.lblEpocas.set_text(ui, if table { "Rodadas (épocas na rede)" } else { "Épocas" });
+        let rounds = match session::task() {
+            Task::Forecast => "Rodadas (do LightGBM)",
+            _ if table => "Rodadas (épocas na rede)",
+            _ => "Épocas",
+        };
+        self.lblEpocas.set_text(ui, rounds);
         self.chtMetricas.set_title(ui, if table { "Métricas por rodada" } else { "Métricas por época" });
         if table {
             self.lyLoteProcessos.set_visible(ui, false);

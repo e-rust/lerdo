@@ -249,6 +249,7 @@ fn kaggle_words(task: Option<Task>) -> &'static str {
         Some(Task::Similarity) => "images",
         Some(Task::Motion) => "action recognition video",
         Some(Task::Tabular) => "tabular csv",
+        Some(Task::Forecast) => "time series forecasting",
         None => "images",
     }
 }

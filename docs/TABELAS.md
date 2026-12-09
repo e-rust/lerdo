@@ -329,7 +329,7 @@ conhecidas):
 | 8. Fase 3 no Python (**feito**) | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
 | 9. Fase 3 no app (**feito e conferido** com 3.030 clientes gerados pela tela: 3 grupos, silhueta 0,80, AUC 1,000 nas 30 fraudes conhecidas, em 20 s; falta o Wholesale e o Credit Card Fraud, na etapa 10) | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
 | 10. Datasets prontos (**feito**: o Wholesale baixado pela tela, da base conhecida, virou um projeto de Padrões e achou 2 grupos de 68% e 32%, a mesma divisão do canal real; o OpenML, o CSV direto e o Hugging Face conferidos pelo worker) | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |
-| 11. MCP | As ferramentas das três tarefas | Um agente cria, treina e testa um projeto de cada tarefa |
+| 11. MCP (**feito**: um agente, só pelo MCP, leu a tabela com `inspect_table`, criou, treinou, previu e explicou um projeto de cada tarefa: a iris com 99% de acerto e a pétala pesando mais, o ETTh1 com o Chronos e MASE 0,17, e os clientes com 3 grupos e AUC 1,0 nas fraudes) | As ferramentas das três tarefas | Um agente cria, treina e testa um projeto de cada tarefa |
 | 12. Fim | README, ROTEIRO, os prints de **todas** as telas e a release | |
 
 Os testes do treinador ficam em `trainer/tests` e rodam com o Python do ambiente de treino:

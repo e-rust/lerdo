@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 
 use crate::store::{self, Project, Task};
 use crate::worker::{self, Output};
-use crate::{annotate, gallery, options, pyenv, runs, scan, suggest};
+use crate::{annotate, gallery, options, pyenv, runs, scan, suggest, tables};
 
 /// A porta de partida (dá para trocar na página Ambiente).
 pub const DEFAULT_PORT: u16 = 47811;
@@ -422,7 +422,7 @@ fn tools() -> Value {
             "name": "list_projects",
             "title": "Listar os projetos",
             "description": "Os projetos do Lerdo: nome, id, tarefa (classificação, vários rótulos, detecção, segmentação, \
-                pontos-chave, anomalia ou semelhança) e o último treino.",
+                pontos-chave, anomalia, semelhança, movimento, tabela, série no tempo ou padrões) e o último treino.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": read_only,
         },
@@ -522,6 +522,62 @@ fn tools() -> Value {
                 },
                 "required": ["project"]
             },
+            "annotations": read_only,
+        },
+        {
+            "name": "inspect_table",
+            "title": "Ler uma tabela",
+            "description": "Lê uma tabela (a de um projeto, ou um arquivo CSV, Excel, Parquet ou SQLite) como a aba Dados: \
+                as colunas com o tipo descoberto (número, categoria, data, texto, identificador), os vazios e os valores \
+                diferentes, os avisos (uma coluna que entrega a resposta, a classe rara, o identificador), a coluna a prever \
+                sugerida e as primeiras linhas. Com `task` (ou o projeto), diz se os dados servem para a tarefa e como.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "file": { "type": "string", "description": "Sem projeto: o arquivo (.csv, .xlsx, .parquet, .sqlite ou .db)." },
+                    "table": { "type": "string", "description": "A aba do Excel ou a tabela do SQLite (vazio: a primeira)." },
+                    "query": { "type": "string", "description": "No SQLite: uma consulta SELECT no lugar da tabela." },
+                    "target": { "type": "string", "description": "A coluna a prever (ou, nos padrões, só para medir)." },
+                    "task": { "type": "string", "enum": ["tabular", "forecast", "patterns"], "description": "Sem projeto: a tarefa (padrão tabular)." },
+                    "rows": { "type": "integer", "minimum": 0, "maximum": 50, "description": "Quantas linhas de amostra (padrão 5)." }
+                }
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "predict_table",
+            "title": "Prever numa tabela",
+            "description": "Roda o ONNX do último treino de um projeto de tabela numa tabela (a do projeto, ou `file` com as \
+                mesmas colunas). Tabela: a previsão de cada linha (com a `confiança` nas categorias) e, se a tabela tiver a \
+                resposta, o acerto ou o erro e as métricas (`validation`: só as linhas da validação do treino). Série no \
+                tempo: a previsão dos próximos passos de cada série, com a faixa (os quantis). Padrões: o `grupo` de cada \
+                linha, a `nota` (quanto foge do normal), se é `estranha` e o `por quê`, as mais estranhas primeiro, e o que \
+                cada grupo tem. `save` grava o CSV com as colunas da previsão.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": project_arg(),
+                    "file": { "type": "string", "description": "Outra tabela com as mesmas colunas (vazio: a do projeto)." },
+                    "table": { "type": "string", "description": "Com `file`: a aba do Excel ou a tabela do SQLite." },
+                    "query": { "type": "string", "description": "Com `file` no SQLite: a consulta SELECT." },
+                    "validation": { "type": "boolean", "description": "Tabela: só as linhas da validação do último treino (as que o modelo não viu)." },
+                    "save": { "type": "string", "description": "Grava a tabela com a previsão neste CSV." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Quantas linhas voltam (padrão 20)." }
+                },
+                "required": ["project"]
+            },
+            "annotations": read_only,
+        },
+        {
+            "name": "explain",
+            "title": "Explicar o modelo de uma tabela",
+            "description": "O que o modelo do último treino de um projeto de tabela aprendeu, pelo .json ao lado do ONNX. \
+                Tabela: quanto cada coluna pesa (`importance`), as métricas da validação e o modelo escolhido. Série no \
+                tempo: as colunas da data, do valor e da série, o horizonte, o modelo e o erro (MASE, sMAPE, a cobertura da \
+                faixa). Padrões: o que cada grupo tem de diferente (`profiles`), a silhueta de cada número de grupos, a nota \
+                a partir da qual a linha é estranha e o normal de cada coluna (`stats`).",
+            "inputSchema": { "type": "object", "properties": { "project": project_arg() }, "required": ["project"] },
             "annotations": read_only,
         },
         {
@@ -839,6 +895,9 @@ fn call(name: &str, args: &Value, poster: &Poster) -> Result<Value, String> {
         "training_status" => training_status(&find_project(args)?, poster),
         "stop_training" => on_ui(poster, |ui| crate::generated::principal::agent_stop(ui)),
         "predict" => predict(args),
+        "inspect_table" => inspect_table(args),
+        "predict_table" => predict_table(args),
+        "explain" => explain(args),
         "suggest_labeling" => suggest_labeling(args),
         "list_images" => list_images(args),
         "get_annotations" => get_annotations(args),
@@ -1475,8 +1534,205 @@ fn uncertainty(v: &Value) -> f64 {
     v.get("uncertainty").and_then(Value::as_f64).unwrap_or(-1.0)
 }
 
+// ---- As tabelas ----
+
+/// As linhas (`columns` e `preview`, listas de textos) como objetos coluna → valor.
+fn table_rows(columns: &Value, preview: &Value, limit: usize) -> Vec<Value> {
+    let names: Vec<&str> = columns.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    preview
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(limit)
+        .map(|row| {
+            let cells = row.as_array().cloned().unwrap_or_default();
+            Value::Object(names.iter().zip(cells).map(|(n, v)| (n.to_string(), v)).collect())
+        })
+        .collect()
+}
+
+/// A tabela de um projeto de tabela (ou recusa o de imagens).
+fn table_project(args: &Value) -> Result<Project, String> {
+    let project = find_project(args)?;
+    if !project.task.table() {
+        return Err(format!("{} é um projeto de {}: as ferramentas de tabela valem para Tabela, Série no tempo e Padrões.", project.name, project.task.label()));
+    }
+    Ok(project)
+}
+
+/// Os campos da tabela que vieram (`file`, `table`/`query`, `target`) sobre `data`.
+fn table_args(data: &mut store::DataSource, args: &Value) {
+    let text = |k: &str| args.get(k).and_then(Value::as_str).map(str::trim);
+    if let Some(file) = text("file").filter(|f| !f.is_empty()) {
+        data.file = file.to_string();
+        data.table.clear();
+        data.query.clear();
+    }
+    if let Some(table) = text("table") {
+        data.table = table.to_string();
+    }
+    if let Some(query) = text("query") {
+        data.query = query.to_string();
+    }
+    if let Some(target) = text("target") {
+        data.target = target.to_string();
+    }
+}
+
+fn inspect_table(args: &Value) -> Result<Value, String> {
+    let has_project = args.get("project").and_then(Value::as_str).is_some_and(|p| !p.trim().is_empty());
+    let (mut data, task) = if has_project {
+        let project = table_project(args)?;
+        (project.data.clone(), project.task)
+    } else {
+        let key = args.get("task").and_then(Value::as_str).unwrap_or("tabular");
+        let task = Task::parse(key).filter(|t| t.table()).ok_or_else(|| format!("Tarefa de tabela desconhecida: {key} (tabular, forecast ou patterns)."))?;
+        (store::DataSource::default(), task)
+    };
+    table_args(&mut data, args);
+    if data.file.trim().is_empty() {
+        return Err("Diga a tabela: `project` ou `file`.".into());
+    }
+    if !Path::new(&data.file).is_file() {
+        return Err(format!("Arquivo não encontrado: {}", data.file));
+    }
+    pyenv::tables_ready()?;
+    let info = tables::inspect(&data)?;
+    let (ready, summary) = match task {
+        Task::Forecast => tables::series_summary_of(&info, &data),
+        Task::Patterns => tables::patterns_summary_of(&info, &data),
+        _ => tables::summary_of(&info, &data),
+    };
+    // As colunas sem os histogramas (o que a tela desenha).
+    let columns: Vec<Value> = info
+        .get("summary")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|c| match c {
+            Value::Object(map) => Value::Object(map.iter().filter(|(_, v)| !matches!(v, Value::Array(a) if a.len() > 12) && !v.is_object()).map(|(k, v)| (k.clone(), v.clone())).collect()),
+            other => other.clone(),
+        })
+        .collect();
+    let rows = args.get("rows").and_then(Value::as_u64).unwrap_or(5).min(50) as usize;
+    // Nos padrões não há resposta: a coluna sugerida e o tipo do problema não valem.
+    let patterns = task == Task::Patterns;
+    let suggested = if patterns { Value::Null } else { info.get("suggested_target").cloned().unwrap_or(Value::Null) };
+    let problem = if patterns { Value::Null } else { info.get("problem").cloned().unwrap_or(Value::Null) };
+    Ok(json!({
+        "file": data.file,
+        "task": task.key(),
+        "format": info.get("format"),
+        "sheets": info.get("sheets"),
+        "columns": columns,
+        "warnings": info.get("warnings"),
+        "suggested_target": suggested,
+        "target": data.target,
+        "problem": problem,
+        "ready": ready,
+        "summary": summary,
+        "rows": table_rows(info.get("columns").unwrap_or(&Value::Null), info.get("preview").unwrap_or(&Value::Null), rows),
+    }))
+}
+
+fn predict_table(args: &Value) -> Result<Value, String> {
+    let project = table_project(args)?;
+    let onnx = PathBuf::from(trained_onnx(&project)?);
+    let mut data = project.data.clone();
+    let other = args.get("file").and_then(Value::as_str).is_some_and(|f| !f.trim().is_empty());
+    table_args(&mut data, &json!({ "file": args.get("file"), "table": args.get("table"), "query": args.get("query") }));
+    if other && !Path::new(&data.file).is_file() {
+        return Err(format!("Arquivo não encontrado: {}", data.file));
+    }
+    let save = args.get("save").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    if project.task == Task::Forecast {
+        let res = tables::forecast(&onnx, data.table_source(), save)?;
+        return Ok(forecast_answer(&res, args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 500) as usize));
+    }
+    let rows = if args.get("validation").and_then(Value::as_bool).unwrap_or(false) {
+        if project.task != Task::Tabular || other {
+            return Err("`validation` vale para a tabela do projeto, na tarefa Tabela.".into());
+        }
+        Some(tables::val_rows(&project).ok_or("O último treino não gravou as linhas da validação: treine de novo.")?)
+    } else {
+        None
+    };
+    let mut res = tables::predict(&onnx, data.table_source(), rows, save)?;
+    let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 500) as usize;
+    let rows = table_rows(res.get("columns").unwrap_or(&Value::Null), res.get("preview").unwrap_or(&Value::Null), limit);
+    if let Value::Object(map) = &mut res {
+        // O que é só para os gráficos da tela.
+        for key in ["preview", "columns", "actual", "predicted", "map", "type"] {
+            map.remove(key);
+        }
+        map.insert("predictions".into(), json!(rows));
+    }
+    Ok(res)
+}
+
+/// A previsão das séries para o agente: cada passo do futuro com a faixa, e só o fim do real
+/// (o resto é o gráfico da tela).
+fn forecast_answer(res: &Value, limit: usize) -> Value {
+    let list = |v: &Value, k: &str| v.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
+    let series: Vec<Value> = list(res, "series")
+        .iter()
+        .take(limit)
+        .map(|s| {
+            let future = s.get("future").cloned().unwrap_or(Value::Null);
+            let (dates, low, mid, high) = (list(&future, "dates"), list(&future, "low"), list(&future, "mid"), list(&future, "high"));
+            let steps: Vec<Value> = (0..dates.len())
+                .map(|i| json!({ "date": dates[i], "forecast": mid.get(i), "low_10": low.get(i), "high_90": high.get(i) }))
+                .collect();
+            let (real_dates, values) = (list(s, "dates"), list(s, "values"));
+            let keep = (dates.len() * 2).max(1).min(real_dates.len());
+            let last: Vec<Value> = real_dates[real_dates.len() - keep..]
+                .iter()
+                .zip(&values[values.len().saturating_sub(keep)..])
+                .map(|(d, v)| json!({ "date": d, "value": v }))
+                .collect();
+            json!({ "series": s.get("key"), "forecast": steps, "last_values": last })
+        })
+        .collect();
+    let mut out = json!({ "series": series });
+    for key in ["frequency", "horizon", "total_series", "skipped", "saved"] {
+        if let Some(v) = res.get(key) {
+            out[key] = v.clone();
+        }
+    }
+    out
+}
+
+fn explain(args: &Value) -> Result<Value, String> {
+    let project = table_project(args)?;
+    let onnx = trained_onnx(&project)?;
+    let path = Path::new(&onnx).with_extension("json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("Não foi possível ler {}: {e}", path.display()))?;
+    let mut meta: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Value::Object(map) = &mut meta {
+        for key in ["lerdo", "fingerprint", "outputs", "inputs", "check", "calendar"] {
+            map.remove(key);
+        }
+        // As colunas pelo nome (o resto é o preparo do ONNX).
+        if let Some(Value::Array(columns)) = map.get_mut("columns") {
+            *columns = columns.iter().map(|c| c.get("name").cloned().unwrap_or_else(|| c.clone())).collect();
+        }
+        if let Some(Value::Array(importance)) = map.get_mut("importance") {
+            importance.truncate(30);
+        }
+    }
+    let how = match project.task {
+        Task::Forecast => "mase abaixo de 1: melhor que repetir a última estação; coverage: quanto do real caiu dentro da faixa.",
+        Task::Patterns => "profiles: o que cada grupo tem de diferente da tabela toda; threshold: a nota a partir da qual a linha é estranha; stats: o normal de cada coluna (low e high, de 1% a 99%).",
+        _ => "importance: quanto cada coluna pesa na previsão (maior pesa mais); val_*: as métricas na validação.",
+    };
+    Ok(json!({ "project": project.name, "task": project.task.key(), "onnx": onnx, "how_to_read": how, "model": meta }))
+}
+
 fn predict(args: &Value) -> Result<Value, String> {
     let project = find_project(args)?;
+    if project.task.table() {
+        return Err("Este projeto é de tabela: use predict_table (e explain para o que o modelo aprendeu).".into());
+    }
     let onnx = trained_onnx(&project)?;
     let mut expected = std::collections::HashMap::new();
     let folder = args.get("folder").and_then(Value::as_str).map(str::trim).filter(|f| !f.is_empty());
@@ -2054,6 +2310,8 @@ Baixado pelo Lerdo.
             "task": plan.task.key(),
             "source": plan.source,
             "images": plan.images,
+            "rows": plan.rows,
+            "columns": plan.columns,
             "bytes": plan.bytes,
             "bytes_with_limit": plan.bytes_for(download.max_images),
             "classes": plan.classes,

@@ -441,8 +441,6 @@ impl FraTreino {
         Self::check_ready()?;
         if session::task().table() {
             pyenv::tables_ready()?;
-            // TODO(tabelas, etapa 4): o `tabular.py` e o treino da tabela.
-            return Err("O treino das tabelas ainda está sendo feito: por enquanto, veja os dados na aba Dados.".into());
         }
         let train = self.read_settings(ui);
         session::change(|p| p.train = train);
@@ -632,6 +630,27 @@ impl FraTreino {
                     runs::keep_epochs(dir, done);
                 }
                 self.push_log(format!("== Retomando depois da época {done}"));
+            }
+            "dataset" if v.get("columns").is_some() => {
+                // Tabela: a coluna a prever, quantas colunas entram e as linhas de cada lado.
+                let columns = v.get("columns").and_then(Value::as_array).map_or(0, Vec::len);
+                let classes = v.get("classes").and_then(Value::as_array).map_or(0, Vec::len);
+                let what = if classes > 0 { format!("{classes} categorias") } else { "um número".to_string() };
+                self.push_log(format!(
+                    "Dados: prever \"{}\" ({what}) com {columns} colunas; {} linhas para treinar e {} para validar.",
+                    text(v, "target"),
+                    v.get("train").and_then(Value::as_u64).unwrap_or(0),
+                    v.get("val").and_then(Value::as_u64).unwrap_or(0)
+                ));
+            }
+            // A importância das colunas (tabela): fica na pasta do treino, para o Testar e o MCP.
+            "importance" => {
+                if let Some(dir) = &self.data.run_dir {
+                    let _ = std::fs::write(dir.join(runs::IMPORTANCE_FILE), v.to_string());
+                }
+                for line in runs::importance_lines(v) {
+                    self.push_log(line);
+                }
             }
             "dataset" => {
                 let classes = v.get("classes").and_then(Value::as_array).map_or(0, Vec::len);

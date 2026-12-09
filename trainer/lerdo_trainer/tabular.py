@@ -1,0 +1,853 @@
+"""A tarefa Tabela: prever o valor de uma coluna (uma categoria ou um número).
+
+O job (`job["data"]`, de `DataSource::job` no app):
+
+- `source`: o arquivo (`path`) e, conforme o formato, a aba (`sheet`), a tabela (`table`) ou a
+  consulta (`query`);
+- `target`: a coluna a prever (vazia: a sugerida pelo `tabdata`);
+- `kinds`: os tipos trocados pelo usuário; `ignored`: as colunas tiradas do treino.
+
+O job (`job["train"]`): `model` (`lightgbm`, `xgboost`, `mlp` ou `auto`), `epochs` (as rodadas das
+árvores ou as épocas da rede), `batch_size` e `lr`, `patience` (rodadas sem melhora na validação
+até parar; 0 não para), `device`, e as opções do Avançado: `tab_split` (`random`, `date` ou
+`group`), `tab_split_column`, `tab_cv`, `tab_balance` (`auto` ou `none`), `tab_impute`
+(`median`, `mean` ou `zero`) e `tab_rare`.
+
+Sai o ONNX com uma entrada por coluna e o preparo dentro (`tabonnx`), conferido contra o Python
+em todas as linhas da validação, e o `.json` ao lado com as colunas, as classes, as métricas e a
+importância de cada coluna.
+
+`predict(job)` roda o ONNX numa tabela (a aba Testar e o MCP).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import tabdata, tabonnx
+from .events import emit
+
+VAL_SHARE = 0.2
+MIN_ROWS = 10
+CV_FOLDS = 5
+CHART_POINTS = 200  # no máximo tantos pontos no gráfico das árvores
+PERMUTATION_ROWS = 5000
+PERMUTATION_REPEATS = 3
+MLP_DEFAULT_LR = 1e-3
+MLP_MAX_LR = 1e-2
+MODELS = ("lightgbm", "xgboost", "mlp")
+SEED = 0
+
+
+# ---------------------------------------------------------------- os dados
+
+
+@dataclass
+class Data:
+    """A tabela pronta para treinar: as colunas no formato do preparo e a resposta codificada."""
+
+    problem: str  # "category" ou "number"
+    target: str
+    columns: list[str]
+    kinds: dict[str, str]
+    x: pd.DataFrame
+    y: np.ndarray  # o índice da classe (categoria) ou o valor (número)
+    labels: list[str] = field(default_factory=list)
+    frame: pd.DataFrame | None = None  # a tabela original (as linhas que ficaram)
+    fingerprint: dict = field(default_factory=dict)
+    ignored: list[str] = field(default_factory=list)
+
+    @property
+    def classes(self) -> int:
+        return len(self.labels)
+
+
+def load(data_job: dict) -> Data:
+    df = tabdata.read_table(data_job["source"])
+    kinds = tabdata.detect_kinds(df)
+    kinds.update({c: k for c, k in (data_job.get("kinds") or {}).items() if c in kinds and k in tabdata.KINDS})
+    target = data_job.get("target") or tabdata._suggest_target(df, kinds)
+    if not target:
+        raise ValueError("Escolha a coluna a prever (a tabela não tem uma coluna de número ou de categoria).")
+    if target not in df.columns:
+        raise ValueError(f"A tabela não tem a coluna \"{target}\".")
+    ignored = [c for c in data_job.get("ignored") or [] if c in df.columns]
+    fingerprint = tabdata.fingerprint(df)
+    problem = tabdata.problem_type(df[target], kinds.get(target))
+
+    # As linhas sem a resposta ficam de fora.
+    if problem == "number":
+        y_all = tabdata.to_number(df[target])
+        known = y_all.notna()
+    else:
+        y_all = tabdata.to_category(df[target])
+        known = y_all != tabdata.EMPTY
+    dropped = int((~known).sum())
+    if dropped:
+        emit("stage", stage="prepare", message=f"{dropped} linhas sem \"{target}\" ficaram de fora")
+    df = df[known].reset_index(drop=True)
+    y_all = y_all[known].reset_index(drop=True)
+
+    columns = tabdata.features(kinds, target=target, ignored=ignored)
+    if not columns:
+        raise ValueError("Nenhuma coluna de número ou de categoria para prever: confira os tipos e as colunas tiradas do treino.")
+    x = tabdata.model_frame(df, columns, kinds)
+
+    if problem == "number":
+        y = y_all.to_numpy(dtype=np.float64)
+        labels: list[str] = []
+    else:
+        # Uma classe com uma linha só não tem como ir ao treino e à validação.
+        counts = y_all.value_counts()
+        single = [str(c) for c, n in counts.items() if n < 2]
+        if single:
+            keep = ~y_all.isin(single)
+            emit("stage", stage="prepare",
+                 message=f"{len(single)} categorias com uma linha só ficaram de fora: {', '.join(single[:5])}"
+                         + ("..." if len(single) > 5 else ""))
+            df, x, y_all = df[keep].reset_index(drop=True), x[keep].reset_index(drop=True), y_all[keep].reset_index(drop=True)
+        labels = sorted(str(v) for v in y_all.unique())
+        if len(labels) < 2:
+            raise ValueError(f"\"{target}\" tem uma só categoria: não há o que prever.")
+        index = {label: i for i, label in enumerate(labels)}
+        y = np.array([index[str(v)] for v in y_all], dtype=np.int64)
+    if len(y) < MIN_ROWS:
+        raise ValueError(f"A tabela tem só {len(y)} linhas com \"{target}\": são precisas pelo menos {MIN_ROWS}.")
+    return Data(problem=problem, target=target, columns=columns, kinds={c: kinds[c] for c in columns}, x=x, y=y,
+                labels=labels, frame=df, fingerprint=fingerprint, ignored=ignored)
+
+
+def split(data: Data, cfg: dict) -> tuple[np.ndarray, np.ndarray, str]:
+    """Os índices do treino e da validação, e a frase do log."""
+    from sklearn.model_selection import GroupShuffleSplit, train_test_split
+
+    mode = cfg.get("tab_split") or "random"
+    n = len(data.y)
+    rows = np.arange(n)
+    if mode == "date":
+        column = _split_column(data, cfg, "date")
+        when = tabdata.to_date(data.frame[column])
+        if when.isna().all():
+            raise ValueError(f"A coluna \"{column}\" não tem datas para separar a validação.")
+        order = np.argsort(when.fillna(when.min()).to_numpy(), kind="stable")
+        cut = n - max(1, round(n * VAL_SHARE))
+        return np.sort(order[:cut]), np.sort(order[cut:]), f"a validação são as {n - cut} linhas mais recentes de \"{column}\""
+    if mode == "group":
+        column = _split_column(data, cfg, None)
+        groups = tabdata.to_category(data.frame[column]).to_numpy()
+        if len(set(groups)) < 2:
+            raise ValueError(f"A coluna \"{column}\" tem um só grupo: não dá para separar a validação por ela.")
+        tr, va = next(GroupShuffleSplit(n_splits=1, test_size=VAL_SHARE, random_state=SEED).split(rows, groups=groups))
+        return tr, va, f"a validação tem grupos de \"{column}\" que o treino não vê"
+    stratify = data.y if data.problem == "category" and np.bincount(data.y).min() >= 2 else None
+    tr, va = train_test_split(rows, test_size=VAL_SHARE, random_state=SEED, stratify=stratify)
+    return np.sort(tr), np.sort(va), "a validação são 20% das linhas, sorteadas"
+
+
+def _split_column(data: Data, cfg: dict, kind: str | None) -> str:
+    column = (cfg.get("tab_split_column") or "").strip()
+    if not column and kind == "date":
+        dates = [c for c in data.frame.columns if tabdata.detect_kind(data.frame[c], c) == "date"]
+        if not dates:
+            raise ValueError("Separar pela data pede uma coluna de data: escolha a coluna da separação no Avançado.")
+        column = dates[0]
+    if not column:
+        raise ValueError("Separar por grupo pede a coluna do grupo: escolha a coluna da separação no Avançado.")
+    if column not in data.frame.columns:
+        raise ValueError(f"A tabela não tem a coluna da separação \"{column}\".")
+    return column
+
+
+def weights(data: Data, y: np.ndarray, cfg: dict) -> np.ndarray | None:
+    """O peso de cada linha do treino: no automático, a classe rara pesa mais quando a menor tem
+    menos de 20% das linhas da maior."""
+    if data.problem != "category" or (cfg.get("tab_balance") or "auto") == "none":
+        return None
+    counts = np.bincount(y, minlength=data.classes).astype(np.float64)
+    present = counts[counts > 0]
+    if present.min() >= 0.2 * present.max():
+        return None
+    per_class = np.where(counts > 0, len(y) / (len(present) * np.maximum(counts, 1)), 0.0)
+    return per_class[y]
+
+
+# ---------------------------------------------------------------- as métricas
+
+
+def scores(data: Data, y_true: np.ndarray, pred: np.ndarray, proba: np.ndarray | None = None) -> dict:
+    from sklearn import metrics
+
+    if data.problem == "number":
+        return {
+            "val_mae": float(metrics.mean_absolute_error(y_true, pred)),
+            "val_rmse": float(np.sqrt(metrics.mean_squared_error(y_true, pred))),
+            "val_r2": float(metrics.r2_score(y_true, pred)) if len(y_true) > 1 else 0.0,
+        }
+    out = {
+        "val_acc": float(metrics.accuracy_score(y_true, pred)),
+        "val_f1": float(metrics.f1_score(y_true, pred, average="macro", labels=np.unique(y_true), zero_division=0)),
+    }
+    if proba is not None and data.classes == 2 and len(np.unique(y_true)) == 2:
+        out["val_auc"] = float(metrics.roc_auc_score(y_true, proba[:, 1]))
+    return out
+
+
+def main_score(data: Data, s: dict) -> float:
+    """A métrica que escolhe o melhor modelo: o F1 nas categorias, o R² nos números."""
+    return s["val_f1"] if data.problem == "category" else s["val_r2"]
+
+
+def per_class(data: Data, y_true: np.ndarray, pred: np.ndarray) -> dict:
+    from sklearn import metrics
+
+    k = data.classes
+    p, r, f, n = metrics.precision_recall_fscore_support(y_true, pred, labels=list(range(k)), zero_division=0)
+    rows = [{"label": data.labels[i], "precision": float(p[i]), "recall": float(r[i]), "f1": float(f[i]),
+             "count": int(n[i])} for i in range(k)]
+    confusion = metrics.confusion_matrix(y_true, pred, labels=list(range(k)))
+    return {"rows": rows, "confusion": confusion.tolist(), "labels": data.labels}
+
+
+def _as_proba(raw: np.ndarray, classes: int) -> np.ndarray:
+    raw = np.asarray(raw, dtype=np.float64)
+    if raw.ndim == 1:  # duas classes: a chance da segunda
+        return np.column_stack([1 - raw, raw])
+    return raw.reshape(len(raw), classes)
+
+
+# ---------------------------------------------------------------- o treino de cada modelo
+
+
+@dataclass
+class Trained:
+    name: str
+    pipeline: object | None = None  # árvores: o Pipeline do preparo e do modelo
+    prep: object | None = None  # rede: o preparo e a rede à parte
+    net: object | None = None
+    history: list[dict] = field(default_factory=list)  # um item por ponto do gráfico
+    best: int = 0  # as rodadas ou as épocas que ficaram
+    epochs: int = 0
+    seconds: float = 0.0
+
+    def predict(self, data: Data, x: pd.DataFrame) -> tuple[np.ndarray, np.ndarray | None]:
+        """A previsão (a classe ou o valor) e, nas categorias, as chances de cada classe."""
+        if self.net is not None:
+            return _mlp_predict(self, data, x)
+        if data.problem == "category":
+            proba = self.pipeline.predict_proba(x)
+            return np.asarray(proba).argmax(axis=1), proba
+        return np.asarray(self.pipeline.predict(x), dtype=np.float64).ravel(), None
+
+
+class Reporter:
+    """Os pontos do gráfico de um modelo: guardados sempre, emitidos ao vivo quando `live`."""
+
+    def __init__(self, epochs: int, live: bool):
+        self.epochs = max(1, epochs)
+        self.every = max(1, self.epochs // CHART_POINTS)
+        self.live = live
+        self.history: list[dict] = []
+
+    def due(self, epoch: int) -> bool:
+        return epoch % self.every == 0 or epoch == 1
+
+    def add(self, epoch: int, **values) -> None:
+        point = {"epoch": epoch, "epochs": self.epochs, **{k: float(v) for k, v in values.items() if v is not None}}
+        self.history.append(point)
+        if self.live:
+            emit("metric", **point)
+
+
+def _tree_eval(data: Data, raw, y_val: np.ndarray) -> dict:
+    if data.problem == "category":
+        proba = _as_proba(raw, data.classes)
+        return scores(data, y_val, proba.argmax(axis=1))
+    return scores(data, y_val, np.asarray(raw, dtype=np.float64).ravel())
+
+
+def train_tree(kind: str, data: Data, tr: np.ndarray, va: np.ndarray, cfg: dict, live: bool,
+               rounds: int | None = None) -> Trained:
+    """O LightGBM ou o XGBoost, com a parada na validação; depois, de novo com as rodadas que
+    ficaram (o ONNX leva todas as árvores do modelo, então o modelo final tem só as boas)."""
+    from sklearn.pipeline import Pipeline
+
+    started = time.monotonic()
+    x_tr, x_va, y_tr, y_va = data.x.iloc[tr], data.x.iloc[va], data.y[tr], data.y[va]
+    prep = tabdata.build_preprocessor(x_tr, data.kinds, scale="none", impute=cfg.get("tab_impute") or "median",
+                                      rare=float(cfg.get("tab_rare", 0.01)))
+    a_tr = prep.fit_transform(x_tr).astype(np.float32)
+    a_va = prep.transform(tabonnx.as_float32(x_va, data.kinds)).astype(np.float32)
+    w = weights(data, y_tr, cfg)
+    total = int(rounds or cfg.get("epochs") or 500)
+    patience = int(cfg.get("patience") or 0) if rounds is None else 0
+    lr = float(cfg.get("lr") or 0.05)
+    report = Reporter(total, live)
+
+    if rounds is None:
+        if kind == "lightgbm":
+            best = _fit_lightgbm(data, a_tr, y_tr, w, a_va, y_va, total, lr, patience, report)
+        else:
+            best = _fit_xgboost(data, a_tr, y_tr, w, a_va, y_va, total, lr, patience, report)
+    else:
+        best = total
+    model = _tree_model(kind, data, best, lr)
+    model.fit(a_tr, y_tr, sample_weight=w)
+    pipeline = Pipeline([("preparo", prep), ("modelo", model)])
+    return Trained(name=kind, pipeline=pipeline, history=report.history, best=best, epochs=total,
+                   seconds=time.monotonic() - started)
+
+
+def _tree_model(kind: str, data: Data, rounds: int, lr: float, **extra):
+    common = {"n_estimators": max(1, rounds), "learning_rate": lr, "random_state": SEED}
+    if kind == "lightgbm":
+        import lightgbm
+
+        cls = lightgbm.LGBMClassifier if data.problem == "category" else lightgbm.LGBMRegressor
+        return cls(verbose=-1, importance_type="gain", n_jobs=-1, **common, **extra)
+    import xgboost
+
+    cls = xgboost.XGBClassifier if data.problem == "category" else xgboost.XGBRegressor
+    return cls(importance_type="gain", tree_method="hist", n_jobs=-1, **common, **extra)
+
+
+def _fit_lightgbm(data, a_tr, y_tr, w, a_va, y_va, total, lr, patience, report) -> int:
+    import lightgbm
+
+    def callback(env):
+        epoch = env.iteration + 1
+        if not (report.due(epoch) or epoch == total):
+            return
+        losses = {name: value for name, _, value, _ in
+                  ((r[0], r[1], r[2], r[3]) for r in env.evaluation_result_list)}
+        raw = env.model.predict(a_va, num_iteration=epoch)
+        report.add(epoch, train_loss=losses.get("training"), val_loss=losses.get("valid"),
+                   **_tree_eval(data, raw, y_va))
+
+    callbacks = [callback]
+    if patience > 0:
+        callbacks.append(lightgbm.early_stopping(patience, first_metric_only=True, verbose=False))
+    model = _tree_model("lightgbm", data, total, lr)
+    model.fit(a_tr, y_tr, sample_weight=w, eval_X=(a_tr, a_va), eval_y=(y_tr, y_va),
+              eval_names=["training", "valid"], callbacks=callbacks)
+    best = int(getattr(model, "best_iteration_", 0) or 0)
+    return best if best > 0 else int(model.booster_.current_iteration())
+
+
+def _fit_xgboost(data, a_tr, y_tr, w, a_va, y_va, total, lr, patience, report) -> int:
+    import xgboost
+
+    class Callback(xgboost.callback.TrainingCallback):
+        def after_iteration(self, model, epoch, evals_log):
+            epoch += 1
+            if report.due(epoch) or epoch == total:
+                last = {name: next(iter(m.values()))[-1] for name, m in evals_log.items() if m}
+                raw = model.inplace_predict(a_va, iteration_range=(0, epoch))
+                report.add(epoch, train_loss=last.get("validation_0"), val_loss=last.get("validation_1"),
+                           **_tree_eval(data, raw, y_va))
+            return False
+
+    extra = {"callbacks": [Callback()]}
+    if patience > 0:
+        extra["early_stopping_rounds"] = patience
+    model = _tree_model("xgboost", data, total, lr, **extra)
+    model.fit(a_tr, y_tr, sample_weight=w, eval_set=[(a_tr, y_tr), (a_va, y_va)], verbose=False)
+    best = getattr(model, "best_iteration", None)
+    return int(best) + 1 if best is not None else total
+
+
+# ---------------------------------------------------------------- a rede (MLP)
+
+
+def _mlp_lr(cfg: dict) -> float:
+    """A taxa da rede: a do Treino quando cabe numa rede (até 0,01); a padrão das árvores (0,05) é
+    alta demais para o Adam, e aí fica 0,001."""
+    lr = float(cfg.get("lr") or 0)
+    return lr if 0 < lr <= MLP_MAX_LR else MLP_DEFAULT_LR
+
+
+def _network(inputs: int, outputs: int):
+    import torch.nn as nn
+
+    hidden = int(min(256, max(32, 2 * inputs)))
+    return nn.Sequential(
+        nn.Linear(inputs, hidden), nn.ReLU(), nn.Dropout(0.1),
+        nn.Linear(hidden, hidden), nn.ReLU(), nn.Dropout(0.1),
+        nn.Linear(hidden, outputs),
+    )
+
+
+def train_mlp(data: Data, tr: np.ndarray, va: np.ndarray, cfg: dict, live: bool, epochs: int | None = None) -> Trained:
+    import torch
+
+    from .envinfo import pick_device
+
+    started = time.monotonic()
+    torch.manual_seed(SEED)
+    rng = np.random.default_rng(SEED)
+    x_tr, x_va, y_tr, y_va = data.x.iloc[tr], data.x.iloc[va], data.y[tr], data.y[va]
+    prep = tabdata.build_preprocessor(x_tr, data.kinds, scale="standard", impute=cfg.get("tab_impute") or "median",
+                                      rare=float(cfg.get("tab_rare", 0.01)))
+    prep.fit(x_tr)
+    a_tr = prep.transform(tabonnx.as_float32(x_tr, data.kinds)).astype(np.float32)
+    a_va = prep.transform(tabonnx.as_float32(x_va, data.kinds)).astype(np.float32)
+    device = pick_device(cfg.get("device") or "auto")
+    category = data.problem == "category"
+    if category:
+        mean, std = 0.0, 1.0
+        t_tr = torch.from_numpy(y_tr.astype(np.int64))
+        w = weights(data, y_tr, cfg)
+        class_weight = None
+        if w is not None:
+            counts = np.bincount(y_tr, minlength=data.classes).astype(np.float64)
+            class_weight = torch.tensor(np.where(counts > 0, len(y_tr) / (data.classes * np.maximum(counts, 1)), 0.0),
+                                        dtype=torch.float32, device=device)
+        loss_fn = torch.nn.CrossEntropyLoss(weight=class_weight)
+        val_loss_fn = torch.nn.CrossEntropyLoss()
+    else:
+        mean, std = float(y_tr.mean()), float(y_tr.std() or 1.0)
+        t_tr = torch.from_numpy(((y_tr - mean) / std).astype(np.float32)).unsqueeze(1)
+        loss_fn = val_loss_fn = torch.nn.MSELoss()
+    net = _network(a_tr.shape[1], data.classes if category else 1).to(device)
+    optimizer = torch.optim.AdamW(net.parameters(), lr=_mlp_lr(cfg), weight_decay=1e-4)
+    total = int(epochs or cfg.get("epochs") or 200)
+    patience = int(cfg.get("patience") or 0) if epochs is None else 0
+    batch = int(cfg.get("batch_size") or 256) or 256
+    batch = max(8, min(batch, len(a_tr)))
+    x_t = torch.from_numpy(a_tr).to(device)
+    t_tr = t_tr.to(device)
+    x_v = torch.from_numpy(a_va).to(device)
+    if category:
+        t_v = torch.from_numpy(y_va.astype(np.int64)).to(device)
+    else:
+        t_v = torch.from_numpy(((y_va - mean) / std).astype(np.float32)).unsqueeze(1).to(device)
+    report = Reporter(total, live)
+    best_loss, best_epoch, best_state = float("inf"), 0, None
+    for epoch in range(1, total + 1):
+        net.train()
+        order = torch.from_numpy(rng.permutation(len(a_tr))).to(device)
+        running, seen = 0.0, 0
+        for start in range(0, len(order), batch):
+            idx = order[start:start + batch]
+            if len(idx) < 2:
+                continue  # a normalização do lote não existe aqui, mas um lote de 1 só faz ruído
+            optimizer.zero_grad(set_to_none=True)
+            loss = loss_fn(net(x_t[idx]), t_tr[idx])
+            loss.backward()
+            optimizer.step()
+            running += float(loss.detach()) * len(idx)
+            seen += len(idx)
+        net.eval()
+        with torch.no_grad():
+            out = net(x_v)
+            val_loss = float(val_loss_fn(out, t_v))
+        if val_loss < best_loss - 1e-6:
+            best_loss, best_epoch = val_loss, epoch
+            best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
+        if report.due(epoch) or epoch == total:
+            if category:
+                s = scores(data, y_va, out.argmax(1).cpu().numpy())
+            else:
+                s = scores(data, y_va, out.cpu().numpy().ravel() * std + mean)
+            report.add(epoch, train_loss=running / max(1, seen), val_loss=val_loss, **s)
+        if patience and epoch - best_epoch >= patience:
+            if live:
+                emit("stage", stage="train", message=f"Parou na época {epoch}: sem melhora desde a {best_epoch}")
+            break
+    if best_state is not None and epochs is None:
+        net.load_state_dict(best_state)
+    else:
+        best_epoch = total
+    net = net.to("cpu").eval()
+    trained = Trained(name="mlp", prep=prep, net=net, history=report.history, best=best_epoch, epochs=total,
+                      seconds=time.monotonic() - started)
+    trained.mean, trained.std = mean, std  # type: ignore[attr-defined]
+    return trained
+
+
+def _mlp_exported(trained: Trained, data: Data):
+    """A rede com a saída final: as chances e a classe, ou o valor na escala da coluna."""
+    import torch
+
+    class Category(torch.nn.Module):
+        def __init__(self, net):
+            super().__init__()
+            self.net = net
+
+        def forward(self, x):
+            probabilities = torch.softmax(self.net(x), dim=1)
+            return probabilities, probabilities.argmax(dim=1)
+
+    class Number(torch.nn.Module):
+        def __init__(self, net, mean, std):
+            super().__init__()
+            self.net = net
+            self.mean, self.std = float(mean), float(std)
+
+        def forward(self, x):
+            return self.net(x) * self.std + self.mean
+
+    if data.problem == "category":
+        return Category(trained.net).eval()
+    return Number(trained.net, trained.mean, trained.std).eval()  # type: ignore[attr-defined]
+
+
+def _mlp_predict(trained: Trained, data: Data, x: pd.DataFrame):
+    import torch
+
+    a = trained.prep.transform(tabonnx.as_float32(x, data.kinds)).astype(np.float32)
+    module = _mlp_exported(trained, data)
+    with torch.no_grad():
+        out = module(torch.from_numpy(a))
+    if data.problem == "category":
+        proba = out[0].numpy().astype(np.float64)
+        return proba.argmax(axis=1), proba
+    return out.numpy().astype(np.float64).ravel(), None
+
+
+# ---------------------------------------------------------------- a importância das colunas
+
+
+def importance(trained: Trained, data: Data, va: np.ndarray) -> list[dict]:
+    """Quanto cada coluna pesa: a queda da métrica quando a coluna é embaralhada na validação (a
+    permutação, para todo modelo) e a parte de cada coluna no ganho das árvores."""
+    rng = np.random.default_rng(SEED)
+    rows = va if len(va) <= PERMUTATION_ROWS else np.sort(rng.choice(va, PERMUTATION_ROWS, replace=False))
+    x = data.x.iloc[rows].reset_index(drop=True)
+    y = data.y[rows]
+
+    def score(frame):
+        pred, proba = trained.predict(data, frame)
+        return main_score(data, scores(data, y, pred, proba))
+
+    base = score(x)
+    out = {}
+    for col in data.columns:
+        drops = []
+        for _ in range(PERMUTATION_REPEATS):
+            shuffled = x.copy()
+            shuffled[col] = x[col].to_numpy()[rng.permutation(len(x))]
+            drops.append(base - score(shuffled))
+        out[col] = {"column": col, "permutation": float(np.mean(drops))}
+    gain = _tree_gain(trained, data)
+    for col, share in gain.items():
+        out[col]["model"] = share
+    return sorted(out.values(), key=lambda r: (-r["permutation"], -r.get("model", 0.0)))
+
+
+def _tree_gain(trained: Trained, data: Data) -> dict[str, float]:
+    """O ganho das árvores somado por coluna da tabela (o one-hot de uma categoria volta a ela)."""
+    if trained.pipeline is None:
+        return {}
+    prep = trained.pipeline.named_steps["preparo"]
+    model = trained.pipeline.named_steps["modelo"]
+    gains = np.asarray(getattr(model, "feature_importances_", []), dtype=np.float64)
+    owners: list[str] = []
+    for name, transformer, cols in prep.transformers_:
+        if name == "numeros":
+            owners.extend(cols)
+        elif name == "categorias":
+            for col, cats in zip(cols, transformer.categories_):
+                owners.extend([col] * len(cats))
+    if len(owners) != len(gains) or gains.sum() <= 0:
+        return {}
+    out: dict[str, float] = {}
+    for col, g in zip(owners, gains):
+        out[col] = out.get(col, 0.0) + float(g)
+    total = sum(out.values())
+    return {c: v / total for c, v in out.items()}
+
+
+# ---------------------------------------------------------------- a validação cruzada
+
+
+def cross_validate(kind: str, data: Data, cfg: dict, best: int) -> dict:
+    """As 5 partes com o mesmo número de rodadas (ou épocas) do modelo final: a média e a variação
+    da métrica. A separação segue a do Avançado (pela data: sempre o futuro na validação)."""
+    from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold, TimeSeriesSplit
+
+    mode = cfg.get("tab_split") or "random"
+    rows = np.arange(len(data.y))
+    if mode == "date":
+        column = _split_column(data, cfg, "date")
+        when = tabdata.to_date(data.frame[column])
+        order = np.argsort(when.fillna(when.min()).to_numpy(), kind="stable")
+        folds = [(order[a], order[b]) for a, b in TimeSeriesSplit(n_splits=CV_FOLDS).split(order)]
+    elif mode == "group":
+        groups = tabdata.to_category(data.frame[_split_column(data, cfg, None)]).to_numpy()
+        n = min(CV_FOLDS, len(set(groups)))
+        folds = list(GroupKFold(n_splits=n).split(rows, groups=groups))
+    elif data.problem == "category" and np.bincount(data.y).min() >= CV_FOLDS:
+        folds = list(StratifiedKFold(CV_FOLDS, shuffle=True, random_state=SEED).split(rows, data.y))
+    else:
+        folds = list(KFold(CV_FOLDS, shuffle=True, random_state=SEED).split(rows))
+    values = []
+    for i, (tr, va) in enumerate(folds, 1):
+        emit("stage", stage="train", message=f"Validação cruzada: parte {i} de {len(folds)}")
+        if data.problem == "category" and len(np.unique(data.y[tr])) < data.classes:
+            continue  # uma parte sem alguma classe no treino não dá para comparar
+        model = train_tree(kind, data, tr, va, cfg, live=False, rounds=best) if kind != "mlp" \
+            else train_mlp(data, tr, va, cfg, live=False, epochs=best)
+        pred, proba = model.predict(data, data.x.iloc[va])
+        values.append(main_score(data, scores(data, data.y[va], pred, proba)))
+    if not values:
+        return {}
+    return {"folds": len(values), "mean": float(np.mean(values)), "std": float(np.std(values)),
+            "values": [float(v) for v in values], "metric": "val_f1" if data.problem == "category" else "val_r2"}
+
+
+# ---------------------------------------------------------------- a exportação
+
+
+def export(trained: Trained, data: Data, path: Path, out_dir: Path) -> tuple[dict, dict]:
+    """O ONNX com o preparo dentro e a conferência em todas as linhas da validação. Devolve os nomes
+    das entradas e o relatório da conferência."""
+    category = data.problem == "category"
+    if trained.net is None:
+        names = tabonnx.export_pipeline(trained.pipeline, data.columns, data.kinds, path, classifier=category)
+        return names, {}
+    from .onnx_utils import export_onnx
+
+    module = _mlp_exported(trained, data)
+    width = len(trained.prep.get_feature_names_out())
+    network = out_dir / "rede.onnx"
+    export_onnx(module, (1, width), network, ["probabilities", "label"] if category else ["value"])
+    prep_onnx, names = tabonnx.export_preprocessor(trained.prep, data.columns, data.kinds)
+    tabonnx.merge_network(prep_onnx, network, path)
+    network.unlink(missing_ok=True)
+    return names, {}
+
+
+def verify(trained: Trained, data: Data, path: Path, names: dict, va: np.ndarray) -> dict:
+    x = data.x.iloc[va].reset_index(drop=True)
+    x32 = tabonnx.as_float32(x, data.kinds)
+    pred, proba = trained.predict(data, x32)
+    if data.problem == "category":
+        expected = {"label": pred.astype(np.int64), "probabilities": proba}
+    else:
+        expected = {"value": pred}
+    return tabonnx.check_equal(path, x, data.kinds, names, expected)
+
+
+# ---------------------------------------------------------------- o treino
+
+
+def run(job: dict) -> None:
+    cfg = job.get("train") or {}
+    out_dir = Path(job["out_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    onnx_path = Path(job["onnx_path"])
+
+    emit("stage", stage="prepare", message="Lendo a tabela")
+    data = load(job["data"])
+    tr, va, how = split(data, cfg)
+    if data.problem == "category":
+        missing = sorted(set(range(data.classes)) - set(np.unique(data.y[tr])))
+        if missing:
+            names = ", ".join(data.labels[i] for i in missing)
+            raise ValueError(f"A separação deixou o treino sem a categoria {names}: troque a separação no Avançado.")
+    what = "uma categoria" if data.problem == "category" else "um número"
+    emit("dataset", classes=data.labels, train=int(len(tr)), val=int(len(va)), columns=data.columns,
+         problem=data.problem, target=data.target)
+    emit("stage", stage="prepare",
+         message=f"Prever \"{data.target}\" ({what}) com {len(data.columns)} colunas: {len(tr)} linhas para treinar "
+                 f"e {len(va)} para validar ({how})")
+    if data.problem == "category" and weights(data, data.y[tr], cfg) is not None:
+        emit("stage", stage="prepare", message="As classes estão desequilibradas: a classe rara pesa mais no treino")
+
+    choice = cfg.get("model") or "lightgbm"
+    candidates = list(MODELS) if choice == "auto" else [choice]
+    if choice not in MODELS and choice != "auto":
+        raise ValueError(f"Modelo desconhecido: {choice!r}")
+    if choice == "auto":
+        candidates = [m for m in candidates if m != "mlp" or _torch_ok()]
+    results = []
+    for kind in candidates:
+        label = _model_label(kind)
+        emit("stage", stage="train", message=f"Treinando: {label}" + (f" ({len(results) + 1} de {len(candidates)})"
+                                                                    if len(candidates) > 1 else ""))
+        live = len(candidates) == 1
+        trained = train_mlp(data, tr, va, cfg, live) if kind == "mlp" else train_tree(kind, data, tr, va, cfg, live)
+        pred, proba = trained.predict(data, data.x.iloc[va])
+        s = scores(data, data.y[va], pred, proba)
+        results.append((trained, s))
+        unit = "épocas" if kind == "mlp" else "rodadas"
+        emit("stage", stage="train",
+             message=f"{label}: {_score_text(data, s)} ({trained.best} {unit}, {trained.seconds:.1f} s)".replace(".", ","))
+    best, best_scores = max(results, key=lambda r: main_score(data, r[1]))
+    if len(results) > 1:
+        emit("stage", stage="train", message=f"O melhor na validação: {_model_label(best.name)}")
+        for point in best.history:  # o gráfico mostra o vencedor
+            emit("metric", **point)
+
+    cv = {}
+    if cfg.get("tab_cv"):
+        cv = cross_validate(best.name, data, cfg, best.best)
+        if cv:
+            name = "F1" if data.problem == "category" else "R²"
+            emit("stage", stage="train",
+                 message=f"Validação cruzada ({cv['folds']} partes): {name} {cv['mean']:.3f} ± {cv['std']:.3f}".replace(".", ","))
+
+    emit("stage", stage="export", message="Conferindo o melhor modelo na validação")
+    pred, proba = best.predict(data, data.x.iloc[va])
+    if data.problem == "category":
+        pc = per_class(data, data.y[va], pred)
+        emit("per_class", **pc)
+    emit("stage", stage="export", message="Medindo a importância das colunas")
+    imp = importance(best, data, va)
+    emit("importance", columns=imp)
+
+    emit("stage", stage="export", message="Gerando o ONNX")
+    names, _ = export(best, data, onnx_path, out_dir)
+    emit("stage", stage="verify", message="Conferindo o ONNX em todas as linhas da validação")
+    check = verify(best, data, onnx_path, names, va)
+
+    metadata = {
+        "lerdo": 1,
+        "task": "tabular",
+        "problem": data.problem,
+        "model": best.name,
+        "target": data.target,
+        "labels": data.labels,
+        "columns": [{"name": c, "input": names[c], "kind": data.kinds[c]} for c in data.columns],
+        "ignored": data.ignored,
+        "outputs": ({"label": "[batch], o índice da classe em labels", "probabilities": "[batch, classes]"}
+                    if data.problem == "category" else {"value": "[batch, 1]"}),
+        "rounds" if best.name != "mlp" else "epochs": best.best,
+        "rows": {"train": int(len(tr)), "val": int(len(va))},
+        "split": cfg.get("tab_split") or "random",
+        "fingerprint": data.fingerprint,
+        "importance": imp,
+        "check": check,
+        "candidates": [{"model": t.name, **s} for t, s in results],
+        **best_scores,
+    }
+    if cv:
+        metadata["cv"] = cv
+    if data.problem == "category":
+        metadata["per_class"] = pc
+    meta_path = onnx_path.with_suffix(".json")
+    meta_path.write_text(json.dumps(_finite(metadata), indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "meta.json").write_text(json.dumps({"task": "tabular", "model": best.name, "target": data.target,
+                                                  "problem": data.problem}, ensure_ascii=False), encoding="utf-8")
+    emit("done", onnx=str(onnx_path), metadata=str(meta_path), warning=_warning(data, best_scores, va),
+         model=best.name, **best_scores)
+
+
+def _warning(data: Data, s: dict, va: np.ndarray) -> str:
+    if data.problem == "category":
+        majority = float(np.bincount(data.y[va], minlength=data.classes).max() / max(1, len(va)))
+        if s["val_acc"] <= majority + 0.01:
+            return (f"O acerto ficou em {s['val_acc']:.0%}, o mesmo de responder sempre a categoria mais comum "
+                    f"({majority:.0%}): o modelo não aprendeu. Confira a coluna a prever e as colunas do treino.")
+        return ""
+    if s["val_r2"] < 0.05:
+        return (f"O R² ficou em {s['val_r2']:.2f}: o modelo não explica o valor melhor que a média. Confira a "
+                "coluna a prever e as colunas do treino.").replace(".", ",", 1)
+    return ""
+
+
+def _score_text(data: Data, s: dict) -> str:
+    if data.problem == "category":
+        text = f"F1 {s['val_f1']:.3f}, acerto {s['val_acc']:.1%}"
+        return text + (f", AUC {s['val_auc']:.3f}" if "val_auc" in s else "")
+    return f"R² {s['val_r2']:.3f}, erro médio {s['val_mae']:.4g}"
+
+
+def _model_label(kind: str) -> str:
+    return {"lightgbm": "LightGBM", "xgboost": "XGBoost", "mlp": "rede neural"}.get(kind, kind)
+
+
+def _torch_ok() -> bool:
+    try:
+        import torch  # noqa: F401
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def _finite(value):
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value]
+    if isinstance(value, np.generic):
+        return _finite(value.item())
+    return value
+
+
+# ---------------------------------------------------------------- a previsão numa tabela
+
+
+def predict(job: dict) -> dict:
+    """Roda o ONNX numa tabela: a previsão de cada linha e, nas categorias, a confiança.
+
+    O job: `onnx` (o modelo; o `.json` ao lado diz as colunas), `source` (a tabela, como no treino),
+    `max_rows` (quantas linhas vão no evento; padrão 1000) e `save` (opcional: o CSV gravado com
+    as colunas da previsão no fim). Se a tabela tiver a coluna prevista, cada linha diz se acertou
+    (ou o erro, num número) e o resumo traz as métricas.
+    """
+    onnx_path = Path(job["onnx"])
+    meta = json.loads(onnx_path.with_suffix(".json").read_text(encoding="utf-8"))
+    if meta.get("task") != "tabular":
+        raise ValueError("Este ONNX não é de uma tabela.")
+    df = tabdata.read_table(job["source"])
+    columns = [c["name"] for c in meta["columns"]]
+    kinds = {c["name"]: c["kind"] for c in meta["columns"]}
+    names = {c["name"]: c["input"] for c in meta["columns"]}
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError("A tabela não tem as colunas do modelo: " + ", ".join(f"\"{c}\"" for c in missing))
+    x = tabdata.model_frame(df, columns, kinds)
+    out = tabonnx.run(onnx_path, x, kinds, names)
+    target = meta.get("target")
+    category = meta["problem"] == "category"
+    result = df.copy()
+    summary: dict = {"rows": int(len(df)), "problem": meta["problem"], "target": target}
+    if category:
+        labels = meta["labels"]
+        proba = np.asarray(out["probabilities"], dtype=np.float64).reshape(len(df), -1)
+        index = proba.argmax(axis=1)
+        result["previsão"] = [labels[i] for i in index]
+        result["confiança"] = proba.max(axis=1).round(4)
+    else:
+        result["previsão"] = np.asarray(out["value"], dtype=np.float64).ravel()
+    if target and target in df.columns:
+        if category:
+            truth = tabdata.to_category(df[target])
+            known = truth != tabdata.EMPTY
+            right = (truth == result["previsão"]) & known
+            result["acertou"] = np.where(known, np.where(right, "sim", "não"), "")
+            if known.any():
+                summary["accuracy"] = float(right[known].mean())
+                summary["wrong"] = int((known & ~right).sum())
+        else:
+            truth = tabdata.to_number(df[target])
+            known = truth.notna()
+            result["erro"] = (result["previsão"] - truth).where(known)
+            if known.any():
+                err = (result["previsão"] - truth)[known]
+                summary["mae"] = float(err.abs().mean())
+                total = float(((truth[known] - truth[known].mean()) ** 2).sum())
+                summary["r2"] = float(1 - (err ** 2).sum() / total) if total > 0 else 0.0
+    if job.get("save"):
+        save = Path(job["save"])
+        save.parent.mkdir(parents=True, exist_ok=True)
+        result.to_csv(save, index=False, encoding="utf-8-sig")
+        summary["saved"] = str(save)
+    limit = int(job.get("max_rows", 1000))
+    head = result.head(limit)
+    summary["columns"] = [str(c) for c in result.columns]
+    summary["preview"] = [["" if pd.isna(v) else str(v) for v in row] for row in head.itertuples(index=False)]
+    return _finite(summary)
+
+
+def run_predict(job: dict) -> None:
+    emit("table_predictions", **predict(job))

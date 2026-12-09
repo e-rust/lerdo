@@ -15,7 +15,7 @@ def main() -> int:
     sub.add_parser("env", help="o PyTorch, a GPU e as bibliotecas instaladas")
     train = sub.add_parser("train", help="treina e exporta o ONNX")
     train.add_argument("--job", required=True, help="o job.json gravado pelo app")
-    predict = sub.add_parser("predict", help="roda o ONNX em imagens")
+    predict = sub.add_parser("predict", help="roda o ONNX em imagens ou numa tabela (o job com `source`)")
     predict.add_argument("--job", required=True, help="o JSON com o onnx, as imagens e o limiar")
     preview = sub.add_parser("preview", help="a prévia das cópias com filtros de uma imagem")
     preview.add_argument("--job", required=True, help="o JSON com a imagem, as caixas e as receitas")
@@ -44,6 +44,11 @@ def main() -> int:
             from .augment import preview as preview_run
 
             preview_run(job)
+            return 0
+        if args.command == "predict" and job.get("source"):
+            from .tabular import run_predict
+
+            run_predict(job)
             return 0
         if args.command == "predict":
             from .predict import run as predict_run
@@ -89,6 +94,8 @@ def main() -> int:
             from .similarity import run
         elif task == "motion":
             from .motion import run
+        elif task == "tabular":
+            from .tabular import run
         else:
             raise ValueError(f"tarefa desconhecida: {task!r}")
         run(job)

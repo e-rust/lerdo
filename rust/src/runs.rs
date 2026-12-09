@@ -11,6 +11,8 @@ use crate::store::{self, Project, Task};
 pub const METRICS_FILE: &str = "metrics.jsonl";
 /// O resultado por classe do fim do treino (a matriz de confusão, a precisão e o recall).
 pub const PER_CLASS_FILE: &str = "per_class.json";
+/// A importância das colunas no fim do treino de uma tabela.
+pub const IMPORTANCE_FILE: &str = "importance.json";
 const END_FILE: &str = "run.json";
 
 /// Um treino.
@@ -255,6 +257,26 @@ pub fn duration(seconds: u64) -> String {
 
 /// O resultado por classe (o evento `per_class` do worker) em linhas de texto: a precisão, o
 /// recall e o F1 (ou o AP) de cada classe e, na classificação, a matriz de confusão.
+/// As linhas do log com a importância das colunas (a queda da métrica ao embaralhar a coluna e a
+/// parte dela no ganho das árvores), das que mais pesam para as que menos.
+pub fn importance_lines(v: &Value) -> Vec<String> {
+    let rows = v.get("columns").and_then(Value::as_array).cloned().unwrap_or_default();
+    if rows.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec!["Importância das colunas (quanto a métrica cai sem a coluna):".to_string()];
+    for row in &rows {
+        let name = row.get("column").and_then(Value::as_str).unwrap_or("?");
+        let drop = row.get("permutation").and_then(Value::as_f64).unwrap_or(0.0);
+        let mut text = format!("  {name}: {}", store::decimal(drop, 3));
+        if let Some(share) = row.get("model").and_then(Value::as_f64) {
+            text.push_str(&format!(" · {}% do ganho das árvores", store::decimal(share * 100.0, 0)));
+        }
+        lines.push(text);
+    }
+    lines
+}
+
 pub fn per_class_lines(v: &Value) -> Vec<String> {
     let pct = |x: f64| format!("{}%", store::decimal(x * 100.0, 0));
     let mut lines = vec!["Resultado por classe (validação):".to_string()];

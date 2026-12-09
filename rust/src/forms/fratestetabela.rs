@@ -539,6 +539,10 @@ impl FraTesteTabela {
             source = json!({ "path": "", "sheet": "", "table": "", "query": "" });
         }
         source["path"] = json!(path);
+        // Os filtros são do treino: numa tabela nova, todas as linhas recebem a previsão.
+        if let Some(obj) = source.as_object_mut() {
+            obj.remove("filters");
+        }
         let name = std::path::Path::new(&path).file_name().map_or(path.clone(), |n| n.to_string_lossy().into_owned());
         self.run(ui, Tested { source, rows: None, what: name }, None)
     }

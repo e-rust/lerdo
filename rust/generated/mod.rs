@@ -267,6 +267,14 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraTabela.btnTabelaLer_click", aylis::prelude::instances::form_handler(FraTabela::btnTabelaLer_click));
     ui.register_handler("fraTabela.cbDataSerie_change", aylis::prelude::instances::form_handler(FraTabela::cbDataSerie_change));
     ui.register_handler("fraTabela.cbColunaSerie_change", aylis::prelude::instances::form_handler(FraTabela::cbColunaSerie_change));
+    ui.register_handler("fraTabela.btnCalculadas_click", aylis::prelude::instances::form_handler(FraTabela::btnCalculadas_click));
+    ui.register_handler("fraTabela.btnFiltros_click", aylis::prelude::instances::form_handler(FraTabela::btnFiltros_click));
+    ui.register_handler("fraTabela.cbCalcTipo_change", aylis::prelude::instances::form_handler(FraTabela::cbCalcTipo_change));
+    ui.register_handler("fraTabela.btnCalcAcrescentar_click", aylis::prelude::instances::form_handler(FraTabela::btnCalcAcrescentar_click));
+    ui.register_handler("fraTabela.btnCalcTirar_click", aylis::prelude::instances::form_handler(FraTabela::btnCalcTirar_click));
+    ui.register_handler("fraTabela.cbFiltroCondicao_change", aylis::prelude::instances::form_handler(FraTabela::cbFiltroCondicao_change));
+    ui.register_handler("fraTabela.btnFiltroAcrescentar_click", aylis::prelude::instances::form_handler(FraTabela::btnFiltroAcrescentar_click));
+    ui.register_handler("fraTabela.btnFiltroTirar_click", aylis::prelude::instances::form_handler(FraTabela::btnFiltroTirar_click));
     ui.register_handler("fraTabela.cbTipoColuna_change", aylis::prelude::instances::form_handler(FraTabela::cbTipoColuna_change));
     ui.register_handler("fraTabela.btnFormatoData_click", aylis::prelude::instances::form_handler(FraTabela::btnFormatoData_click));
     ui.register_handler("fraTabela.chkUsarColuna_change", aylis::prelude::instances::form_handler(FraTabela::chkUsarColuna_change));

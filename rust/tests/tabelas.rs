@@ -140,3 +140,31 @@ fn o_formato_da_data_vai_com_a_fonte() {
     let antigo: DataSource = serde_json::from_value(json!({ "file": "a.csv" })).unwrap();
     assert!(antigo.date_formats.is_empty());
 }
+
+/// As colunas calculadas e os filtros vão na fonte (o Python aplica), com o nome e o texto da tela.
+#[test]
+fn colunas_calculadas_e_filtros_vao_com_a_fonte() {
+    use store::{DerivedColumn, RowFilter};
+    let mut data = DataSource { file: "vendas.csv".into(), ..Default::default() };
+    data.derived.push(DerivedColumn { column: "quando".into(), part: "weekday".into(), ..Default::default() });
+    data.derived.push(DerivedColumn { name: "por_m2".into(), formula: "preco / area".into(), ..Default::default() });
+    data.filters.push(RowFilter { column: "loja".into(), op: "=".into(), value: "teste".into() });
+    data.filters.push(RowFilter { column: "preco".into(), op: "empty".into(), value: String::new() });
+    assert_eq!(data.derived[0].column_name(), "quando_dia_semana");
+    assert_eq!(data.derived[0].text(), "quando_dia_semana: dia da semana de quando");
+    assert_eq!(data.derived[1].text(), "por_m2 = preco / area");
+    assert_eq!(data.filters[0].text(), "loja = teste");
+    assert_eq!(data.filters[1].text(), "preco está vazia");
+    let job = tables::job(&data);
+    // Sem os campos vazios: o Python lê a parte ou a conta.
+    assert_eq!(job["source"]["derived"], json!([{ "column": "quando", "part": "weekday" }, { "name": "por_m2", "formula": "preco / area" }]));
+    assert_eq!(job["source"]["filters"][1], json!({ "column": "preco", "op": "empty", "value": "" }));
+    // A conferência do filtro.
+    assert!(RowFilter { column: "preco".into(), op: ">".into(), value: String::new() }.check().is_err());
+    assert!(RowFilter { column: String::new(), op: "=".into(), value: "1".into() }.check().is_err());
+    assert!(RowFilter { column: "a".into(), op: "~".into(), value: "1".into() }.check().is_err());
+    assert!(RowFilter { column: "a".into(), op: "=".into(), value: String::new() }.check().is_ok());
+    // Um projeto gravado antes abre sem eles.
+    let antigo: DataSource = serde_json::from_value(json!({ "file": "a.csv" })).unwrap();
+    assert!(antigo.derived.is_empty() && antigo.filters.is_empty());
+}

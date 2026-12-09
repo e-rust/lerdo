@@ -353,7 +353,24 @@ fn data_properties() -> Value {
         "file": { "type": "string", "description": "Tabela: o arquivo (.csv, .xlsx, .parquet, .sqlite ou .db)." },
         "table": { "type": "string", "description": "Tabela: a aba do Excel ou a tabela (ou visão) do SQLite (vazio: a primeira ou a única)." },
         "query": { "type": "string", "description": "Tabela no SQLite: uma consulta SELECT no lugar da tabela (o banco é aberto só para leitura)." },
-        "target": { "type": "string", "description": "Tabela: a coluna a prever (vazio: a última que dá para prever)." }
+        "target": { "type": "string", "description": "Tabela: a coluna a prever (vazio: a última que dá para prever)." },
+        "kinds": { "type": "object", "additionalProperties": { "type": "string", "enum": ["number", "category", "date", "text", "id"] },
+            "description": "Tabela: o tipo trocado de colunas ({\"cep\": \"category\"}); substitui todos os trocados." },
+        "ignored": { "type": "array", "items": { "type": "string" }, "description": "Tabela: as colunas tiradas do treino (substitui a lista)." },
+        "date_formats": { "type": "object", "additionalProperties": { "type": "string" },
+            "description": "Tabela: o formato das colunas de data que não se leem sozinhas ({\"data\": \"dd/mm/aaaa\"}; dd, mm, mmm, aaaa, aa, hh:mm:ss). A coluna vira data." },
+        "date_column": { "type": "string", "description": "Série no tempo: a coluna da data." },
+        "series_column": { "type": "string", "description": "Série no tempo: a coluna que separa as séries (vazio: uma série só)." },
+        "derived": { "type": "array", "description": "Tabela: as colunas calculadas, no fim da tabela (substitui a lista; [] tira todas). Uma parte de data: {\"column\": \"data\", \"part\": \"year|quarter|month|week|day|weekday|weekend|hour\"} (o nome vira data_ano, data_mes...). Uma conta: {\"name\": \"preco_m2\", \"formula\": \"preco / area_m2\"} (+ - * / // % **, parênteses, abs log log10 exp sqrt round min max; nome com espaço entre colchetes; data - data dá os dias). Valem no treino e na previsão; não use a coluna a prever numa conta.",
+            "items": { "type": "object", "properties": {
+                "name": { "type": "string" }, "column": { "type": "string" },
+                "part": { "type": "string", "enum": ["year", "quarter", "month", "week", "day", "weekday", "weekend", "hour"] },
+                "formula": { "type": "string" } } } },
+        "filters": { "type": "array", "description": "Tabela: os filtros que tiram linhas do treino (substitui a lista; [] tira todos). Cada um tira as linhas em que a coluna `op` o valor: {\"column\": \"preco\", \"op\": \"<\", \"value\": \"0\"}. Um número compara como número, uma data como data, o resto como texto. inspect_table mostra quantas linhas cada filtro tira.",
+            "items": { "type": "object", "required": ["column", "op"], "properties": {
+                "column": { "type": "string" },
+                "op": { "type": "string", "enum": ["=", "!=", "<", "<=", ">", ">=", "contains", "empty"] },
+                "value": { "type": "string" } } } }
     })
 }
 
@@ -1275,6 +1292,59 @@ fn apply_data(project: &mut Project, args: &Value) -> Result<Vec<String>, String
         d.skip_unseen = skip;
         changed.push("skip_unseen".into());
     }
+    // As tabelas: os tipos, as colunas fora, as datas, as séries, as colunas calculadas e os filtros.
+    for (key, field) in [("date_column", &mut d.date_column), ("series_column", &mut d.series_column)] {
+        if let Some(value) = text(key) {
+            *field = value;
+            changed.push(key.to_string());
+        }
+    }
+    let parse = |key: &str| -> Result<Option<Value>, String> { Ok(args.get(key).filter(|v| !v.is_null()).cloned()) };
+    if let Some(v) = parse("kinds")? {
+        let kinds: std::collections::BTreeMap<String, String> = serde_json::from_value(v).map_err(|e| format!("`kinds` inválido: {e}"))?;
+        if let Some((c, k)) = kinds.iter().find(|(_, k)| !store::COLUMN_KINDS.iter().any(|(id, _)| id == k)) {
+            return Err(format!("O tipo \"{k}\" de \"{c}\" não existe (number, category, date, text, id)."));
+        }
+        d.kinds = kinds;
+        changed.push("kinds".into());
+    }
+    if let Some(v) = parse("ignored")? {
+        d.ignored = serde_json::from_value(v).map_err(|e| format!("`ignored` inválido: {e}"))?;
+        changed.push("ignored".into());
+    }
+    if let Some(v) = parse("date_formats")? {
+        let formats: std::collections::BTreeMap<String, String> = serde_json::from_value(v).map_err(|e| format!("`date_formats` inválido: {e}"))?;
+        // Como na tela: com o formato, a coluna é uma data.
+        for column in formats.iter().filter(|(_, f)| !f.trim().is_empty()).map(|(c, _)| c) {
+            d.kinds.insert(column.clone(), "date".into());
+        }
+        d.date_formats = formats.into_iter().filter(|(_, f)| !f.trim().is_empty()).collect();
+        changed.push("date_formats".into());
+    }
+    if let Some(v) = parse("derived")? {
+        let derived: Vec<store::DerivedColumn> = serde_json::from_value(v).map_err(|e| format!("`derived` inválido: {e}"))?;
+        for c in &derived {
+            match (c.part.is_empty(), c.formula.trim().is_empty()) {
+                (false, true) if c.column.trim().is_empty() => return Err("Uma parte de data pede a coluna (`column`).".into()),
+                (false, true) if !store::DATE_PARTS.iter().any(|(p, _, _)| *p == c.part) => {
+                    return Err(format!("A parte \"{}\" não existe (year, quarter, month, week, day, weekday, weekend, hour).", c.part));
+                }
+                (true, false) if c.name.trim().is_empty() => return Err(format!("Dê um nome (`name`) à conta \"{}\".", c.formula)),
+                (false, true) | (true, false) => {}
+                _ => return Err("Cada coluna calculada é uma parte de data (`column` e `part`) ou uma conta (`name` e `formula`).".into()),
+            }
+        }
+        d.derived = derived;
+        changed.push("derived".into());
+    }
+    if let Some(v) = parse("filters")? {
+        let filters: Vec<store::RowFilter> = serde_json::from_value(v).map_err(|e| format!("`filters` inválido: {e}"))?;
+        for f in &filters {
+            f.check()?;
+        }
+        d.filters = filters;
+        changed.push("filters".into());
+    }
     if let Some(format) = text("format") {
         match format.to_ascii_lowercase().as_str() {
             "yolo" => d.format = store::AnnFormat::Yolo,
@@ -1567,6 +1637,9 @@ fn table_args(data: &mut store::DataSource, args: &Value) {
         data.file = file.to_string();
         data.table.clear();
         data.query.clear();
+        // Os filtros são do treino: outra tabela recebe a previsão em todas as linhas (as colunas
+        // calculadas continuam: o modelo as pede).
+        data.filters.clear();
     }
     if let Some(table) = text("table") {
         data.table = table.to_string();
@@ -1631,6 +1704,12 @@ fn inspect_table(args: &Value) -> Result<Value, String> {
         "problem": problem,
         "ready": ready,
         "summary": summary,
+        "derived": data.derived.iter().map(|d| json!({ "column": d.column_name(), "how": d.text(),
+            "error": info.pointer("/derived_errors").and_then(|e| e.get(d.column_name())) })).collect::<Vec<_>>(),
+        "filters": data.filters.iter().enumerate().map(|(i, f)| json!({ "filter": f.text(),
+            "rows_removed": info.pointer(&format!("/filtered/removed/{i}")),
+            "error": info.pointer(&format!("/filtered/errors/{i}")) })).collect::<Vec<_>>(),
+        "rows_before_filters": info.pointer("/filtered/before"),
         "rows": table_rows(info.get("columns").unwrap_or(&Value::Null), info.get("preview").unwrap_or(&Value::Null), rows),
     }))
 }

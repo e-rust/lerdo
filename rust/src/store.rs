@@ -349,6 +349,107 @@ pub struct DataSource {
     pub date_column: String,
     /// Série no tempo: a coluna que separa as séries (uma por loja, por máquina; vazio: uma série só).
     pub series_column: String,
+    /// Tabelas: as colunas calculadas (as partes de uma data, uma conta), no fim da tabela.
+    pub derived: Vec<DerivedColumn>,
+    /// Tabelas: os filtros que tiram linhas do treino (uma linha sai se algum a pegar).
+    pub filters: Vec<RowFilter>,
+}
+
+/// Uma coluna calculada: uma parte da data de `column` (`part`) ou uma conta (`formula`).
+/// O `tabdata.add_derived` calcula; o nome vazio vira `<coluna>_<parte>`.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct DerivedColumn {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub column: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub part: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub formula: String,
+}
+
+/// As partes de uma data: o nome no projeto, o fim do nome da coluna e o texto da tela.
+pub const DATE_PARTS: &[(&str, &str, &str)] = &[
+    ("year", "ano", "Ano"),
+    ("quarter", "trimestre", "Trimestre"),
+    ("month", "mes", "Mês"),
+    ("week", "semana", "Semana do ano"),
+    ("day", "dia", "Dia"),
+    ("weekday", "dia_semana", "Dia da semana"),
+    ("weekend", "fim_de_semana", "Fim de semana (sim ou não)"),
+    ("hour", "hora", "Hora"),
+];
+
+impl DerivedColumn {
+    /// O nome da coluna nova (o mesmo do `tabdata.derived_name`).
+    pub fn column_name(&self) -> String {
+        if !self.name.trim().is_empty() {
+            return self.name.trim().to_string();
+        }
+        if !self.part.is_empty() {
+            let end = DATE_PARTS.iter().find(|(p, _, _)| *p == self.part).map_or(self.part.as_str(), |(_, e, _)| e);
+            return format!("{}_{end}", self.column);
+        }
+        self.formula.trim().to_string()
+    }
+
+    /// Como a tela mostra: "quando_mes: o mês de quando" ou "dias = fim - inicio".
+    pub fn text(&self) -> String {
+        if self.part.is_empty() {
+            return format!("{} = {}", self.column_name(), self.formula.trim());
+        }
+        let part = DATE_PARTS.iter().find(|(p, _, _)| *p == self.part).map_or(self.part.as_str(), |(_, _, l)| l);
+        format!("{}: {} de {}", self.column_name(), part.to_lowercase(), self.column)
+    }
+}
+
+/// Um filtro: tira as linhas em que `column` `op` `value`.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct RowFilter {
+    pub column: String,
+    pub op: String,
+    pub value: String,
+}
+
+/// As condições dos filtros: a do projeto (a do `tabdata.FILTER_OPS`) e o texto da tela.
+pub const FILTER_OPS: &[(&str, &str)] = &[
+    ("=", "="),
+    ("!=", "≠"),
+    ("<", "<"),
+    ("<=", "≤"),
+    (">", ">"),
+    (">=", "≥"),
+    ("contains", "contém"),
+    ("empty", "está vazia"),
+];
+
+impl RowFilter {
+    /// Como a tela mostra: "loja = teste", "preco está vazia".
+    pub fn text(&self) -> String {
+        let op = FILTER_OPS.iter().find(|(o, _)| *o == self.op).map_or(self.op.as_str(), |(_, l)| l);
+        if self.op == "empty" {
+            return format!("{} {op}", self.column);
+        }
+        let value = if self.value.is_empty() { "(vazio)" } else { self.value.as_str() };
+        format!("{} {op} {value}", self.column)
+    }
+
+    /// Confere antes de gravar: a coluna, a condição e o valor que ela pede.
+    pub fn check(&self) -> Result<(), String> {
+        if self.column.trim().is_empty() {
+            return Err("Escolha a coluna do filtro.".into());
+        }
+        if !FILTER_OPS.iter().any(|(o, _)| *o == self.op) {
+            return Err(format!("Não conheço a condição \"{}\".", self.op));
+        }
+        if matches!(self.op.as_str(), "<" | "<=" | ">" | ">=" | "contains") && self.value.trim().is_empty() {
+            return Err("Escreva o valor do filtro.".into());
+        }
+        Ok(())
+    }
 }
 
 /// Os tipos de coluna de uma tabela (os do `tabdata.py`), com o texto da tela.
@@ -438,6 +539,8 @@ impl DataSource {
             "table": self.table,
             "query": self.query.trim(),
             "date_formats": self.date_formats,
+            "derived": self.derived,
+            "filters": self.filters,
         })
     }
 

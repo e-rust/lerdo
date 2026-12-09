@@ -74,6 +74,9 @@ class Data:
 
 def load(data_job: dict) -> Data:
     df = tabdata.read_table(data_job["source"])
+    note = tabdata.filter_note(df)
+    if note:
+        emit("stage", stage="prepare", message=note)
     kinds = tabdata.detect_kinds(df)
     kinds.update({c: k for c, k in (data_job.get("kinds") or {}).items() if c in kinds and k in tabdata.KINDS})
     target = data_job.get("target") or tabdata._suggest_target(df, kinds)
@@ -724,6 +727,7 @@ def run(job: dict) -> None:
         "labels": data.labels,
         "columns": [{"name": c, "input": names[c], "kind": data.kinds[c]} for c in data.columns],
         "ignored": data.ignored,
+        "derived": job["data"]["source"].get("derived") or [],
         "outputs": ({"label": "[batch], o índice da classe em labels", "probabilities": "[batch, classes]"}
                     if data.problem == "category" else {"value": "[batch, 1]"}),
         "rounds" if best.name != "mlp" else "epochs": best.best,
@@ -830,7 +834,7 @@ def predict(job: dict) -> dict:
     meta = json.loads(onnx_path.with_suffix(".json").read_text(encoding="utf-8"))
     if meta.get("task") != "tabular":
         raise ValueError("Este ONNX não é de uma tabela.")
-    df = tabdata.read_table(job["source"])
+    df = tabdata.read_for_model(job["source"], meta)
     if job.get("rows") is not None:
         rows = [int(i) for i in job["rows"] if 0 <= int(i) < len(df)]
         df = df.iloc[rows].reset_index(drop=True)

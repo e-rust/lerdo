@@ -219,6 +219,9 @@ class Data:
 def load(data_job: dict, cfg: dict, freq: Frequency | None = None) -> Data:
     """Lê a tabela e monta as séries no intervalo regular, com os buracos preenchidos."""
     df = tabdata.read_table(data_job["source"])
+    note = tabdata.filter_note(df)
+    if note:
+        emit("stage", stage="prepare", message=note)
     if df.empty:
         raise ValueError("A tabela está vazia.")
     kinds = tabdata.detect_kinds(df)

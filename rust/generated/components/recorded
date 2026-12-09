@@ -52,16 +52,16 @@
     "len": 464
   },
   "rust/fraTabela": {
-    "nanos": 1796842120449984800,
-    "len": 24404
+    "nanos": 1796844646135350600,
+    "len": 33222
   },
   "rust/fraTestar": {
     "nanos": 1796520247429133300,
     "len": 31454
   },
   "rust/fraTesteTabela": {
-    "nanos": 1796843929409095800,
-    "len": 37830
+    "nanos": 1796844545260114600,
+    "len": 38020
   },
   "rust/fraTrechos": {
     "nanos": 1796528236598805000,

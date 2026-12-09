@@ -97,6 +97,7 @@ impl FraTabela {
         self.fill_target(ui, &info, &data);
         self.fill_columns(ui, &info, &data);
         self.fill_preview(ui, &info);
+        self.fill_adjustments(ui, &info, &data);
         self.data.filling = false;
         self.data.info = Some(info);
         let keep = self.data.selected.clone();
@@ -467,6 +468,180 @@ impl FraTabela {
             self.show_column(ui, name);
         }
     }
+
+    /// As colunas calculadas e os filtros: os botões com quantos são, as listas (com o que cada
+    /// filtro tirou e os erros) e as colunas que dá para escolher.
+    fn fill_adjustments(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
+        let errors = info.get("derived_errors").cloned().unwrap_or(Value::Null);
+        let derived: Vec<String> = data
+            .derived
+            .iter()
+            .map(|d| match errors.get(d.column_name()).and_then(Value::as_str) {
+                Some(e) => format!("⚠ {} ({e})", d.text()),
+                None => d.text(),
+            })
+            .collect();
+        let filtered = info.get("filtered").cloned().unwrap_or(Value::Null);
+        let removed: Vec<u64> = filtered.get("removed").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect();
+        let filters: Vec<String> = data
+            .filters
+            .iter()
+            .enumerate()
+            .map(|(i, f)| match filtered.pointer(&format!("/errors/{i}")).and_then(Value::as_str) {
+                Some(e) => format!("⚠ {} ({e})", f.text()),
+                None => {
+                    let n = removed.get(i).copied().unwrap_or(0) as usize;
+                    format!("{}: tira {}", f.text(), store::plural(n, "linha", "linhas"))
+                }
+            })
+            .collect();
+        self.lbCalculadas.set_items(ui, &derived);
+        self.lbFiltros.set_items(ui, &filters);
+        let count = |n: usize| if n == 0 { String::new() } else { format!(" ({n})") };
+        self.btnCalculadas.set_text(ui, format!("Colunas calculadas{}", count(data.derived.len())));
+        self.btnFiltros.set_text(ui, format!("Filtros{}", count(data.filters.len())));
+        // O resumo ao lado dos botões.
+        let mut parts = Vec::new();
+        let failed = derived.iter().filter(|d| d.starts_with('⚠')).count() + filters.iter().filter(|f| f.starts_with('⚠')).count();
+        if !data.filters.is_empty() {
+            let before = filtered.get("before").and_then(Value::as_u64).unwrap_or(0);
+            let after = filtered.get("after").and_then(Value::as_u64).unwrap_or(before);
+            parts.push(format!(
+                "Os filtros tiram {} de {} linhas.",
+                tables::thousands(before.saturating_sub(after)),
+                tables::thousands(before)
+            ));
+        }
+        if failed > 0 {
+            parts.push(format!("⚠ {} com erro: veja a lista.", store::plural(failed, "item", "itens")));
+        }
+        if parts.is_empty() && data.derived.is_empty() {
+            parts.push("Tire o ano ou o dia da semana de uma data, faça uma conta com as colunas ou tire as linhas com ruído.".into());
+        }
+        self.lblAjustes.set_text(ui, parts.join(" "));
+        // As colunas: as datas primeiro na parte da data; todas nos filtros.
+        let columns = tables::columns(info);
+        let mut dates: Vec<String> = columns.iter().filter(|c| tables::kind_of(info, c) == "date").cloned().collect();
+        dates.extend(columns.iter().filter(|c| tables::kind_of(info, c) != "date").cloned());
+        let keep = chosen(ui, self.cbCalcColuna);
+        self.cbCalcColuna.set_items(ui, &dates);
+        self.cbCalcColuna.set_item_index(ui, dates.iter().position(|c| *c == keep).map_or(0, |i| i as i64));
+        let keep = chosen(ui, self.cbFiltroColuna);
+        self.cbFiltroColuna.set_items(ui, &columns);
+        self.cbFiltroColuna.set_item_index(ui, columns.iter().position(|c| *c == keep).map_or(0, |i| i as i64));
+    }
+
+    /// Abre um dos dois painéis (e fecha o outro); o segundo clique fecha.
+    fn toggle_panel(&mut self, ui: &mut Ui, filters: bool) {
+        let (open, other) = if filters { (self.pnlFiltros, self.pnlCalculadas) } else { (self.pnlCalculadas, self.pnlFiltros) };
+        let visible = open.visible(ui);
+        other.set_visible(ui, false);
+        open.set_visible(ui, !visible);
+    }
+
+    pub fn btnCalculadas_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.toggle_panel(ui, false);
+    }
+
+    pub fn btnFiltros_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
+        let _ = sender;
+        self.toggle_panel(ui, true);
+    }
+
+    /// A parte de uma data pede a coluna e a parte; a conta, o nome e a conta.
+    pub fn cbCalcTipo_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
+        let _ = (sender, value);
+        let formula = self.cbCalcTipo.item_index(ui) == 1;
+        self.cbCalcColuna.set_visible(ui, !formula);
+        self.cbCalcParte.set_visible(ui, !formula);
+        self.edtCalcNome.set_visible(ui, formula);
+        self.edtCalcConta.set_visible(ui, formula);
+    }
+
+    pub fn btnCalcAcrescentar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let derived = if self.cbCalcTipo.item_index(ui) == 1 {
+            let name = self.edtCalcNome.text(ui).trim().to_string();
+            let formula = self.edtCalcConta.text(ui).trim().to_string();
+            if name.is_empty() {
+                return Err("Dê um nome à coluna nova.".into());
+            }
+            if formula.is_empty() {
+                return Err("Escreva a conta (ex.: preco / area_m2).".into());
+            }
+            store::DerivedColumn { name, formula, ..Default::default() }
+        } else {
+            let column = chosen(ui, self.cbCalcColuna);
+            let part = usize::try_from(self.cbCalcParte.item_index(ui)).ok().and_then(|i| store::DATE_PARTS.get(i)).map(|(p, _, _)| p.to_string());
+            let (true, Some(part)) = (!column.is_empty(), part) else {
+                return Err("Escolha a coluna da data e a parte.".into());
+            };
+            store::DerivedColumn { column, part, ..Default::default() }
+        };
+        let name = derived.column_name();
+        let exists = self.data.info.as_ref().is_some_and(|info| tables::columns(info).contains(&name));
+        if exists || session::project().data.derived.iter().any(|d| d.column_name() == name) {
+            return Err(format!("A tabela já tem a coluna \"{name}\": escolha outro nome."));
+        }
+        self.change_data(ui, move |d| d.derived.push(derived))?;
+        self.edtCalcNome.set_text(ui, "");
+        self.edtCalcConta.set_text(ui, "");
+        Ok(())
+    }
+
+    pub fn btnCalcTirar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let Ok(index) = usize::try_from(self.lbCalculadas.item_index(ui)) else {
+            return Err("Escolha na lista a coluna calculada a tirar.".into());
+        };
+        self.change_data(ui, move |d| {
+            if index < d.derived.len() {
+                d.derived.remove(index);
+            }
+        })
+    }
+
+    /// "Está vazia" não tem valor.
+    pub fn cbFiltroCondicao_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {
+        let _ = (sender, value);
+        let empty = usize::try_from(self.cbFiltroCondicao.item_index(ui)).ok().and_then(|i| store::FILTER_OPS.get(i)).is_some_and(|(o, _)| *o == "empty");
+        self.edtFiltroValor.set_enabled(ui, !empty);
+    }
+
+    pub fn btnFiltroAcrescentar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let op = usize::try_from(self.cbFiltroCondicao.item_index(ui)).ok().and_then(|i| store::FILTER_OPS.get(i)).map_or("=", |(o, _)| o);
+        let filter = store::RowFilter {
+            column: chosen(ui, self.cbFiltroColuna),
+            op: op.to_string(),
+            value: if op == "empty" { String::new() } else { self.edtFiltroValor.text(ui).trim().to_string() },
+        };
+        filter.check()?;
+        if session::project().data.filters.contains(&filter) {
+            return Err("Esse filtro já está na lista.".into());
+        }
+        self.change_data(ui, move |d| d.filters.push(filter))?;
+        self.edtFiltroValor.set_text(ui, "");
+        Ok(())
+    }
+
+    pub fn btnFiltroTirar_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
+        let Ok(index) = usize::try_from(self.lbFiltros.item_index(ui)) else {
+            return Err("Escolha na lista o filtro a tirar.".into());
+        };
+        self.change_data(ui, move |d| {
+            if index < d.filters.len() {
+                d.filters.remove(index);
+            }
+        })
+    }
+}
+
+/// O item escolhido de uma lista (vazio: nenhum).
+fn chosen(ui: &Ui, combo: crate::generated::ComboBox) -> String {
+    usize::try_from(combo.item_index(ui)).ok().and_then(|i| combo.items(ui).into_iter().nth(i)).unwrap_or_default()
 }
 
 /// A faixa de uma coluna no resumo: o menor e o maior (e a média), ou os valores mais comuns.

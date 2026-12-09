@@ -67,6 +67,7 @@ Cada projeto gera um ONNX. Vários casos pedem um depois do outro.
 | Item | Situação | O que é |
 |---|---|---|
 | Tabela, Série no tempo e Padrões | feito | Três tarefas para dados de tabela (CSV, Excel, Parquet, SQLite): prever uma coluna, prever os próximos passos de cada série com a faixa, achar os grupos e as linhas fora do normal. A aba Dados, o Testar de cada uma, os datasets de tabela (Hugging Face, OpenML, Kaggle, bases conhecidas) e as ferramentas `inspect_table`, `predict_table` e `explain` no MCP. O plano e as decisões estão em [TABELAS.md](TABELAS.md). |
+| Colunas calculadas e filtros | feito | Na aba Dados: as partes de uma data (ano, mês, dia, dia da semana...) e as contas com as colunas viram colunas novas, que a previsão calcula sozinha numa tabela nova; os filtros tiram do treino as linhas com ruído ou erradas. Também no MCP (`update_project`). |
 | Outros bancos | a fazer | DuckDB, PostgreSQL e MySQL pelo mesmo caminho do SQLite (pedem bibliotecas a mais e o usuário e a senha guardados como as chaves de acesso). |
 
 ## 6. Casos discutidos

@@ -77,11 +77,19 @@
     "fraOpcao.dlgPastaOpcao_select": 2,
     "fraOpcao.edtValor_change": 2,
     "fraOpcao.nbValor_change": 2,
+    "fraTabela.btnCalcAcrescentar_click": 2,
+    "fraTabela.btnCalcTirar_click": 1,
+    "fraTabela.btnCalculadas_click": 1,
+    "fraTabela.btnFiltroAcrescentar_click": 2,
+    "fraTabela.btnFiltroTirar_click": 1,
+    "fraTabela.btnFiltros_click": 1,
     "fraTabela.btnFormatoData_click": 2,
     "fraTabela.btnTabelaLer_click": 1,
     "fraTabela.cbAlvo_change": 2,
+    "fraTabela.cbCalcTipo_change": 1,
     "fraTabela.cbColunaSerie_change": 1,
     "fraTabela.cbDataSerie_change": 1,
+    "fraTabela.cbFiltroCondicao_change": 1,
     "fraTabela.cbTipoColuna_change": 1,
     "fraTabela.cdsColunas_after_scroll": 1,
     "fraTabela.chkUsarColuna_change": 1,
@@ -98,7 +106,7 @@
     "fraTesteTabela.btnTesteValidacao_click": 3,
     "fraTesteTabela.cbSerieTeste_change": 1,
     "fraTesteTabela.dlgSalvarPrevisoes_select": 1,
-    "fraTesteTabela.dlgTesteTabela_select": 1,
+    "fraTesteTabela.dlgTesteTabela_select": 2,
     "fraTrechos.btnTreAdicionar_click": 1,
     "fraTrechos.btnTreApagar_click": 2,
     "fraTrechos.btnTreAvancar_click": 1,
@@ -279,11 +287,19 @@
         "fraOpcao/dlgPastaOpcao.on_select": "dlgPastaOpcao_select",
         "fraOpcao/edtValor.on_change": "edtValor_change",
         "fraOpcao/nbValor.on_change": "nbValor_change",
+        "fraTabela/btnCalcAcrescentar.on_click": "btnCalcAcrescentar_click",
+        "fraTabela/btnCalcTirar.on_click": "btnCalcTirar_click",
+        "fraTabela/btnCalculadas.on_click": "btnCalculadas_click",
+        "fraTabela/btnFiltroAcrescentar.on_click": "btnFiltroAcrescentar_click",
+        "fraTabela/btnFiltroTirar.on_click": "btnFiltroTirar_click",
+        "fraTabela/btnFiltros.on_click": "btnFiltros_click",
         "fraTabela/btnFormatoData.on_click": "btnFormatoData_click",
         "fraTabela/btnTabelaLer.on_click": "btnTabelaLer_click",
         "fraTabela/cbAlvo.on_change": "cbAlvo_change",
+        "fraTabela/cbCalcTipo.on_change": "cbCalcTipo_change",
         "fraTabela/cbColunaSerie.on_change": "cbColunaSerie_change",
         "fraTabela/cbDataSerie.on_change": "cbDataSerie_change",
+        "fraTabela/cbFiltroCondicao.on_change": "cbFiltroCondicao_change",
         "fraTabela/cbTipoColuna.on_change": "cbTipoColuna_change",
         "fraTabela/cdsColunas.after_scroll": "cdsColunas_after_scroll",
         "fraTabela/chkUsarColuna.on_change": "chkUsarColuna_change",
@@ -709,6 +725,30 @@
           "hash": "v2:8293b72aab16e057",
           "seen": 2
         },
+        "fraTabela.btnCalcAcrescentar_click": {
+          "hash": "v2:407ad8b8f3b5049a",
+          "seen": 2
+        },
+        "fraTabela.btnCalcTirar_click": {
+          "hash": "v2:a5d7f3cbbbf8693b",
+          "seen": 1
+        },
+        "fraTabela.btnCalculadas_click": {
+          "hash": "v2:b6d34bb017addeae",
+          "seen": 1
+        },
+        "fraTabela.btnFiltroAcrescentar_click": {
+          "hash": "v2:bd320a7876fdd427",
+          "seen": 2
+        },
+        "fraTabela.btnFiltroTirar_click": {
+          "hash": "v2:cdeee201829e1def",
+          "seen": 1
+        },
+        "fraTabela.btnFiltros_click": {
+          "hash": "v2:b42fa70812fa7c6b",
+          "seen": 1
+        },
         "fraTabela.btnFormatoData_click": {
           "hash": "v2:3a5622869fc52da3",
           "seen": 2
@@ -721,12 +761,20 @@
           "hash": "v2:4ac62373ab2c8226",
           "seen": 2
         },
+        "fraTabela.cbCalcTipo_change": {
+          "hash": "v2:e0f625f03280da33",
+          "seen": 1
+        },
         "fraTabela.cbColunaSerie_change": {
           "hash": "v2:58c4c63903a503e0",
           "seen": 1
         },
         "fraTabela.cbDataSerie_change": {
           "hash": "v2:90c6b87f244d2979",
+          "seen": 1
+        },
+        "fraTabela.cbFiltroCondicao_change": {
+          "hash": "v2:38752f592b28a2bd",
           "seen": 1
         },
         "fraTabela.cbTipoColuna_change": {
@@ -794,8 +842,8 @@
           "seen": 1
         },
         "fraTesteTabela.dlgTesteTabela_select": {
-          "hash": "v2:ffe62d5a31e58ba6",
-          "seen": 1
+          "hash": "v2:42da9a2162ac6a46",
+          "seen": 2
         },
         "fraTrechos.btnTreAdicionar_click": {
           "hash": "v2:4b22ea0e892613dd",
@@ -1164,6 +1212,9 @@
     "btnBaixarCancelar",
     "btnBaixarOk",
     "btnBuscar",
+    "btnCalcAcrescentar",
+    "btnCalcTirar",
+    "btnCalculadas",
     "btnCamAnalisar",
     "btnCamConfirmar",
     "btnCamDescartar",
@@ -1191,6 +1242,9 @@
     "btnEscolherTeste",
     "btnEsqueleto",
     "btnExcluir",
+    "btnFiltroAcrescentar",
+    "btnFiltroTirar",
+    "btnFiltros",
     "btnFormatoData",
     "btnImagens",
     "btnImportarCancelar",
@@ -1253,6 +1307,9 @@
     "cbAcelerador",
     "cbAlvo",
     "cbCadeia",
+    "cbCalcColuna",
+    "cbCalcParte",
+    "cbCalcTipo",
     "cbCategoriaDestino",
     "cbCategoriaVideo",
     "cbColunaSerie",
@@ -1262,6 +1319,8 @@
     "cbEconomia",
     "cbEspelhar",
     "cbFiltro",
+    "cbFiltroColuna",
+    "cbFiltroCondicao",
     "cbMemoria",
     "cbMetricaComp",
     "cbModelo",
@@ -1322,6 +1381,8 @@
     "edtAngulos",
     "edtAnotacoes",
     "edtBusca",
+    "edtCalcConta",
+    "edtCalcNome",
     "edtCamCadeia",
     "edtCamClasses",
     "edtCamFonte",
@@ -1336,6 +1397,7 @@
     "edtClasses",
     "edtCores",
     "edtEsqueleto",
+    "edtFiltroValor",
     "edtFormatoData",
     "edtImagens",
     "edtNome",
@@ -1414,8 +1476,10 @@
     "imgPrevia6",
     "imgPreviaTeste",
     "lbCaixas",
+    "lbCalculadas",
     "lbCamAlertas",
     "lbClasses",
+    "lbFiltros",
     "lbPontos",
     "lbTreTrechos",
     "lbTreVideos",
@@ -1427,6 +1491,7 @@
     "lblAjudaMenosTitulo",
     "lblAjudaTexto",
     "lblAjudaTitulo",
+    "lblAjustes",
     "lblAlinhar",
     "lblAlvo",
     "lblAmbiente",
@@ -1445,6 +1510,7 @@
     "lblCadeia",
     "lblCaixa",
     "lblCaixasTitulo",
+    "lblCalcDica",
     "lblCamAlerta",
     "lblCamAlertaDetalhe",
     "lblCamAlertas",
@@ -1503,6 +1569,8 @@
     "lblEtapa",
     "lblExplica",
     "lblFiltro",
+    "lblFiltroDica",
+    "lblFiltroTira",
     "lblFiltrosAjuda",
     "lblFormatoData",
     "lblFormatoDica",
@@ -1623,6 +1691,7 @@
     "lyAjTaxa",
     "lyAjTipo",
     "lyAjValidar",
+    "lyAjustes",
     "lyAmpliada",
     "lyAngulos",
     "lyAnotacoes",
@@ -1642,6 +1711,9 @@
     "lyBusca",
     "lyCabecalho",
     "lyCadeia",
+    "lyCalcBotoes",
+    "lyCalcLista",
+    "lyCalcNovo",
     "lyCamAviso",
     "lyCamFonte",
     "lyCamRegra",
@@ -1678,6 +1750,9 @@
     "lyEspelhar",
     "lyEsqueleto",
     "lyEsquerda",
+    "lyFiltroBotoes",
+    "lyFiltroLista",
+    "lyFiltroNovo",
     "lyFiltros",
     "lyFolha",
     "lyFormatoData",
@@ -1810,6 +1885,7 @@
     "pnlAmbiente",
     "pnlAnotarLado",
     "pnlAvisoAjuda",
+    "pnlCalculadas",
     "pnlCamFoto",
     "pnlCard",
     "pnlCartao",

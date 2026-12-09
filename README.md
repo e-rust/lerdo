@@ -56,6 +56,23 @@ ganha o formato escrito na coluna (`aaaammdd`, `dd-mmm-aa`).
 
 ![Dados: as colunas, o tipo de cada uma e o gráfico da coluna](docs/images/dados.webp)
 
+**Colunas calculadas**: colunas novas feitas das outras, no fim da tabela. As partes de uma data
+(ano, trimestre, mês, semana do ano, dia, dia da semana, fim de semana, hora) viram
+`quando_ano`, `quando_dia_semana`...; uma conta usa os nomes das colunas (`preco / area_m2`,
+`log(renda)`, `[valor total] - desconto`, e `fim - inicio` dá os dias entre duas datas). Elas entram
+no treino como as outras, e o Testar numa tabela nova as calcula sozinho. Uma conta que usa a
+coluna a prever ganha um aviso (ela entregaria a resposta).
+
+![Dados: as colunas calculadas da data](docs/images/dados-calculadas.webp)
+
+**Filtros**: tiram do treino as linhas com ruído ou com dados errados. Cada filtro tira as linhas
+em que a coluna é `=`, `≠`, `<`, `≤`, `>`, `≥` um valor, `contém` um texto ou `está vazia`; um
+número compara como número, uma data como data. A lista diz quantas linhas cada um tira. Os
+filtros valem no treino e no Testar na tabela do projeto; numa tabela nova, todas as linhas
+recebem a previsão.
+
+![Dados: os filtros e quantas linhas cada um tira](docs/images/dados-filtros.webp)
+
 **4. Galeria**: as imagens do projeto, com as caixas da anotação.
 
 ![Galeria: as imagens do projeto com as caixas](docs/images/galeria.webp)
@@ -421,7 +438,7 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | Ferramenta | O que faz |
 |---|---|
 | `list_projects`, `get_project` | Os projetos e os dados de cada um (a conferência das imagens) |
-| `create_project`, `update_project` | Cria um projeto de qualquer tarefa e muda o nome, os dados, a pasta do ONNX, os parâmetros, as opções avançadas e as cópias |
+| `create_project`, `update_project` | Cria um projeto de qualquer tarefa e muda o nome, os dados, a pasta do ONNX, os parâmetros, as opções avançadas e as cópias; nas tabelas, também os tipos, as colunas fora do treino, o formato das datas, as colunas calculadas e os filtros |
 | `list_options` | As opções avançadas da tarefa do projeto, com o padrão, o valor atual, a faixa, a dica e o que muda ao subir ou baixar cada uma |
 | `field_help` | O texto do modo de ajuda dos outros campos (Treino, Cópias, Testar, Projeto, Novo projeto, Ambiente, Anotar, Importar vídeos): o que cada um é e o que muda ao subir ou baixar |
 | `list_runs` | Os treinos de um projeto, com o resultado e os ms por imagem |
@@ -433,7 +450,7 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | `suggest_annotations` | Caixas, contornos ou pontos sugeridos (o modelo do projeto, OWLv2, Grounding DINO, SAM 3, Qwen3-VL, ViTPose, MediaPipe), sem gravar: o agente confere e grava com `set_annotations`. As perguntas em inglês de cada classe mudam em `edit_classes` (`prompts`) |
 | `measure_suggestions` | Mede uma ou mais fontes nas imagens já anotadas: precisão, recall e F1 no limiar das opções, o melhor limiar e o recall sem olhar a classe |
 | `import_videos` | Tira imagens de vídeos para o projeto, como o **Importar vídeos...** da Galeria (o intervalo, o lado maior e a categoria) |
-| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas e se os dados servem para a tarefa |
+| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas, se os dados servem para a tarefa e quantas linhas cada filtro tira |
 | `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; `save` grava o CSV |
 | `explain` | O que o modelo de tabela aprendeu: o peso de cada coluna, as métricas, o erro da série ou o que cada grupo tem de diferente e o normal de cada coluna |
 | `search_datasets` | Procura datasets prontos (Hugging Face, OpenML nas tarefas de tabela, bases conhecidas e, com a chave, Roboflow Universe e Kaggle) pelo texto e pela tarefa, com a licença e se pode usar comercialmente (`commercial`: yes, conditions, no, unknown); `download_id` é o que passar ao `download_dataset` |
@@ -504,6 +521,8 @@ Com o ONNX em FP16 ou INT8, a entrada e a saída continuam em float32.
 Os ONNX de **tabela** recebem **uma entrada por coluna**, com o nome dela (`[N, 1]`: texto nas
 categorias, float32 nos números) e fazem o preparo por dentro (os vazios, as categorias, a
 escala): passe as colunas como estão na tabela. O `.json` ao lado diz as colunas e as métricas.
+As colunas calculadas são entradas como as outras: o `derived` do `.json` diz como calcular cada
+uma (a parte da data ou a conta), para quem usa o ONNX fora do Lerdo.
 
 | Tarefa | Saída do ONNX |
 |---|---|

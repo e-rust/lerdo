@@ -109,6 +109,251 @@
         ]
       },
       {
+        "class": "Layout",
+        "name": "lyAjustes",
+        "height": 36,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnCalculadas",
+            "text": "Colunas calculadas",
+            "width": 190,
+            "align": "left",
+            "margins": [0, 2, 8, 2],
+            "hint": "Novas colunas feitas das outras: o ano, o mês, o dia ou o dia da semana de uma data, ou uma conta (preco / area_m2).",
+            "on_click": "btnCalculadas_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnFiltros",
+            "text": "Filtros",
+            "width": 150,
+            "align": "left",
+            "margins": [0, 2, 12, 2],
+            "hint": "Tire do treino as linhas com ruído ou com dados errados (um preço negativo, uma loja de teste, as linhas vazias).",
+            "on_click": "btnFiltros_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblAjustes",
+            "wrap": true,
+            "align": "client",
+            "style": "muted"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCalculadas",
+        "height": 176,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "padding": 8,
+        "visible": false,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyCalcNovo",
+            "height": 36,
+            "align": "top",
+            "children": [
+              {
+                "class": "ComboBox",
+                "name": "cbCalcTipo",
+                "items": "Parte de uma data;Conta com as colunas",
+                "item_index": 0,
+                "on_change": "cbCalcTipo_change",
+                "width": 190,
+                "align": "left",
+                "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbCalcColuna",
+                "width": 200,
+                "align": "left",
+                "margins": [0, 3, 8, 3],
+                "hint": "A coluna da data (se ela não foi lida como data, diga o formato no painel da coluna)."
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbCalcParte",
+                "items": "Ano;Trimestre;Mês;Semana do ano;Dia;Dia da semana;Fim de semana (sim ou não);Hora",
+                "item_index": 0,
+                "width": 220,
+                "align": "left",
+                "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "Edit",
+                "name": "edtCalcNome",
+                "placeholder": "Nome da coluna nova",
+                "width": 170,
+                "align": "left",
+                "margins": [0, 3, 8, 3],
+                "visible": false
+              },
+              {
+                "class": "Button",
+                "name": "btnCalcAcrescentar",
+                "text": "Acrescentar",
+                "width": 110,
+                "align": "right",
+                "margins": [8, 3, 0, 3],
+                "on_click": "btnCalcAcrescentar_click"
+              },
+              {
+                "class": "Edit",
+                "name": "edtCalcConta",
+                "placeholder": "A conta. Ex.: preco / area_m2",
+                "align": "client",
+                "margins": [0, 3],
+                "visible": false,
+                "hint": "Com os nomes das colunas: + - * / // % **, parênteses e abs, log, log10, exp, sqrt, round, min, max. Um nome com espaço vai entre colchetes: [valor total]. Duas datas subtraídas dão os dias entre elas."
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblCalcDica",
+            "text": "A coluna nova entra no fim da tabela e no treino como as outras; na previsão de outra tabela, o Lerdo a calcula sozinho.",
+            "wrap": true,
+            "height": 34,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyCalcLista",
+            "align": "client",
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyCalcBotoes",
+                "width": 118,
+                "align": "right",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnCalcTirar",
+                    "text": "Tirar",
+                    "align": "top",
+                    "margins": [8, 0, 0, 0],
+                    "hint": "Tira a coluna calculada escolhida na lista.",
+                    "on_click": "btnCalcTirar_click"
+                  }
+                ]
+              },
+              {
+                "class": "ListBox",
+                "name": "lbCalculadas",
+                "align": "client"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlFiltros",
+        "height": 176,
+        "align": "top",
+        "margins": [0, 0, 0, 8],
+        "padding": 8,
+        "visible": false,
+        "children": [
+          {
+            "class": "Layout",
+            "name": "lyFiltroNovo",
+            "height": 36,
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblFiltroTira",
+                "text": "Tirar as linhas em que",
+                "width": 150,
+                "align": "left"
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbFiltroColuna",
+                "width": 200,
+                "align": "left",
+                "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "ComboBox",
+                "name": "cbFiltroCondicao",
+                "items": "=;≠;<;≤;>;≥;contém;está vazia",
+                "item_index": 0,
+                "on_change": "cbFiltroCondicao_change",
+                "width": 120,
+                "align": "left",
+                "margins": [0, 3, 8, 3]
+              },
+              {
+                "class": "Button",
+                "name": "btnFiltroAcrescentar",
+                "text": "Acrescentar",
+                "width": 110,
+                "align": "right",
+                "margins": [8, 3, 0, 3],
+                "on_click": "btnFiltroAcrescentar_click"
+              },
+              {
+                "class": "Edit",
+                "name": "edtFiltroValor",
+                "placeholder": "O valor. Ex.: 0, teste, 31/12/2020",
+                "align": "client",
+                "margins": [0, 3],
+                "hint": "Um número compara como número (aceita a vírgula), uma data como data, o resto como texto. ≠ deixa só as linhas com esse valor."
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblFiltroDica",
+            "text": "Uma linha sai do treino se algum filtro a pegar. Na previsão de outra tabela, os filtros não valem: todas as linhas recebem a previsão.",
+            "wrap": true,
+            "height": 34,
+            "align": "top",
+            "style": "muted"
+          },
+          {
+            "class": "Layout",
+            "name": "lyFiltroLista",
+            "align": "client",
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyFiltroBotoes",
+                "width": 118,
+                "align": "right",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnFiltroTirar",
+                    "text": "Tirar",
+                    "align": "top",
+                    "margins": [8, 0, 0, 0],
+                    "hint": "Tira o filtro escolhido na lista.",
+                    "on_click": "btnFiltroTirar_click"
+                  }
+                ]
+              },
+              {
+                "class": "ListBox",
+                "name": "lbFiltros",
+                "align": "client"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "class": "Label",
         "name": "lblTabelaAvisos",
         "wrap": true,

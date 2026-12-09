@@ -337,3 +337,32 @@ Os testes do treinador ficam em `trainer/tests` e rodam com o Python do ambiente
 
 Cada etapa termina com os testes passando e um commit. Os prints e a release só saem na etapa 12,
 com tudo pronto.
+
+## Depois da 0.8.0: colunas calculadas e filtros (**feito**)
+
+Os pedidos: tirar o ano, o mês, o dia e o dia da semana de uma data para outra coluna, e tirar do
+treino as linhas com ruído ou com dados errados.
+
+- **Onde ficam**: no projeto, junto com o arquivo da tabela (`data.derived` e `data.filters`), e
+  vão na `source` do job. O `tabdata.read_table` aplica os dois logo depois de ler (e do formato
+  das datas): a aba Dados, o treino e o Testar na tabela do projeto veem a mesma tabela, e as
+  linhas da validação continuam batendo com o Testar.
+- **Colunas calculadas** (vêm no fim da tabela, com o tipo descoberto como as outras):
+  - as partes de uma data: ano, trimestre, mês, semana do ano, dia, dia da semana (segunda,
+    terça...), fim de semana (sim ou não) e hora. O nome é `<coluna>_ano`, `<coluna>_mes`...;
+  - uma conta com as colunas: `preco / area_m2`, `[valor total] - desconto`, `log(renda)`,
+    `data_fim - data_inicio` (os dias entre duas datas). Aceita `+ - * / // % **`, os parênteses e
+    `abs`, `log`, `log10`, `exp`, `sqrt`, `round`, `min`, `max`; um nome com espaço vai entre
+    colchetes. A conta é lida pelo `ast` do Python, sem `eval`.
+- **Filtros**: cada um tira as linhas em que a coluna `=`, `≠`, `<`, `≤`, `>`, `≥` um valor,
+  `contém` um texto ou `está vazia`. Um número compara como número (aceita a vírgula), uma data como
+  data, o resto como texto. Uma linha sai se algum filtro a pegar. A aba Dados diz quantas linhas
+  cada filtro tira.
+- **Na previsão**: as colunas calculadas que o modelo usa vão no `.json` do ONNX (`derived`), e o
+  `predict` as calcula numa tabela nova. O ONNX recebe a coluna calculada como uma entrada qualquer:
+  o `.json` diz como calcular quem for usar o ONNX fora do Lerdo. Os filtros não valem para outra
+  tabela (prever todas as linhas é o esperado).
+- **Na tela**: dois botões na aba Dados, **Colunas calculadas...** e **Filtros...**, abrem um diálogo
+  com a lista e o que acrescentar. Cada mudança grava o projeto e lê a tabela de novo.
+- **No MCP**: o `update_project` recebe `derived` e `filters`; o `inspect_table` mostra o que os
+  filtros tiraram.

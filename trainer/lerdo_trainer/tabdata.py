@@ -83,9 +83,269 @@ def read_table(source: dict, max_rows: int | None = None) -> pd.DataFrame:
     for col, fmt in (source.get("date_formats") or {}).items():
         if col in df.columns and str(fmt).strip():
             df[col], failed[col] = parse_date(df[col], str(fmt))
+    date_failed = {c: (n, source["date_formats"][c]) for c, n in failed.items() if n}
+    # As colunas calculadas e os filtros do projeto (a aba Dados não para num erro: ela o mostra).
+    strict = bool(source.get("strict", True))
+    derived_errors = add_derived(df, source.get("derived") or [], strict=strict)
+    df, filtered = apply_filters(df, source.get("filters") or [], strict=strict)
     # Os valores fora do formato, para o aviso da aba Dados.
-    df.attrs["date_failed"] = {c: (n, source["date_formats"][c]) for c, n in failed.items() if n}
+    df.attrs["date_failed"] = date_failed
+    df.attrs["derived_errors"] = derived_errors
+    df.attrs["filtered"] = filtered
     return df
+
+
+# ---------------------------------------------------------------- colunas calculadas
+
+# As partes de uma data: o nome da parte (o do projeto) e o fim do nome da coluna nova.
+DATE_PARTS = {
+    "year": "ano", "quarter": "trimestre", "month": "mes", "week": "semana", "day": "dia",
+    "weekday": "dia_semana", "weekend": "fim_de_semana", "hour": "hora",
+}
+WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def derived_name(spec: dict) -> str:
+    """O nome da coluna calculada: o dado, ou `<coluna>_<parte>` numa parte de data."""
+    name = str(spec.get("name") or "").strip()
+    if name:
+        return name
+    if spec.get("part"):
+        return f"{spec.get('column', '')}_{DATE_PARTS.get(spec['part'], spec['part'])}"
+    return str(spec.get("formula") or "").strip()
+
+
+def add_derived(df: pd.DataFrame, derived: list[dict], strict: bool = True) -> dict[str, str]:
+    """Acrescenta as colunas calculadas no fim de `df` (na ordem: uma pode usar a anterior).
+
+    Devolve o erro de cada uma que não deu (com `strict`, o primeiro erro sobe como ValueError).
+    Uma coluna que já existe com o mesmo nome fica como está (a tabela já veio calculada).
+    """
+    errors: dict[str, str] = {}
+    for spec in derived:
+        name = derived_name(spec)
+        if not name or name in df.columns:
+            continue
+        try:
+            df[name] = _derived_values(df, spec)
+        except (ValueError, KeyError, TypeError, ZeroDivisionError, SyntaxError) as e:
+            message = str(e) if not isinstance(e, SyntaxError) else f"a conta não está bem escrita ({e.msg})"
+            if strict:
+                raise ValueError(f"A coluna calculada \"{name}\": {message}") from e
+            errors[name] = message
+    return errors
+
+
+def _derived_values(df: pd.DataFrame, spec: dict) -> pd.Series:
+    part = spec.get("part")
+    if part:
+        column = spec.get("column", "")
+        if column not in df.columns:
+            raise ValueError(f"a tabela não tem a coluna \"{column}\"")
+        if part not in DATE_PARTS:
+            raise ValueError(f"não conheço a parte \"{part}\" de uma data")
+        d = to_date(df[column])
+        if d.notna().sum() == 0:
+            raise ValueError(f"nenhum valor de \"{column}\" virou data (diga o formato da data no painel da coluna)")
+        # Inteiros com vazio (Int64): a prévia mostra "5", e não "5.0".
+        if part == "year":
+            return d.dt.year.astype("Int64")
+        if part == "quarter":
+            return d.dt.quarter.astype("Int64")
+        if part == "month":
+            return d.dt.month.astype("Int64")
+        if part == "week":
+            return d.dt.isocalendar().week.astype("Int64")
+        if part == "day":
+            return d.dt.day.astype("Int64")
+        if part == "hour":
+            return d.dt.hour.astype("Int64")
+        day = d.dt.day_of_week
+        if part == "weekday":
+            return day.map(lambda i: WEEKDAYS[int(i)] if pd.notna(i) else EMPTY).astype(object)
+        return day.map(lambda i: ("sim" if int(i) >= 5 else "não") if pd.notna(i) else EMPTY).astype(object)
+    formula = str(spec.get("formula") or "").strip()
+    if not formula:
+        raise ValueError("escreva a conta (ex.: preco / area_m2)")
+    return evaluate(df, formula)
+
+
+# A conta: o `ast` do Python com só o que a tela promete (sem eval).
+_FUNCTIONS = {
+    "abs": lambda a: np.abs(a), "log": lambda a: np.log(a), "log10": lambda a: np.log10(a),
+    "exp": lambda a: np.exp(a), "sqrt": lambda a: np.sqrt(a), "round": lambda a, n=0: np.round(a, int(n)),
+    "min": lambda a, b: np.fmin(a, b), "max": lambda a, b: np.fmax(a, b),
+}
+
+
+def evaluate(df: pd.DataFrame, formula: str) -> pd.Series:
+    """Uma conta com as colunas: `preco / area_m2`, `[valor total] * 2`, `data_fim - data_inicio` (dias)."""
+    import ast
+
+    names: dict[str, str] = {}
+
+    def bracket(m: re.Match) -> str:
+        key = f"__c{len(names)}__"
+        names[key] = m.group(1).strip()
+        return key
+
+    text = re.sub(r"\[([^\]]+)\]", bracket, formula)
+    tree = ast.parse(text, mode="eval")
+    columns = {ascii_name(c): c for c in df.columns}
+
+    def column(name: str):
+        real = names.get(name, name)
+        if real not in df.columns:
+            real = columns.get(ascii_name(real), real)
+        if real not in df.columns:
+            raise ValueError(f"a tabela não tem a coluna \"{real}\" (um nome com espaço vai entre colchetes: [valor total])")
+        s = df[real]
+        if pd.api.types.is_datetime64_any_dtype(s):
+            return s
+        n = to_number(s)
+        if n.notna().sum() == 0 and s.notna().any():
+            d = to_date(s)
+            if d.notna().mean() >= 0.75:
+                return d
+            raise ValueError(f"\"{real}\" não é uma coluna de números")
+        return n
+
+    def is_date(v) -> bool:
+        return isinstance(v, pd.Series) and pd.api.types.is_datetime64_any_dtype(v)
+
+    def walk(node):
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            return column(node.id)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            v = walk(node.operand)
+            return -v if isinstance(node.op, ast.USub) else v
+        if isinstance(node, ast.BinOp):
+            a, b = walk(node.left), walk(node.right)
+            if is_date(a) or is_date(b):
+                if isinstance(node.op, ast.Sub) and is_date(a) and is_date(b):
+                    return (a - b).dt.total_seconds() / 86400.0
+                raise ValueError("com datas, a conta só subtrai uma da outra (dá os dias entre elas)")
+            ops = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply, ast.Div: np.divide,
+                   ast.FloorDiv: np.floor_divide, ast.Mod: np.mod, ast.Pow: np.power}
+            op = ops.get(type(node.op))
+            if op is None:
+                raise ValueError("a conta só aceita + - * / // % **")
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                return op(a, b)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCTIONS and not node.keywords:
+            args = [walk(a) for a in node.args]
+            if any(is_date(a) for a in args):
+                raise ValueError(f"{node.func.id}() é para números")
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                return _FUNCTIONS[node.func.id](*args)
+        raise ValueError("a conta só aceita colunas, números, + - * / // % **, parênteses e "
+                         + ", ".join(f"{f}()" for f in _FUNCTIONS))
+
+    value = walk(tree)
+    if not isinstance(value, pd.Series):
+        raise ValueError("a conta não usa nenhuma coluna")
+    out = pd.Series(np.asarray(value, dtype=float), index=df.index)
+    return out.replace([np.inf, -np.inf], np.nan)
+
+
+def filter_note(df: pd.DataFrame) -> str | None:
+    """A frase do registro do treino: quantas linhas os filtros tiraram."""
+    f = df.attrs.get("filtered") or {}
+    removed = int(f.get("before", 0)) - int(f.get("after", 0))
+    if not f.get("removed"):
+        return None
+    return f"Os filtros tiraram {removed} de {f.get('before', 0)} linhas"
+
+
+def read_for_model(source: dict, meta: dict) -> pd.DataFrame:
+    """Uma tabela para o ONNX: a lida, com as colunas calculadas que o modelo pede (as do `.json`)."""
+    df = read_table(source)
+    add_derived(df, meta.get("derived") or [], strict=False)
+    return df
+
+
+# ---------------------------------------------------------------- filtros
+
+FILTER_OPS = ("=", "!=", "<", "<=", ">", ">=", "contains", "empty")
+
+
+def apply_filters(df: pd.DataFrame, filters: list[dict], strict: bool = True) -> tuple[pd.DataFrame, dict]:
+    """Tira as linhas que algum filtro pega. Devolve a tabela e o resumo para a aba Dados:
+    `{"before": n, "after": m, "removed": [por filtro], "errors": {índice: erro}}`."""
+    info: dict = {"before": int(len(df)), "after": int(len(df)), "removed": [], "errors": {}}
+    if not filters:
+        return df, info
+    out = pd.Series(False, index=df.index)
+    for i, f in enumerate(filters):
+        try:
+            hit = filter_mask(df, f)
+        except ValueError as e:
+            if strict:
+                raise ValueError(f"O filtro {i + 1}: {e}") from e
+            info["errors"][str(i)] = str(e)
+            info["removed"].append(0)
+            continue
+        info["removed"].append(int(hit.sum()))
+        out |= hit
+    kept = df[~out].reset_index(drop=True)
+    info["after"] = int(len(kept))
+    return kept, info
+
+
+def filter_mask(df: pd.DataFrame, f: dict) -> pd.Series:
+    """As linhas que o filtro tira."""
+    column, op, value = f.get("column", ""), f.get("op", "="), str(f.get("value", "")).strip()
+    if column not in df.columns:
+        raise ValueError(f"a tabela não tem a coluna \"{column}\"")
+    if op not in FILTER_OPS:
+        raise ValueError(f"não conheço a condição \"{op}\"")
+    s = df[column]
+    empty = s.isna() | (s.astype("string").str.strip() == "").fillna(True)
+    if op == "empty":
+        return empty.astype(bool)
+    if op == "contains":
+        if not value:
+            raise ValueError("escreva o texto que a coluna contém")
+        return s.astype("string").str.contains(value, case=False, regex=False).fillna(False).astype(bool)
+    if value == "" and op in ("=", "!="):
+        # "= (vazio)" é o mesmo que está vazia; "≠ (vazio)" tira as que têm valor.
+        return (empty if op == "=" else ~empty).astype(bool)
+    left, right = _comparable(s, value)
+    if op in ("=", "!="):
+        hit = left == right
+        if op == "!=":
+            hit = ~hit & ~empty  # a vazia não é "diferente": tire-a com "está vazia"
+        return hit.fillna(False).astype(bool)
+    if isinstance(right, str):
+        raise ValueError(f"\"{column}\" não é número nem data: use = , ≠ ou contém")
+    ops = {"<": left < right, "<=": left <= right, ">": left > right, ">=": left >= right}
+    return ops[op].fillna(False).astype(bool)
+
+
+def _comparable(s: pd.Series, value: str):
+    """A coluna e o valor no mesmo tipo: data, número ou texto."""
+    if pd.api.types.is_datetime64_any_dtype(s):
+        d = to_date(pd.Series([value]))[0]
+        if pd.isna(d):
+            raise ValueError(f"\"{value}\" não é uma data (ex.: 31/12/2024)")
+        return s, d
+    number = to_number(pd.Series([value]))[0]
+    n = to_number(s)
+    filled = s.notna() & (s.astype("string").str.strip() != "").fillna(False)
+    if pd.notna(number) and filled.any() and n[filled].notna().mean() >= 0.9:
+        return n, float(number)
+    # Uma data escrita como texto (a coluna ainda não foi lida como data).
+    if re.search(r"\d[/.-]\d", value) and filled.any():
+        d = to_date(s)
+        if d[filled].notna().mean() >= 0.75:
+            day = to_date(pd.Series([value]))[0]
+            if pd.notna(day):
+                return d, day
+    return s.astype("string").str.strip(), value
 
 
 # ---------------------------------------------------------------- o formato da data
@@ -323,7 +583,8 @@ def to_number(s: pd.Series) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         return s.astype(float)
     text = s.astype("string").str.strip()
-    plain = pd.to_numeric(text, errors="coerce")
+    # Float desde o começo: um "20" (inteiro) e um "10,5" na mesma coluna não brigam pelo tipo.
+    plain = pd.to_numeric(text, errors="coerce").astype("Float64")
     comma = text.str.contains(",", regex=False, na=False)
     if comma.any():
         br = text.where(comma).str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
@@ -449,6 +710,28 @@ def warnings(df: pd.DataFrame, kinds: dict[str, str], target: str | None = None)
                         "message": f"\"{col}\" tem o mesmo valor em todas as linhas e não ajuda o modelo."})
     if target and target in df.columns:
         out.extend(_target_warnings(df, kinds, target))
+    return out
+
+
+def formula_columns(formula: str) -> set[str]:
+    """Os nomes que uma conta usa (os entre colchetes e os soltos), para o aviso de vazamento."""
+    names = {m.strip() for m in re.findall(r"\[([^\]]+)\]", formula)}
+    names |= set(re.findall(r"[^\W\d][\w]*", re.sub(r"\[[^\]]+\]", " ", formula)))
+    return names
+
+
+def derived_warnings(derived: list[dict], target: str | None) -> list[dict]:
+    """Uma conta que usa a coluna a prever entrega a resposta ao modelo."""
+    out = []
+    if not target:
+        return out
+    for d in derived:
+        if d.get("formula") and (target in formula_columns(d["formula"])
+                                 or ascii_name(target) in formula_columns(d["formula"])):
+            name = derived_name(d)
+            out.append({"code": "derived_leak", "column": name,
+                        "message": f"\"{name}\" usa \"{target}\", a coluna a prever: ela entrega a resposta "
+                                   f"e não existe na hora de prever. Tire-a ou tire-a do treino."})
     return out
 
 
@@ -596,7 +879,8 @@ def inspect(job: dict) -> dict:
             return info  # a tela pede a tabela antes de ler
     if kind == "excel":
         info["sheets"] = sheets(path)
-    df = read_table(source)
+    # A aba Dados mostra o erro de uma coluna calculada ou de um filtro em vez de parar.
+    df = read_table(dict(source, strict=False))
     kinds = detect_kinds(df)
     kinds.update({c: k for c, k in (job.get("kinds") or {}).items() if c in kinds and k in KINDS})
     suggested = _suggest_target(df, kinds)
@@ -610,10 +894,13 @@ def inspect(job: dict) -> dict:
         columns=list(df.columns),
         kinds=kinds,
         summary=summary(df, kinds),
-        warnings=warnings(df, kinds, target),
+        warnings=derived_warnings(source.get("derived") or [], target) + warnings(df, kinds, target),
         preview=[[_cell(v) for v in row] for row in head.itertuples(index=False)],
         fingerprint=fingerprint(df),
         suggested_target=suggested,
+        derived=[derived_name(d) for d in source.get("derived") or [] if derived_name(d) in df.columns],
+        derived_errors=df.attrs.get("derived_errors", {}),
+        filtered=df.attrs.get("filtered", {}),
     )
     if target:
         info["problem"] = problem_type(df[target], kinds.get(target))

@@ -24,7 +24,9 @@ const TABLE_FILTER: &str =
 /// Quantas colunas cabem na grade.
 const GRID_COLUMNS: usize = 60;
 /// As colunas que a previsão acrescenta (vão para o começo da grade).
-const PREDICTION_COLUMNS: &[&str] = &["previsão", "confiança", "acertou", "erro"];
+const PREDICTION_COLUMNS: &[&str] = &["previsão", "confiança", "acertou", "erro", "grupo", "nota", "estranha", "por quê"];
+/// As cores dos grupos no mapa (a mesma ordem das barras do tamanho).
+const GROUP_COLORS: &[&str] = &["#9333EA", "#0EA5E9", "#F59E0B", "#10B981", "#EF4444", "#64748B", "#EC4899", "#84CC16", "#14B8A6", "#A16207"];
 /// Quantas colunas o gráfico da importância mostra.
 const IMPORTANCE_BARS: usize = 15;
 
@@ -75,6 +77,21 @@ impl FraTesteTabela {
         if series {
             return self.load_series(ui);
         }
+        let patterns = session::task() == Task::Patterns;
+        self.show_pattern_mode(ui, patterns);
+        if patterns {
+            let trained = session::project().trained_onnx();
+            self.lblTesteResumo.set_text(
+                ui,
+                if trained.is_some() {
+                    "Veja o grupo e a nota de cada linha da tabela do projeto (as mais estranhas primeiro) ou de outra tabela com as mesmas colunas."
+                } else {
+                    "Treine o projeto antes de testar: ainda não há um ONNX."
+                },
+            );
+            self.chtImportancia.set_series(ui, &[]);
+            return;
+        }
         let trained = session::project().trained_onnx();
         self.lblTesteResumo.set_text(
             ui,
@@ -120,6 +137,96 @@ impl FraTesteTabela {
             ui.with_form(form, move |f: &mut FraTesteTabela, ui| f.done(ui, tested, result));
         });
         Ok(())
+    }
+
+    // ---- Os padrões ----
+
+    /// Os padrões usam a grade e o painel da tabela: o tamanho dos grupos no lugar do peso das
+    /// colunas, o mapa no lugar do previsto × real e o que cada grupo tem de diferente embaixo.
+    fn show_pattern_mode(&mut self, ui: &mut Ui, patterns: bool) {
+        if patterns {
+            self.btnTesteValidacao.set_text(ui, "Ver a tabela do projeto");
+            self.btnTesteArquivo.set_text(ui, "Testar outra tabela...");
+            self.btnTesteSalvar.set_text(ui, "Salvar com a nota...");
+            self.btnTesteValidacao.set_hint(ui, "O grupo e a nota de cada linha da tabela do projeto, das mais estranhas para as menos.");
+            // Em cima, o mapa (o gráfico do peso das colunas vira dispersão); embaixo, o texto.
+            self.chtImportancia.set_kind(ui, ChartKind::Scatter);
+            self.chtImportancia.set_title(ui, "O mapa (cor: o grupo; x: estranha)");
+            self.chtPrevisto.set_visible(ui, false);
+            self.memMatriz.set_visible(ui, true);
+            self.memMatriz.set_text(ui, "");
+            self.dlgSalvarPrevisoes.set_title(ui, "Salvar com o grupo e a nota");
+        } else {
+            self.chtImportancia.set_kind(ui, ChartKind::HorizontalBar);
+            self.chtImportancia.set_title(ui, "Quanto cada coluna pesa");
+            self.chtPrevisto.set_title(ui, "Previsto × real");
+            self.dlgSalvarPrevisoes.set_title(ui, "Salvar com as previsões");
+        }
+    }
+
+    /// O mapa e o tamanho e o que cada grupo tem de diferente.
+    fn show_groups(&mut self, ui: &mut Ui, res: &Value) {
+        let groups: Vec<Value> = res.get("groups").and_then(Value::as_array).cloned().unwrap_or_default();
+
+        // O mapa: uma série de pontos por grupo e, por cima, as estranhas.
+        let map = res.get("map").cloned().unwrap_or(Value::Null);
+        let floats = |k: &str| -> Vec<f64> { map.get(k).and_then(Value::as_array).into_iter().flatten().map(|v| v.as_f64().unwrap_or(0.0)).collect() };
+        let (xs, ys) = (floats("x"), floats("y"));
+        let group: Vec<u64> = map.get("group").and_then(Value::as_array).into_iter().flatten().map(|v| v.as_u64().unwrap_or(0)).collect();
+        let strange: Vec<bool> = map.get("strange").and_then(Value::as_array).into_iter().flatten().map(|v| v.as_bool().unwrap_or(false)).collect();
+        let count = groups.len().max(1);
+        let mut series = Vec::new();
+        for g in 0..count {
+            let pick: Vec<usize> = (0..xs.len()).filter(|&i| group.get(i).copied().unwrap_or(0) as usize == g && !strange.get(i).copied().unwrap_or(false)).collect();
+            if pick.is_empty() {
+                continue;
+            }
+            series.push(ChartSeries {
+                name: if groups.is_empty() { "Linhas".into() } else { format!("Grupo {}", g + 1) },
+                x: pick.iter().map(|&i| xs[i]).collect(),
+                values: pick.iter().map(|&i| ys[i]).collect(),
+                kind: ChartSeriesKind::Scatter,
+                color: aylis::prelude::Color::from_hex(GROUP_COLORS[g % GROUP_COLORS.len()]),
+                ..Default::default()
+            });
+        }
+        let odd: Vec<usize> = (0..xs.len()).filter(|&i| strange.get(i).copied().unwrap_or(false)).collect();
+        if !odd.is_empty() {
+            series.push(ChartSeries {
+                name: "Estranhas".into(),
+                x: odd.iter().map(|&i| xs[i]).collect(),
+                values: odd.iter().map(|&i| ys[i]).collect(),
+                kind: ChartSeriesKind::Scatter,
+                point: ChartSeriesPoint::Cross,
+                color: aylis::prelude::Color::from_hex("#DC2626"),
+                ..Default::default()
+            });
+        }
+        self.chtImportancia.set_labels(ui, &Vec::<String>::new());
+        self.chtImportancia.set_series(ui, &series);
+
+        // Uma linha em branco entre os grupos: o texto quebra no painel estreito.
+        let mut lines: Vec<String> = groups
+            .iter()
+            .map(|g| {
+                let n = g.get("group").and_then(Value::as_u64).unwrap_or(0) + 1;
+                let share = g.get("share").and_then(Value::as_f64).unwrap_or(0.0);
+                let size = g.get("size").and_then(Value::as_u64).unwrap_or(0);
+                let traits: Vec<String> =
+                    g.get("traits").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|t| format!("  • {t}")).collect();
+                let body = if traits.is_empty() { format!("  • {}", worker::text(g, "text")) } else { traits.join("\n") };
+                format!("Grupo {n}: {} linhas ({}%)\n{body}", tables::thousands(size), store::decimal(share * 100.0, 0))
+            })
+            .collect();
+        if let Some(n) = res.get("outliers").and_then(Value::as_u64) {
+            lines.push(format!(
+                "{} acima da nota {}: as estranhas.\nElas vêm no topo da grade, e a coluna \"por quê\" diz o que puxou a nota.",
+                store::plural(n as usize, "linha", "linhas"),
+                store::decimal(res.get("threshold").and_then(Value::as_f64).unwrap_or(0.0), 3)
+            ));
+        }
+        self.memMatriz.set_visible(ui, true);
+        self.memMatriz.set_text(ui, lines.join("\n\n"));
     }
 
     // ---- A série no tempo ----
@@ -258,13 +365,19 @@ impl FraTesteTabela {
         let what = tested.what.clone();
         self.data.last = Some(tested);
         self.set_buttons(ui, true);
-        self.lblTesteResumo.set_text(ui, summary_text(&res, &what));
+        let patterns = worker::text(&res, "task") == "patterns";
+        self.lblTesteResumo.set_text(ui, if patterns { patterns_text(&res, &what) } else { summary_text(&res, &what) });
         self.fill_grid(ui, &res);
-        self.show_importance(ui, res.get("importance").unwrap_or(&Value::Null));
-        self.show_patterns(ui, &res);
+        if patterns {
+            self.show_groups(ui, &res);
+        } else {
+            self.show_importance(ui, res.get("importance").unwrap_or(&Value::Null));
+            self.show_patterns(ui, &res);
+        }
         let saved = worker::text(&res, "saved");
         if !saved.is_empty() {
-            let text = format!("A tabela com as previsões foi gravada em:\n{saved}");
+            let what = if patterns { "o grupo e a nota" } else { "as previsões" };
+            let text = format!("A tabela com {what} foi gravada em:\n{saved}");
             message_dlg(ui, &text, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
         }
     }
@@ -282,7 +395,11 @@ impl FraTesteTabela {
             .map(|&i| ColumnSpec {
                 field: format!("c{i}"),
                 title: first_upper(&columns[i]),
-                width: Some(if PREDICTION_COLUMNS.contains(&columns[i].as_str()) { 100.0 } else { 120.0 }),
+                width: Some(match columns[i].as_str() {
+                    "por quê" => 320.0,
+                    c if PREDICTION_COLUMNS.contains(&c) => 100.0,
+                    _ => 120.0,
+                }),
                 ..Default::default()
             })
             .collect();
@@ -369,6 +486,11 @@ impl FraTesteTabela {
             return Ok(());
         }
         let project = session::project();
+        if session::task() == Task::Patterns {
+            // Sem resposta, não há validação: a tabela inteira recebe o grupo e a nota.
+            let tested = Tested { source: project.data.table_source(), rows: None, what: "a tabela do projeto".into() };
+            return self.run(ui, tested, None);
+        }
         let rows = tables::val_rows(&project).ok_or("O último treino não guardou as linhas da validação: treine de novo.")?;
         let tested = Tested { source: project.data.table_source(), rows: Some(rows), what: "validação".into() };
         self.run(ui, tested, None)
@@ -549,6 +671,28 @@ fn metadata(onnx: &std::path::Path) -> Option<Value> {
 }
 
 /// "1.234 linhas da validação. Acerto 87,3% (156 erros)." ou "R² 0,872 · erro médio 1,2".
+/// "1.515 linhas de a tabela do projeto: 3 grupos; 16 estranhas (AUC 0,997 com "fraude")."
+fn patterns_text(res: &Value, what: &str) -> String {
+    let rows = res.get("rows").and_then(Value::as_u64).unwrap_or(0);
+    let mut parts = Vec::new();
+    if let Some(g) = res.get("groups").and_then(Value::as_array) {
+        parts.push(store::plural(g.len(), "grupo", "grupos"));
+    }
+    if let Some(n) = res.get("outliers").and_then(Value::as_u64) {
+        let mut text = format!("{} {}", tables::thousands(n), if n == 1 { "estranha" } else { "estranhas" });
+        if let Some(auc) = res.get("auc").and_then(Value::as_f64) {
+            let precision = res.get("precision_at_k").and_then(Value::as_f64).unwrap_or(0.0);
+            text.push_str(&format!(
+                " (AUC {}; {}% das mais estranhas são as conhecidas)",
+                store::decimal(auc, 3),
+                store::decimal(precision * 100.0, 0)
+            ));
+        }
+        parts.push(text);
+    }
+    format!("{} {} ({what}): {}.", tables::thousands(rows), if rows == 1 { "linha" } else { "linhas" }, parts.join("; "))
+}
+
 fn summary_text(res: &Value, what: &str) -> String {
     let rows = res.get("rows").and_then(Value::as_u64).unwrap_or(0);
     let head = format!("{} {} de {what}.", tables::thousands(rows), if rows == 1 { "linha" } else { "linhas" });

@@ -272,7 +272,7 @@ pub fn hf_task(task: Task) -> Option<&'static str> {
         Task::Motion => Some("video-classification"),
         Task::Tabular => Some("tabular-classification"),
         Task::Forecast => Some("time-series-forecasting"),
-        Task::Anomaly => None,
+        Task::Anomaly | Task::Patterns => None,
     }
 }
 

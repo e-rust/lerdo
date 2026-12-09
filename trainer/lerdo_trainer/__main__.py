@@ -72,8 +72,11 @@ def main() -> int:
             preview_run(job)
             return 0
         if args.command == "predict" and job.get("source"):
-            if _onnx_task(job) == "forecast":
+            task = _onnx_task(job)
+            if task == "forecast":
                 from .forecast import run_predict
+            elif task == "patterns":
+                from .patterns import run_predict
             else:
                 from .tabular import run_predict
 
@@ -127,6 +130,8 @@ def main() -> int:
             from .tabular import run
         elif task == "forecast":
             from .forecast import run
+        elif task == "patterns":
+            from .patterns import run
         else:
             raise ValueError(f"tarefa desconhecida: {task!r}")
         run(job)

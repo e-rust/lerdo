@@ -53,6 +53,12 @@ pub fn how_to_read(task: Task) -> String {
         Task::Motion => "o acerto e o F1 das janelas de tempo (o F1 sem o \"nada\")",
         Task::Tabular => "o acerto e o F1 (numa categoria) ou o R² (num número)",
         Task::Forecast => "nada (a curva é a do LightGBM; o resultado de cada modelo sai no registro, pelo MASE)",
+        Task::Patterns => {
+            return "Embaixo: o número de grupos testado (de 2 a 10).\n\
+                    Direita: a silhueta de cada número, de −1 a 1 (↑ maior separa melhor; o Lerdo fica com a maior).\n\
+                    Só com as linhas estranhas e o autoencoder: a perda por época, como numa rede."
+                .to_string();
+        }
     };
     format!(
         "Embaixo: a época (uma passada por todas as imagens).\n\
@@ -167,8 +173,16 @@ fn curves(task: Task) -> &'static [Curve] {
         Task::Motion => MOTION_CURVES,
         Task::Tabular => TABULAR_CURVES,
         Task::Forecast => FORECAST_CURVES,
+        Task::Patterns => PATTERN_CURVES,
     }
 }
+
+/// Padrões: a silhueta por número de grupos (ou a perda do autoencoder, sem os grupos).
+const PATTERN_CURVES: &[Curve] = &[
+    Curve { key: "silhouette", label: "Silhueta ↑", right: true },
+    Curve { key: "train_loss", label: "Perda no treino ↓", right: false },
+    Curve { key: "val_loss", label: "Perda na validação ↓", right: false },
+];
 
 /// Série: a perda (de quantil, na escala de cada janela) do LightGBM da mediana, por rodada.
 const FORECAST_CURVES: &[Curve] = &[
@@ -639,8 +653,9 @@ impl FraTreino {
                 }
                 self.push_log(format!("== Retomando depois da época {done}"));
             }
-            // Série no tempo: a linha "== Prever ..." que vem logo depois já diz tudo.
-            "dataset" if v.get("series").is_some() => {}
+            // Série no tempo e Padrões: a linha "== Prever ..." (ou "== Procurar ...") que vem logo
+            // depois já diz tudo.
+            "dataset" if v.get("series").is_some() || v.get("mode").is_some() => {}
             "dataset" if v.get("columns").is_some() => {
                 // Tabela: a coluna a prever, quantas colunas entram e as linhas de cada lado.
                 let columns = v.get("columns").and_then(Value::as_array).map_or(0, Vec::len);
@@ -715,6 +730,19 @@ impl FraTreino {
                     Task::Motion => percent("val_f1", "F1 dos movimentos"),
                     Task::Tabular => percent("val_f1", "F1").or_else(|| num(v, "val_r2").map(|r| format!("R² {}", store::decimal(r, 3)))),
                     Task::Forecast => num(v, "mase").map(|m| format!("MASE {}", store::decimal(m, 3))),
+                    Task::Patterns => {
+                        let mut parts = Vec::new();
+                        if let (Some(k), Some(s)) = (num(v, "groups"), num(v, "silhouette")) {
+                            parts.push(format!("{k} grupos, silhueta {}", store::decimal(s, 2)));
+                        }
+                        if let Some(n) = num(v, "outliers") {
+                            parts.push(format!("{} linhas estranhas", crate::tables::thousands(n as u64)));
+                        }
+                        if let Some(auc) = num(v, "auc") {
+                            parts.push(format!("AUC {}", store::decimal(auc, 3)));
+                        }
+                        (!parts.is_empty()).then(|| parts.join(" · "))
+                    }
                 }
                 .unwrap_or_default();
                 // A velocidade medida no fim (vazia se não deu para medir) entra no resumo.
@@ -813,6 +841,12 @@ impl FraTreino {
         // A métrica atrasada não volta a barra nem a etapa, que já estão na época seguinte.
         // Nas árvores de uma tabela são rodadas (a rede da tabela também conta assim, para ler igual).
         let unit = if session::task().table() { "Rodada" } else { "Época" };
+        // Padrões: cada ponto é um número de grupos testado.
+        if session::task() == Task::Patterns && v.get("silhouette").is_some() {
+            self.lblEtapa.set_text(ui, format!("Testando {epoch} grupos"));
+            self.push_log(format!("{epoch} grupos: {}", parts.join(" · ")));
+            return;
+        }
         if epoch >= self.data.epoch {
             self.pbTreino.set_value(ui, (epoch / epochs * 0.95).clamp(0.0, 0.95));
             self.lblEtapa.set_text(ui, format!("{unit} {epoch}/{epochs} concluída"));
@@ -903,11 +937,21 @@ impl FraTreino {
         self.lyDesempenho.set_visible(ui, !table);
         let rounds = match session::task() {
             Task::Forecast => "Rodadas (do LightGBM)",
+            Task::Patterns => "Épocas (do autoencoder)",
             _ if table => "Rodadas (épocas na rede)",
             _ => "Épocas",
         };
         self.lblEpocas.set_text(ui, rounds);
-        self.chtMetricas.set_title(ui, if table { "Métricas por rodada" } else { "Métricas por época" });
+        self.chtMetricas.set_title(
+            ui,
+            if session::task() == Task::Patterns {
+                "A silhueta por número de grupos"
+            } else if table {
+                "Métricas por rodada"
+            } else {
+                "Métricas por época"
+            },
+        );
         if table {
             self.lyLoteProcessos.set_visible(ui, false);
             self.lyMemoria.set_visible(ui, false);

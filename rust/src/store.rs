@@ -130,6 +130,8 @@ pub enum Task {
     Tabular,
     /// Uma série no tempo (a data e o valor de uma tabela): prever os próximos valores.
     Forecast,
+    /// Uma tabela sem resposta: os grupos que existem e as linhas fora do normal.
+    Patterns,
 }
 
 /// De onde vêm os dados de cada tarefa.
@@ -161,7 +163,7 @@ impl Task {
     ];
 
     /// Na ordem da tela (Novo projeto).
-    pub const ALL: [Task; 10] = [
+    pub const ALL: [Task; 11] = [
         Task::Classification,
         Task::MultiLabel,
         Task::Detection,
@@ -172,6 +174,7 @@ impl Task {
         Task::Motion,
         Task::Tabular,
         Task::Forecast,
+        Task::Patterns,
     ];
 
     /// Os dados são uma tabela (a aba Dados no lugar da Galeria).
@@ -191,6 +194,7 @@ impl Task {
             Task::Motion => "Movimento",
             Task::Tabular => "Tabela",
             Task::Forecast => "Série no tempo",
+            Task::Patterns => "Padrões",
         }
     }
 
@@ -207,6 +211,7 @@ impl Task {
             Task::Motion => "O movimento de uma pessoa nos vídeos (pegar, cair, acenar), pelos pontos do corpo.",
             Task::Tabular => "O valor de uma coluna de uma tabela (CSV, Excel, Parquet ou SQLite): o cliente que vai cancelar, o preço.",
             Task::Forecast => "Os próximos valores de uma série no tempo (uma data e um valor): as vendas da semana que vem.",
+            Task::Patterns => "Os grupos de uma tabela sem resposta e as linhas fora do normal: os tipos de cliente, a compra suspeita.",
         }
     }
 
@@ -223,6 +228,7 @@ impl Task {
             Task::Motion => "motion",
             Task::Tabular => "tabular",
             Task::Forecast => "forecast",
+            Task::Patterns => "patterns",
         }
     }
 
@@ -238,7 +244,7 @@ impl Task {
             Task::Detection | Task::Segmentation | Task::Keypoints => DataKind::Annotated,
             Task::MultiLabel => DataKind::Csv,
             Task::Motion => DataKind::Videos,
-            Task::Tabular | Task::Forecast => DataKind::Table,
+            Task::Tabular | Task::Forecast | Task::Patterns => DataKind::Table,
         }
     }
 
@@ -571,8 +577,15 @@ pub const FORECAST_MODELS: &[ModelChoice] = &[
     ModelChoice { key: "auto", label: "Automático (testa os três e fica com o melhor)" },
 ];
 
+/// Padrões: o modelo dos grupos (`patterns.py`); o das linhas estranhas fica no Avançado.
+pub const PATTERN_MODELS: &[ModelChoice] = &[
+    ModelChoice { key: "kmeans", label: "k-means (grupos redondos, rápido)" },
+    ModelChoice { key: "gmm", label: "Mistura gaussiana (grupos de formas e tamanhos diferentes)" },
+];
+
 pub fn models(task: Task) -> &'static [ModelChoice] {
     match task {
+        Task::Patterns => PATTERN_MODELS,
         Task::Tabular => TABULAR_MODELS,
         Task::Forecast => FORECAST_MODELS,
         Task::Classification | Task::MultiLabel | Task::Similarity => CLASSIFICATION_MODELS,
@@ -740,6 +753,16 @@ pub struct Advanced {
     pub fc_backtests: u32,
     /// Série: os feriados no calendário (`br` ou `none`).
     pub fc_holidays: String,
+    /// Padrões: `both` (os grupos e as linhas estranhas), `groups` ou `outliers`.
+    pub pt_mode: String,
+    /// Padrões: o número de grupos (0: de 2 a 10, pela silhueta).
+    pub pt_groups: u32,
+    /// Padrões: a escala dos números (`standard`, `minmax` ou `none`).
+    pub pt_scale: String,
+    /// Padrões: o modelo das linhas estranhas (`iforest` ou `autoencoder`).
+    pub pt_outliers: String,
+    /// Padrões: a porcentagem de linhas estranhas esperada (onde fica o limiar da nota).
+    pub pt_contamination: f64,
 }
 
 impl Default for Advanced {
@@ -820,6 +843,11 @@ impl Advanced {
             fc_aggregate: "sum".into(),
             fc_backtests: 3,
             fc_holidays: "br".into(),
+            pt_mode: "both".into(),
+            pt_groups: 0,
+            pt_scale: "standard".into(),
+            pt_outliers: "iforest".into(),
+            pt_contamination: 1.0,
         }
     }
 }
@@ -866,6 +894,8 @@ impl TrainSettings {
             Task::Tabular => Self { model: TABULAR_MODELS[0].key.into(), epochs: 500, batch_size: 256, lr: 0.05, patience: 50, ..base },
             // As rodadas do LightGBM; o Automático compara com o Chronos e a régua.
             Task::Forecast => Self { model: "auto".into(), epochs: 500, batch_size: 256, lr: 0.05, patience: 50, ..base },
+            // As épocas, a taxa e a paciência valem para o autoencoder (as linhas estranhas).
+            Task::Patterns => Self { model: PATTERN_MODELS[0].key.into(), epochs: 100, batch_size: 256, lr: 1e-3, patience: 10, ..base },
         }
     }
 }
@@ -1098,7 +1128,7 @@ impl Copies {
             // espelha as janelas no treino (a opção dele), sem cópias de imagens.
             Task::Anomaly | Task::Motion => {}
             // A tabela não tem imagens: nenhuma cópia.
-            Task::Tabular | Task::Forecast => return Self { enabled: false, recipes: Vec::new() },
+            Task::Tabular | Task::Forecast | Task::Patterns => return Self { enabled: false, recipes: Vec::new() },
         }
         Self { enabled: true, recipes }
     }

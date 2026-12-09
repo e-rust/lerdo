@@ -141,6 +141,10 @@ impl FrmNovoProjeto {
             // A data e a série (uma por loja) se escolhem na aba Dados, com a tabela à vista.
             self.lblClasses.set_text(ui, "A coluna do valor a prever (a data e a série se escolhem na aba Dados)");
             self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última coluna de números");
+        } else if self.task(ui) == Task::Patterns {
+            // Sem resposta: a coluna aqui só mede (as linhas estranhas já conhecidas).
+            self.lblClasses.set_text(ui, "A coluna só para medir: as linhas estranhas já conhecidas (fica fora do treino)");
+            self.edtClasses.set_placeholder(ui, "Opcional: vazio, nenhuma");
         } else {
             self.lblClasses.set_text(ui, "A coluna a prever (dá para trocar depois, na aba Dados)");
             self.edtClasses.set_placeholder(ui, "Opcional: vazio, a última que dá para prever");

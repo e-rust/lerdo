@@ -10,7 +10,7 @@ Legenda: **a fazer**, **em andamento**, **feito**.
 |---|---|---|---|---|
 | 1 | **Tabela** | "Qual o valor desta coluna?" | o cliente que vai cancelar, o preço de um imóvel, a peça que vai falhar | feito |
 | 2 | **Série no tempo** | "Quanto vai ser daqui a N dias?" | as vendas do mês que vem, o consumo de amanhã por loja | feito |
-| 3 | **Padrões** | "Que grupos existem? O que foge do normal?" | separar clientes em grupos, achar compras suspeitas | a fazer |
+| 3 | **Padrões** | "Que grupos existem? O que foge do normal?" | separar clientes em grupos, achar compras suspeitas | feito |
 
 As três ficam prontas antes da release, nesta ordem: cada fase usa o que a anterior deixou (a
 leitura da tabela, a aba Dados, o ONNX com as colunas na entrada e as bibliotecas do Preparar).
@@ -228,6 +228,15 @@ Uma tarefa só, porque as duas perguntas usam a mesma tabela sem resposta. O pro
 
 O HDBSCAN e o UMAP ficam de fora: não exportam para ONNX, e o UMAP pede bibliotecas pesadas.
 
+Com os dois modos, as linhas estranhas saem primeiro e os grupos são achados **sem elas** (senão
+1% de compras muito fora do normal vira um grupo só delas); depois, cada estranha fica no grupo
+mais perto. O ONNX é um só, com o preparo dentro, e as saídas `group` (o grupo), `group_scores`
+(a distância a cada centro ou a chance de cada grupo), `map` (o ponto do PCA) e `score` (a nota;
+acima do `threshold` do `.json`, estranha). O `.json` guarda o que cada grupo tem de diferente e
+o normal de cada coluna (a faixa de 1% a 99% dos números, a frequência das categorias), que diz o
+"por quê" de cada linha estranha. No Testar, o gráfico de cima vira o mapa e o texto embaixo, os
+grupos; a grade traz as estranhas primeiro.
+
 ### Sem resposta certa, como medir
 
 - **Grupos**: a **silhueta** (de −1 a 1: perto de 1, os grupos são bem separados) e o tamanho de
@@ -317,8 +326,8 @@ conhecidas):
 | 5. Fase 1 no app (**feito e conferido**: o Adult, 48.842 linhas, F1 81,7% em 1 min 50 s no Automático; o California Housing, R² 0,852 em 10 s no LightGBM) | O Novo projeto, o Treino (por rodada, sem os campos das imagens), o Avançado, a aba Testar da tabela (`fratestetabela`: na validação, noutra tabela e salvar o CSV com as previsões; o peso das colunas, o previsto × real de um número e a matriz de uma categoria) e o Comparar (só as métricas que os treinos têm). Conferido pela tela com duas tabelas geradas: uma categoria rara num CSV brasileiro e um preço | Treinar o Adult e o California Housing pela tela |
 | 6. Fase 2 no Python (**feito**) | `forecast.py` (o LightGBM, o Chronos-Bolt, o ingênuo e o backtest); a exportação do Chronos decidida (**conferida antes**: sai com a atenção "eager" do T5 e o `nanmean` trocado por uma soma; responde igual, com o lote variável) | `pytest`: MASE < 1, a cobertura e o ONNX igual |
 | 7. Fase 2 no app (**feito e conferido**: três lojas pela tela, MASE 0,95 do LightGBM contra 1,24 da régua, em 1 min; o ETTh1, 17.420 horas, MASE 0,36 do Chronos contra 0,44 do LightGBM e 0,66 da régua, em 2 min 40 s) | A data e a série na aba Dados, as opções da Série no Avançado, o gráfico com a faixa no Testar (`fratestetabela`, no modo da série), prever outra tabela, o CSV e o Comparar pelo MASE | Treinar o ETT ou o Electricity pela tela |
-| 8. Fase 3 no Python | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
-| 9. Fase 3 no app | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
+| 8. Fase 3 no Python (**feito**) | `patterns.py` (os grupos, as estranhas, o PCA e as explicações) | `pytest`: 3 grupos, as estranhas no topo e o ONNX igual |
+| 9. Fase 3 no app (**feito e conferido** com 3.030 clientes gerados pela tela: 3 grupos, silhueta 0,80, AUC 1,000 nas 30 fraudes conhecidas, em 20 s; falta o Wholesale e o Credit Card Fraud, na etapa 10) | O modo, o mapa dos grupos, a grade das notas e o gráfico da silhueta | O Wholesale e o Credit Card Fraud pela tela |
 | 10. Datasets prontos | A busca e o download das tabelas (HF, OpenML, Kaggle) e as bases conhecidas | Baixar e treinar um de cada fonte, um de cada tarefa |
 | 11. MCP | As ferramentas das três tarefas | Um agente cria, treina e testa um projeto de cada tarefa |
 | 12. Fim | README, ROTEIRO, os prints de **todas** as telas e a release | |

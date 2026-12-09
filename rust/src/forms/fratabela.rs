@@ -19,6 +19,8 @@ use crate::{session, tables, worker};
 const PREVIEW_COLUMNS: usize = 60;
 /// O primeiro item da coluna das séries: a tabela inteira é uma série só.
 const ONE_SERIES: &str = "(uma série só)";
+/// Padrões: sem a coluna só para medir.
+const NO_MEASURE: &str = "(nenhuma)";
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -69,9 +71,24 @@ impl FraTabela {
         };
         let data = session::project().data;
         let series = session::task() == Task::Forecast;
-        let (ok, text) = if series { tables::series_summary_of(&info, &data) } else { tables::summary_of(&info, &data) };
+        let patterns = session::task() == Task::Patterns;
+        let (ok, text) = if series {
+            tables::series_summary_of(&info, &data)
+        } else if patterns {
+            tables::patterns_summary_of(&info, &data)
+        } else {
+            tables::summary_of(&info, &data)
+        };
         self.lySerie.set_visible(ui, series);
-        self.lblAlvo.set_text(ui, if series { "Valor a prever" } else { "Coluna a prever" });
+        self.lblAlvo.set_text(ui, if series { "Valor a prever" } else if patterns { "Só para medir" } else { "Coluna a prever" });
+        self.cbAlvo.set_hint(
+            ui,
+            if patterns {
+                "Opcional: a coluna que marca as linhas estranhas que você já conhece (uma fraude achada). Ela não entra no treino: só mede se a nota acha essas linhas."
+            } else {
+                ""
+            },
+        );
         let mut lines = text.lines();
         let first = lines.next().unwrap_or_default().to_string();
         self.lblTabelaResumo.set_text(ui, if ok { first } else { format!("⚠ {first}") });
@@ -88,6 +105,15 @@ impl FraTabela {
 
     /// A coluna a prever: as que dão para prever (números e categorias).
     fn fill_target(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
+        if session::task() == Task::Patterns {
+            // A coluna só para medir é opcional: "(nenhuma)" primeiro.
+            let mut choices = vec![NO_MEASURE.to_string()];
+            choices.extend(tables::columns(info).into_iter().filter(|c| matches!(tables::kind_of(info, c).as_str(), "number" | "category")));
+            let measure = tables::measure_column(data);
+            self.cbAlvo.set_items(ui, &choices);
+            self.cbAlvo.set_item_index(ui, choices.iter().position(|c| *c == measure).map_or(0, |i| i as i64));
+            return;
+        }
         let series = session::task() == Task::Forecast;
         // A série prevê um número; a tabela, um número ou uma categoria.
         let choices: Vec<String> = tables::columns(info)
@@ -140,9 +166,22 @@ impl FraTabela {
     /// O resumo: uma linha por coluna.
     fn fill_columns(&mut self, ui: &mut Ui, info: &Value, data: &DataSource) {
         let series = session::task() == Task::Forecast;
-        let target = if series { tables::value_column(info, data) } else { tables::target(info, data) };
+        let patterns = session::task() == Task::Patterns;
+        let target = if series {
+            tables::value_column(info, data)
+        } else if patterns {
+            tables::measure_column(data)
+        } else {
+            tables::target(info, data)
+        };
         // A série usa só a data, o valor e a coluna das séries: as outras ficam fora.
-        let features = if series { Vec::new() } else { tables::features(info, data) };
+        let features = if series {
+            Vec::new()
+        } else if patterns {
+            tables::pattern_features(info, data)
+        } else {
+            tables::features(info, data)
+        };
         let date = if series { tables::date_column(info, data) } else { String::new() };
         let group = data.series_column.trim().to_string();
         let rows: Vec<Value> = info
@@ -153,8 +192,14 @@ impl FraTabela {
             .map(|item| {
                 let name = worker::text(item, "name");
                 let kind = worker::text(item, "kind");
-                let use_text = if name == target {
-                    if series { "o valor" } else { "a resposta" }
+                let use_text = if name == target && !target.is_empty() {
+                    if series {
+                        "o valor"
+                    } else if patterns {
+                        "só mede"
+                    } else {
+                        "a resposta"
+                    }
                 } else if series && name == date {
                     "a data"
                 } else if series && !group.is_empty() && name == group {
@@ -163,7 +208,7 @@ impl FraTabela {
                     "fora"
                 } else if features.contains(&name) {
                     "entra"
-                } else if kind == "date" {
+                } else if kind == "date" && !patterns {
                     "separa a validação"
                 } else {
                     "fora"
@@ -226,7 +271,8 @@ impl FraTabela {
         self.data.selected = Some(name.clone());
         let data = session::project().data;
         let kind = tables::kind_of(&info, &name);
-        let target = tables::target(&info, &data);
+        let patterns = session::task() == Task::Patterns;
+        let target = if patterns { tables::measure_column(&data) } else { tables::target(&info, &data) };
         self.data.filling = true;
         self.lblColunaNome.set_text(ui, name.clone());
         let labels: Vec<&str> = COLUMN_KINDS.iter().map(|(_, l)| *l).collect();
@@ -241,8 +287,12 @@ impl FraTabela {
         self.chkUsarColuna.set_enabled(ui, usable);
         self.chkUsarColuna.set_text(
             ui,
-            if name == target {
+            if name == target && patterns {
+                "Só mede (fora do treino)"
+            } else if name == target {
                 "É a coluna a prever"
+            } else if kind == "date" && patterns {
+                "Fora do modelo: as datas não entram nos padrões"
             } else if kind == "date" {
                 "Fora do modelo: a data separa a validação"
             } else {
@@ -316,6 +366,8 @@ impl FraTabela {
         if self.data.filling || value.is_empty() {
             return Ok(());
         }
+        // Padrões: "(nenhuma)" tira a coluna só para medir.
+        let value = if session::task() == Task::Patterns && value == NO_MEASURE { String::new() } else { value };
         self.change_data(ui, move |d| {
             // A coluna a prever não fica tirada do treino.
             d.ignored.retain(|c| *c != value);

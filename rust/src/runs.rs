@@ -100,6 +100,14 @@ pub fn metrics(task: Task) -> &'static [Metric] {
             Metric { key: "val_loss", label: "Perda na validação ↓", higher: false },
             Metric { key: "train_loss", label: "Perda no treino ↓", higher: false },
         ],
+        // Os padrões: a silhueta dos grupos e, com a coluna só para medir, a AUC da nota. O
+        // resultado do fim fica no meta.json do treino (o gráfico é a silhueta por número de grupos).
+        Task::Patterns => &[
+            Metric { key: "silhouette", label: "Silhueta ↑", higher: true },
+            Metric { key: "auc", label: "AUC das estranhas ↑", higher: true },
+            Metric { key: "precision_at_k", label: "Acerto nas mais estranhas ↑", higher: true },
+            Metric { key: "val_loss", label: "Perda na validação ↓", higher: false },
+        ],
     }
 }
 
@@ -200,7 +208,12 @@ pub fn list(project: &Project) -> Vec<Run> {
             // a régua e o Chronos, sem rodadas, ficam com essa linha só.
             if let Some(Value::Object(scores)) = read_json(&dir.join("meta.json")).and_then(|m| m.get("scores").cloned()) {
                 match metrics.last_mut() {
-                    Some(Value::Object(last)) => last.extend(scores),
+                    // Sem apagar o que a curva já tem (a silhueta de cada número de grupos).
+                    Some(Value::Object(last)) => {
+                        for (k, v) in scores {
+                            last.entry(k).or_insert(v);
+                        }
+                    }
                     _ => metrics.push(Value::Object(scores)),
                 }
             }

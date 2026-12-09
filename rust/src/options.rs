@@ -50,7 +50,10 @@ const ASSIST: &[Task] = &[Task::Detection, Task::Segmentation];
 const IMAGES: &[Task] = &Task::IMAGES;
 const MOTION: &[Task] = &[Task::Motion];
 const TABLE: &[Task] = &[Task::Tabular];
+/// O preparo das colunas (os vazios e as categorias raras): a Tabela e os Padrões.
+const TABLE_PREP: &[Task] = &[Task::Tabular, Task::Patterns];
 const FORECAST: &[Task] = &[Task::Forecast];
+const PATTERNS: &[Task] = &[Task::Patterns];
 /// As tarefas que separam a validação sorteando imagens (a semelhança separa por identidade).
 const SPLIT: &[Task] = &[Task::Classification, Task::MultiLabel, Task::Detection, Task::Segmentation, Task::Keypoints, Task::Anomaly];
 
@@ -107,6 +110,7 @@ pub const GROUPS: &[&str] = &[
     "Movimento",
     "Tabela",
     "Série",
+    "Padrões",
 ];
 
 pub const TABLE_SPLITS: &[(&str, &str)] = &[
@@ -120,6 +124,12 @@ pub const FORECAST_FILLS: &[(&str, &str)] =
     &[("ffill", "Repetir o anterior"), ("interpolate", "A reta entre os vizinhos"), ("zero", "Zero")];
 pub const FORECAST_AGGREGATES: &[(&str, &str)] = &[("sum", "A soma"), ("mean", "A média")];
 pub const FORECAST_HOLIDAYS: &[(&str, &str)] = &[("br", "Os do Brasil"), ("none", "Nenhum")];
+pub const PATTERN_MODES: &[(&str, &str)] =
+    &[("both", "Os grupos e as linhas estranhas"), ("groups", "Só os grupos"), ("outliers", "Só as linhas estranhas")];
+pub const PATTERN_SCALES: &[(&str, &str)] =
+    &[("standard", "Padronizar (média 0, desvio 1)"), ("minmax", "De 0 a 1"), ("none", "Como estão")];
+pub const PATTERN_OUTLIERS: &[(&str, &str)] =
+    &[("iforest", "Isolation Forest (rápido, padrão)"), ("autoencoder", "Autoencoder (PyTorch, tabelas grandes)")];
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -763,11 +773,12 @@ pub const SPECS: &[Spec] = &[
         label: "Vazios nos números",
         group: "Tabela",
         hint: "O que entra no lugar de um número vazio: a mediana da coluna, a média ou zero. As árvores \
-               (LightGBM e XGBoost) usam o vazio como está e não precisam disso; vale para a rede neural.",
+               (LightGBM e XGBoost) usam o vazio como está e não precisam disso; vale para a rede neural e \
+               para os padrões.",
         up: "",
         down: "",
         kind: Kind::Choice(TABLE_IMPUTES),
-        tasks: TABLE,
+        tasks: TABLE_PREP,
     },
     Spec {
         key: "tab_rare",
@@ -778,7 +789,7 @@ pub const SPECS: &[Spec] = &[
         up: "Mais categorias viram \"outras\": o modelo fica mais simples e perde os detalhes das raras.",
         down: "Mais categorias ficam com o nome delas; 0 guarda todas.",
         kind: Kind::Float { min: 0.0, max: 0.2, decimals: 3 },
-        tasks: TABLE,
+        tasks: TABLE_PREP,
     },
     Spec {
         key: "fc_horizon",
@@ -856,6 +867,62 @@ pub const SPECS: &[Spec] = &[
         down: "",
         kind: Kind::Choice(FORECAST_HOLIDAYS),
         tasks: FORECAST,
+    },
+    Spec {
+        key: "pt_mode",
+        label: "Procurar",
+        group: "Padrões",
+        hint: "Os grupos (as linhas parecidas juntas), as linhas estranhas (as que fogem do normal) ou os \
+               dois. Com os dois, os grupos são achados sem as estranhas, e cada estranha fica no grupo mais perto.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(PATTERN_MODES),
+        tasks: PATTERNS,
+    },
+    Spec {
+        key: "pt_groups",
+        label: "Número de grupos",
+        group: "Padrões",
+        hint: "Quantos grupos separar (0: o Lerdo testa de 2 a 10 e fica com o de maior silhueta, mostrada no \
+               gráfico do Treino).",
+        up: "Grupos menores e mais parecidos por dentro; com grupos demais, um grupo de verdade se parte em dois.",
+        down: "Grupos maiores e mais misturados.",
+        kind: Kind::Int { min: 0, max: 50 },
+        tasks: PATTERNS,
+    },
+    Spec {
+        key: "pt_scale",
+        label: "Escala dos números",
+        group: "Padrões",
+        hint: "Os grupos medem distâncias: sem a escala, a coluna de números grandes (a renda em reais) manda \
+               sozinha e as outras (a idade) quase não contam. Padronizar deixa todas com o mesmo peso.",
+        up: "",
+        down: "",
+        kind: Kind::Choice(PATTERN_SCALES),
+        tasks: PATTERNS,
+    },
+    Spec {
+        key: "pt_outliers",
+        label: "Modelo das linhas estranhas",
+        group: "Padrões",
+        hint: "O Isolation Forest isola cada linha com cortes ao acaso: a estranha se isola com poucos cortes. O \
+               autoencoder aprende a refazer as linhas normais e dá nota alta à que ele não consegue refazer \
+               (usa as épocas e a taxa do Treino).",
+        up: "",
+        down: "",
+        kind: Kind::Choice(PATTERN_OUTLIERS),
+        tasks: PATTERNS,
+    },
+    Spec {
+        key: "pt_contamination",
+        label: "Linhas estranhas esperadas (%)",
+        group: "Padrões",
+        hint: "Quantas linhas, em %, você espera que fujam do normal: a nota acima da qual a linha vira \
+               estranha fica nesse ponto. A nota de cada linha não muda, só o corte.",
+        up: "Mais linhas marcadas como estranhas: acha mais casos e traz mais alarmes falsos.",
+        down: "Só as mais estranhas: menos alarmes falsos e alguns casos passam.",
+        kind: Kind::Float { min: 0.1, max: 50.0, decimals: 1 },
+        tasks: PATTERNS,
     },
 ];
 

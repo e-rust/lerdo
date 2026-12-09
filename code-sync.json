@@ -79,7 +79,7 @@
     "fraOpcao.nbValor_change": 2,
     "fraTabela.btnFormatoData_click": 2,
     "fraTabela.btnTabelaLer_click": 1,
-    "fraTabela.cbAlvo_change": 1,
+    "fraTabela.cbAlvo_change": 2,
     "fraTabela.cbColunaSerie_change": 1,
     "fraTabela.cbDataSerie_change": 1,
     "fraTabela.cbTipoColuna_change": 1,
@@ -95,7 +95,7 @@
     "fraTestar.edtAlinhar_change": 1,
     "fraTesteTabela.btnTesteArquivo_click": 1,
     "fraTesteTabela.btnTesteSalvar_click": 1,
-    "fraTesteTabela.btnTesteValidacao_click": 2,
+    "fraTesteTabela.btnTesteValidacao_click": 3,
     "fraTesteTabela.cbSerieTeste_change": 1,
     "fraTesteTabela.dlgSalvarPrevisoes_select": 1,
     "fraTesteTabela.dlgTesteTabela_select": 1,
@@ -718,8 +718,8 @@
           "seen": 1
         },
         "fraTabela.cbAlvo_change": {
-          "hash": "v2:431e4dd0c0f81a54",
-          "seen": 1
+          "hash": "v2:4ac62373ab2c8226",
+          "seen": 2
         },
         "fraTabela.cbColunaSerie_change": {
           "hash": "v2:58c4c63903a503e0",
@@ -782,8 +782,8 @@
           "seen": 1
         },
         "fraTesteTabela.btnTesteValidacao_click": {
-          "hash": "v2:78e586a9bdfa3887",
-          "seen": 2
+          "hash": "v2:487ad38a40a37f8e",
+          "seen": 3
         },
         "fraTesteTabela.cbSerieTeste_change": {
           "hash": "v2:7ecaceff51bc56cd",

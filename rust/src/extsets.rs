@@ -250,6 +250,7 @@ fn kaggle_words(task: Option<Task>) -> &'static str {
         Some(Task::Motion) => "action recognition video",
         Some(Task::Tabular) => "tabular csv",
         Some(Task::Forecast) => "time series forecasting",
+        Some(Task::Patterns) => "clustering outlier csv",
         None => "images",
     }
 }

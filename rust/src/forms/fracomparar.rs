@@ -53,6 +53,8 @@ impl FraComparar {
 
         // A primeira métrica que os treinos têm (numa tabela, o F1 de uma categoria ou o R² de um número).
         let headline = metrics[0];
+        // Em %: as métricas de 0 a 1 (a acurácia, o mAP). A silhueta (de −1 a 1) e o MASE vão como são.
+        let percent = headline.higher && task != Task::Patterns;
         let table = task.table();
         self.set_columns(ui, table);
         let loss_key = if task == Task::Classification { "val_loss" } else { "train_loss" };
@@ -89,7 +91,7 @@ impl FraComparar {
                     "taxa": runs::short_number(r.lr),
                     // Em %, com uma casa (acurácia e mAP vão de 0 a 1); número, para ordenar certo.
                     // O MASE da série vai como é (abaixo de 1 ganhou da régua).
-                    "resultado": best.map(|(v, _)| if headline.higher { (v * 1000.0).round() / 10.0 } else { (v * 1000.0).round() / 1000.0 }),
+                    "resultado": best.map(|(v, _)| if percent { (v * 1000.0).round() / 10.0 } else { (v * 1000.0).round() / 1000.0 }),
                     "melhor_epoca": best.map(|(_, e)| e),
                     "perda_final": r.last(loss_key).map(|v| (v * 10_000.0).round() / 10_000.0),
                     "tempo": r.seconds.map(runs::duration).unwrap_or_default(),
@@ -106,7 +108,9 @@ impl FraComparar {
         }
         // O resultado é a primeira métrica da tarefa (o AUROC na anomalia, o mAP 50-95 na detecção).
         let name = headline.label.trim_end_matches([' ', '↑', '↓']);
-        let what = if headline.higher {
+        let what = if task == Task::Patterns {
+            format!("a melhor {}, de −1 a 1 (maior é melhor)", name.to_lowercase())
+        } else if headline.higher {
             format!("o melhor valor de {name}, em % (maior é melhor)")
         } else {
             format!("o {name} no fim (menor é melhor; abaixo de 1, ganhou da régua)")
@@ -128,7 +132,14 @@ impl FraComparar {
     fn set_columns(&mut self, ui: &mut Ui, table: bool) {
         let col = |field: &str, title: &str, width: f64| ColumnSpec { field: field.into(), title: title.into(), width: Some(width), ..Default::default() };
         let mut specs = vec![col("numero", "#", 40.0), col("quando", "Quando", 80.0), col("modelo", "Modelo", 180.0)];
-        if session::task() == Task::Forecast {
+        if session::task() == Task::Patterns {
+            specs.extend([
+                col("epocas", "Épocas", 65.0),
+                col("taxa", "Taxa", 70.0),
+                col("resultado", "Resultado ↑", 100.0),
+                col("perda_final", "Perda final ↓", 100.0),
+            ]);
+        } else if session::task() == Task::Forecast {
             specs.extend([
                 col("epocas", "Rodadas", 70.0),
                 col("taxa", "Taxa", 70.0),
@@ -202,7 +213,12 @@ impl FraComparar {
                 }
             })
             .collect();
-        let per = if session::task().table() { "rodada" } else { "época" };
+        let per = match session::task() {
+            Task::Patterns if metric.key == "silhouette" => "número de grupos",
+            Task::Patterns => "época",
+            t if t.table() => "rodada",
+            _ => "época",
+        };
         self.chtComparar.set_title(ui, format!("{} por {per}", metric.label));
         self.chtComparar.set_labels(ui, &labels);
         self.chtComparar.set_series(ui, &series);

@@ -240,7 +240,63 @@ pub fn summary(project: &Project) -> (bool, String) {
         Ok(info) => info,
         Err(e) => return (false, e),
     };
-    if project.task == crate::store::Task::Forecast { series_summary_of(&info, data) } else { summary_of(&info, data) }
+    match project.task {
+        crate::store::Task::Forecast => series_summary_of(&info, data),
+        crate::store::Task::Patterns => patterns_summary_of(&info, data),
+        _ => summary_of(&info, data),
+    }
+}
+
+/// Padrões: a coluna só para medir (a escolhida; vazia, nenhuma: aqui não há resposta a sugerir).
+pub fn measure_column(data: &DataSource) -> String {
+    data.target.trim().to_string()
+}
+
+/// Padrões: as colunas que entram (os números e as categorias, sem a que só mede e as tiradas).
+pub fn pattern_features(info: &Value, data: &DataSource) -> Vec<String> {
+    let measure = measure_column(data);
+    columns(info)
+        .into_iter()
+        .filter(|c| *c != measure && !data.ignored.contains(c) && matches!(kind_of(info, c).as_str(), "number" | "category"))
+        .collect()
+}
+
+/// O resumo dos Padrões: as linhas, as colunas que entram e a coluna só para medir.
+pub fn patterns_summary_of(info: &Value, data: &DataSource) -> (bool, String) {
+    let columns = columns(info);
+    if columns.is_empty() {
+        return summary_of(info, data);
+    }
+    let rows = info.pointer("/fingerprint/rows").and_then(Value::as_u64).unwrap_or(0);
+    let n = pattern_features(info, data).len();
+    let mut ok = true;
+    let mut text = format!("{} linhas, {}.", thousands(rows), store::plural(columns.len(), "coluna", "colunas"));
+    if n == 0 {
+        ok = false;
+        text.push_str(" Nenhuma coluna de número ou de categoria entra: confira os tipos e as colunas tiradas.");
+    } else {
+        text.push_str(&format!(" Procurar os padrões em {}.", store::plural(n, "coluna", "colunas")));
+    }
+    let measure = measure_column(data);
+    if !measure.is_empty() {
+        if columns.contains(&measure) {
+            text.push_str(&format!(" \"{measure}\" só mede (fica fora do treino)."));
+        } else {
+            ok = false;
+            text.push_str(&format!(" A tabela não tem a coluna \"{measure}\" (a que só mede): escolha outra ou nenhuma."));
+        }
+    }
+    if rows > 0 && rows < 20 {
+        ok = false;
+        text.push_str(" São precisas pelo menos 20 linhas.");
+    }
+    for w in info.get("warnings").and_then(Value::as_array).into_iter().flatten() {
+        // Os avisos da coluna a prever não valem: aqui não há resposta.
+        if !matches!(worker::text(w, "code").as_str(), "target_missing" | "imbalance" | "one_class" | "leak") {
+            text.push_str(&format!("\n⚠ {}", worker::text(w, "message")));
+        }
+    }
+    (ok, text)
 }
 
 /// Série no tempo: a coluna do valor (a escolhida ou a última de números que não é a data).

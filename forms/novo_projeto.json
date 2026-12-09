@@ -114,7 +114,7 @@
                 "class": "RadioGroup",
                 "name": "rgTipo",
                 "caption": "Tipo",
-                "items": "Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Movimento;Tabela;Série no tempo",
+                "items": "Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Movimento;Tabela;Série no tempo;Padrões",
                 "item_index": 0,
                 "columns": 4,
                 "on_change": "rgTipo_change",

@@ -66,6 +66,23 @@ impl FraTesteTabela {
         self.data.last = None;
         self.data.shown = finished_run();
         self.btnTesteSalvar.set_enabled(ui, false);
+        // As colunas do projeto anterior saem junto com as linhas: ficam as do começo da tarefa.
+        let start: &[&str] = if session::task() == Task::Patterns {
+            &["grupo", "nota", "estranha", "por quê"]
+        } else {
+            &["previsão", "confiança", "acertou"]
+        };
+        let specs: Vec<ColumnSpec> = start
+            .iter()
+            .enumerate()
+            .map(|(i, c)| ColumnSpec {
+                field: format!("c{i}"),
+                title: first_upper(c),
+                width: Some(if *c == "por quê" { 320.0 } else { 100.0 }),
+                ..Default::default()
+            })
+            .collect();
+        self.dgTeste.set_columns(ui, &specs);
         let _ = data_set(ui, self.cdsTeste.id).load_json(&Value::Array(Vec::new()));
         self.memMatriz.set_text(ui, "");
         self.chtPrevisto.set_series(ui, &[]);
@@ -220,7 +237,7 @@ impl FraTesteTabela {
             .collect();
         if let Some(n) = res.get("outliers").and_then(Value::as_u64) {
             lines.push(format!(
-                "{} acima da nota {}: as estranhas.\nElas vêm no topo da grade, e a coluna \"por quê\" diz o que puxou a nota.",
+                "{} acima da nota {}: as estranhas.\nElas vêm no topo da grade; o \"por quê\"\ndiz a coluna que puxou a nota.",
                 store::plural(n as usize, "linha", "linhas"),
                 store::decimal(res.get("threshold").and_then(Value::as_f64).unwrap_or(0.0), 3)
             ));

@@ -7,7 +7,10 @@
 Treino de modelos de imagem, com o modelo pronto em **ONNX** no fim: **classificação**,
 **vários rótulos**, **detecção** (retângulos), **segmentação** (contornos), **pontos-chave**,
 **anomalia** (treina só com peças boas), **semelhança** (busca por imagens parecidas) e
-**movimento** (o que cada pessoa faz num vídeo, pelos pontos do corpo). Feito
+**movimento** (o que cada pessoa faz num vídeo, pelos pontos do corpo), e de **tabela**
+(um CSV, um Excel, um Parquet ou um SQLite): **tabela** (prever uma coluna), **série no tempo**
+(os próximos dias de cada série, com a faixa) e **padrões** (os grupos e as linhas fora do
+normal). Feito
 com o [Aylis](../aylis); o treino usa só bibliotecas de licença livre (Apache 2.0), sem a AGPL
 do Ultralytics.
 
@@ -22,11 +25,15 @@ cria, configura, treina e testa os projetos como na tela).
 ![Início: a lista de projetos e o ambiente](docs/images/inicio.webp)
 
 **2. Datasets prontos**: bases de imagens já anotadas no Hugging Face, no Roboflow, no Kaggle e em
-bases conhecidas, com a licença, se pode ser usada num produto comercial e uma prévia das imagens.
+bases conhecidas, com a licença, se pode ser usada num produto comercial e uma prévia das imagens;
+nas tarefas de tabela, as tabelas do Hugging Face, do OpenML, do Kaggle e as bases conhecidas
+(Adult, California Housing, ETTh1, Wholesale Customers, Credit Card Fraud).
 **Baixar e criar projeto** traz a base e monta o projeto; as chaves do Roboflow, do Kaggle e o token
 do Hugging Face ficam em **Chaves de acesso**.
 
 ![Datasets prontos: a busca, a licença e a prévia das imagens](docs/images/datasets.webp)
+
+![Datasets prontos com a tarefa Tabela: as bases conhecidas e as do Hugging Face](docs/images/datasets-tabelas.webp)
 
 **3. Projeto**: o nome, onde estão as imagens e os labels, e onde o `.onnx` é salvo.
 
@@ -40,6 +47,14 @@ o padrão e a faixa. O clique não mexe no campo, e Esc sai do modo.
 As abas seguem a ordem do trabalho, e só aparecem as que servem ao tipo do projeto: a Anotar só
 onde há caixas, contornos ou pontos, e o Movimento troca a Galeria, a Anotar, as Cópias e o Testar
 pela Trechos.
+
+**Dados** (nas tarefas de tabela, no lugar da Galeria, da Anotar e das Cópias): a coluna a
+prever, cada coluna com o tipo descoberto (número, categoria, data, texto, identificador), os
+vazios, os valores diferentes e o gráfico, os avisos (a coluna que entrega a resposta, a classe
+rara) e as primeiras linhas. Uma data num formato que não se adivinha (`20240315`, `15-mar-24`)
+ganha o formato escrito na coluna (`aaaammdd`, `dd-mmm-aa`).
+
+![Dados: as colunas, o tipo de cada uma e o gráfico da coluna](docs/images/dados.webp)
 
 **4. Galeria**: as imagens do projeto, com as caixas da anotação.
 
@@ -81,6 +96,23 @@ Na anomalia, cada imagem vem com a nota e o mapa de onde ela foge das peças boa
 duvidosas primeiro**, as que o modelo mais hesita vêm no começo.
 
 ![Testar na anomalia: o mapa de calor e a dúvida](docs/images/testar-anomalia.webp)
+
+Numa **tabela**, o Testar roda o ONNX nas linhas da validação (ou noutra tabela com as mesmas
+colunas): a previsão de cada linha com a confiança, o acerto ou o erro, a matriz de confusão (ou o
+previsto × real) e quanto cada coluna pesa. **Salvar com as previsões...** grava o CSV.
+
+![Testar numa tabela: a previsão de cada linha e o peso das colunas](docs/images/testar-tabela.webp)
+
+Na **série no tempo**, o gráfico mostra o fim de cada série, a última validação e o futuro com a
+faixa (de 10% a 90%), e o erro comparado com repetir a última estação (o MASE).
+
+![Testar numa série: o real, a previsão e a faixa](docs/images/testar-serie.webp)
+
+Nos **padrões**, cada linha ganha o grupo e a nota (quanto foge do normal), as estranhas primeiro,
+com o **por quê** (a coluna que puxou a nota); ao lado, o mapa das linhas e o que cada grupo tem de
+diferente.
+
+![Testar nos padrões: os grupos, as estranhas e o mapa](docs/images/testar-padroes.webp)
 
 **10. Comparar**: os treinos lado a lado (com os ms por imagem), para acertar os parâmetros.
 
@@ -137,10 +169,27 @@ para uma pessoa revisar (Confirmar ou Descartar).
        confirma o que a rede dos pontos achou. É mais pesado e vai num segundo ONNX ao lado.
      - Os primeiros pesos (ViTPose e RT-DETR, cerca de 450 MB) vêm do Hugging Face no primeiro
        treino.
+   - **Tabela**, **Série no tempo** e **Padrões**: o arquivo da tabela (`.csv`, `.xlsx`,
+     `.parquet` ou SQLite, com a tabela ou uma consulta `SELECT ... JOIN ...`; o banco é aberto
+     só para leitura) e a coluna a prever (nos padrões, a coluna **só para medir**: as linhas
+     estranhas já conhecidas, que ficam fora do treino). O **Preparar** do Ambiente instala as
+     bibliotecas das tabelas (scikit-learn, LightGBM, XGBoost, skl2onnx; o Chronos-Bolt para as
+     séries baixa os pesos no primeiro treino).
+     - **Tabela**: categoria ou número, pelo LightGBM, o XGBoost ou uma rede pequena; o **Automático** treina os candidatos e fica com o melhor na validação.
+     - **Série no tempo**: a data, o valor e, se houver várias, a coluna da série (uma loja, um
+       produto). Prevê o horizonte escolhido com a faixa de 10% a 90% (o LightGBM de quantis, o
+       Chronos-Bolt ou o ingênuo sazonal), validando nas últimas janelas de cada série.
+     - **Padrões**: os grupos (k-means ou mistura gaussiana, o número escolhido pela silhueta) e
+       as linhas estranhas (Isolation Forest ou um autoencoder), com o mapa (PCA). As estranhas
+       saem antes de achar os grupos, para não virarem um grupo só delas.
    **Datasets prontos** (na barra lateral): procura bases de imagens já anotadas para começar
    um modelo, no Hugging Face (a API pública, sem conta; os mais baixados primeiro), numa lista
    de bases conhecidas (Open Images, COCO, Oxford-IIIT Pet, VisA, MVTec AD, ImageNet, Pascal VOC,
-   CIFAR) e, com a chave de cada um, no **Roboflow Universe** e no **Kaggle**. Filtre pela tarefa e pelo texto (em inglês acha mais). Cada base mostra a licença e
+   CIFAR) e, com a chave de cada um, no **Roboflow Universe** e no **Kaggle**. Filtre pela tarefa e pelo texto (em inglês acha mais).
+   Nas tarefas **Tabela**, **Série no tempo** e **Padrões**, a busca traz tabelas: as do Hugging Face, as do
+   **OpenML** (sem conta, pelo nome do dataset, como `adult` ou `wholesale customers`), as do Kaggle e as
+   bases conhecidas (Adult, California Housing, ETTh1, Wholesale Customers, Credit Card Fraud). A tabela
+   vem inteira, num arquivo só, e o projeto já sai com a coluna a prever que a fonte sugere. Cada base mostra a licença e
    um selo de uso comercial:
    - **sim** (MIT, Apache, CC BY, CC0...): pode usar num produto, dando o crédito onde a licença
      pede;
@@ -384,8 +433,11 @@ Em **Ambiente**, **Ligar o servidor** abre um servidor MCP (Streamable HTTP), po
 | `suggest_annotations` | Caixas, contornos ou pontos sugeridos (o modelo do projeto, OWLv2, Grounding DINO, SAM 3, Qwen3-VL, ViTPose, MediaPipe), sem gravar: o agente confere e grava com `set_annotations`. As perguntas em inglês de cada classe mudam em `edit_classes` (`prompts`) |
 | `measure_suggestions` | Mede uma ou mais fontes nas imagens já anotadas: precisão, recall e F1 no limiar das opções, o melhor limiar e o recall sem olhar a classe |
 | `import_videos` | Tira imagens de vídeos para o projeto, como o **Importar vídeos...** da Galeria (o intervalo, o lado maior e a categoria) |
-| `search_datasets` | Procura datasets prontos (Hugging Face, bases conhecidas e, com a chave, Roboflow Universe e Kaggle) pelo texto e pela tarefa, com a licença e se pode usar comercialmente (`commercial`: yes, conditions, no, unknown) |
-| `download_dataset` | Baixa um dataset (Hugging Face, Roboflow ou Kaggle) e cria o projeto, como o **Baixar e criar projeto** (`max_images`: 1000 por padrão, 0 o inteiro; `plan`: true só mostra o que viria, sem baixar) |
+| `inspect_table` | Lê uma tabela (a de um projeto ou um arquivo) como a aba Dados: as colunas com o tipo, os vazios, os avisos, a coluna a prever sugerida, as primeiras linhas e se os dados servem para a tarefa |
+| `predict_table` | Roda o ONNX de um projeto de tabela: a previsão de cada linha (com o acerto e as métricas, se houver a resposta; `validation`: só a validação), a previsão das séries com a faixa, ou o grupo, a nota e o porquê de cada linha nos padrões; `save` grava o CSV |
+| `explain` | O que o modelo de tabela aprendeu: o peso de cada coluna, as métricas, o erro da série ou o que cada grupo tem de diferente e o normal de cada coluna |
+| `search_datasets` | Procura datasets prontos (Hugging Face, OpenML nas tarefas de tabela, bases conhecidas e, com a chave, Roboflow Universe e Kaggle) pelo texto e pela tarefa, com a licença e se pode usar comercialmente (`commercial`: yes, conditions, no, unknown); `download_id` é o que passar ao `download_dataset` |
+| `download_dataset` | Baixa um dataset (Hugging Face, OpenML, Roboflow, Kaggle ou uma base conhecida de tabela) e cria o projeto, como o **Baixar e criar projeto** (`max_images`: 1000 por padrão, 0 o inteiro; `plan`: true só mostra o que viria, sem baixar) |
 | `list_segments`, `edit_segments` | Os vídeos e os trechos de um projeto de movimento, como a aba Trechos: juntar e apagar trechos e marcar um vídeo como revisto |
 | `watch_video` | Roda o modelo num vídeo gravado como a aba Câmera: o rastreamento, a regra e os alertas (com a foto), e os alertas por hora |
 | `list_alerts`, `review_alert` | Os alertas da aba Câmera com a revisão de cada um, e a revisão (confirmado ou descartado) que o usuário decidiu |
@@ -416,6 +468,9 @@ aparece na aba Avançado na hora.
 | Pontos-chave | RF-DETR Keypoint (prévia) | Apache 2.0 |
 | Anomalia | PatchCore sobre Wide ResNet-50, EfficientNet-B0 ou MobileNetV4 Small (timm) | Apache 2.0 (o método é implementado no Lerdo); os pesos como na classificação |
 | Semelhança | os mesmos da classificação, com uma projeção e a perda ArcFace ou CosFace | como na classificação |
+| Tabela | LightGBM, XGBoost e uma rede pequena (PyTorch); o preparo das colunas (scikit-learn) dentro do ONNX (skl2onnx) | MIT, Apache 2.0 e BSD |
+| Série no tempo | LightGBM de quantis, [Chronos-Bolt](https://huggingface.co/amazon/chronos-bolt-small) (Amazon) e o ingênuo sazonal | MIT e Apache 2.0 |
+| Padrões | k-means, mistura gaussiana, Isolation Forest e PCA (scikit-learn) e um autoencoder (PyTorch) | BSD |
 | Movimento | uma TCN pequena sobre os pontos do corpo (ViTPose ou um projeto de pontos-chave); o clipe opcional sobre o MobileNetV4 Small | o código é do Lerdo; ViTPose e RT-DETR Apache 2.0; o MobileNetV4 como na classificação |
 
 **As imagens nunca são recortadas nem mudam de proporção** (no treino, na validação e no ONNX; só
@@ -446,6 +501,16 @@ As outras tarefas recebem a mesma entrada da classificação (ou da detecção, 
 
 Com o ONNX em FP16 ou INT8, a entrada e a saída continuam em float32.
 
+Os ONNX de **tabela** recebem **uma entrada por coluna**, com o nome dela (`[N, 1]`: texto nas
+categorias, float32 nos números) e fazem o preparo por dentro (os vazios, as categorias, a
+escala): passe as colunas como estão na tabela. O `.json` ao lado diz as colunas e as métricas.
+
+| Tarefa | Saída do ONNX |
+|---|---|
+| Tabela | categoria: `label` e `probabilities` `[N, classes]` (as classes no `.json`); número: `value` `[N, 1]` |
+| Série no tempo | `forecast` `[N, horizonte, quantis]` (os quantis no `.json`); a entrada é a janela dos últimos valores de cada série e o calendário, como em `forecast.py` |
+| Padrões | `group` (o grupo, na ordem do `.json`), `group_scores`, `map` (o ponto do mapa) e `score` (a nota: acima do `threshold` do `.json`, estranha) |
+
 ## Organização
 
 | Caminho | O que é |
@@ -457,6 +522,10 @@ Com o ONNX em FP16 ou INT8, a entrada e a saída continuam em float32.
 | `rust/src/options.rs` | As opções avançadas: o padrão, a faixa, a dica e o grupo de cada uma (a aba Avançado e o MCP leem daqui) |
 | `rust/src/help.rs` | O modo de ajuda (o cursor com "?", o campo sob o mouse pelo `tag_string`) e o texto de cada campo das telas (o das opções vem do `options.rs`) |
 | `rust/src/datasets.rs` | A busca de datasets prontos (a API do Hugging Face e as bases conhecidas), a leitura de cada licença (se deixa o uso comercial) e o download que cria o projeto |
+| `rust/src/tables.rs`, `rust/src/forms/fratabela.rs`, `fratestetabela.rs` | As tabelas: o `inspect`, a aba Dados e o Testar das três tarefas |
+| `trainer/lerdo_trainer/tabdata.py`, `tabular.py`, `tabonnx.py`, `forecast.py`, `patterns.py` | A leitura das tabelas (os tipos, as datas, o SQLite) e o treino da Tabela, da Série no tempo e dos Padrões |
+| `trainer/lerdo_trainer/tabhub.py` | O download das tabelas (Hugging Face, OpenML, Kaggle e as bases conhecidas) |
+| `docs/TABELAS.md` | O plano e as decisões das tarefas de tabela |
 | `trainer/lerdo_trainer/hubdata.py` | O download de um dataset do Hugging Face (o comando `dataset` do worker): o plano, a amostra e a conversão para pastas, YOLO ou COCO |
 | `rust/src/keys.rs`, `rust/src/extsets.rs`, `trainer/lerdo_trainer/extdata.py` | As chaves de acesso, a busca no Roboflow Universe e no Kaggle e o download do zip deles (extraído e convertido pelo `hubdata.py`) |
 | `rust/src/motion.rs`, `rust/src/forms/fratrechos.rs`, `trainer/lerdo_trainer/motion.py` e `pose.py` | O Movimento: os trechos, a aba Trechos, os pontos do corpo (ViTPose ou um projeto), o treino, o clipe, o DTW e a Câmera |

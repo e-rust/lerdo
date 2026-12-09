@@ -268,6 +268,9 @@ fn task_label(task: &str) -> String {
         "zero-shot-image-classification" => "classificação sem treino".into(),
         "image-to-text" => "imagem para texto".into(),
         "depth-estimation" => "profundidade".into(),
+        "tabular-classification" => "tabela (categoria)".into(),
+        "tabular-regression" => "tabela (número)".into(),
+        "time-series-forecasting" => "série no tempo".into(),
         other => other.replace('-', " "),
     }
 }

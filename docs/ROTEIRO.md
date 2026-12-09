@@ -62,7 +62,14 @@ Cada projeto gera um ONNX. Vários casos pedem um depois do outro.
 | Testar num vídeo ou numa câmera | feito | Aba **Câmera**: o vídeo gravado, o endereço RTSP/HTTP ou a webcam; o modelo do projeto (e a cadeia) a cada quadro escolhido, e o alerta quando um objeto da regra (as classes, a resposta da cadeia, os segundos em cena, o intervalo) fica em cena. É um teste do modelo: nada é avisado a outro sistema. |
 | Revisão por uma pessoa | feito | Cada alerta é conferido por uma pessoa, e os errados viram dados para treinar de novo. Na aba Câmera, **Confirmar** e **Descartar** em cada alerta (com a foto); no MCP, `list_alerts` e `review_alert`. |
 
-## 5. Casos discutidos
+## 5. Tabelas
+
+| Item | Situação | O que é |
+|---|---|---|
+| Tabela, Série no tempo e Padrões | feito | Três tarefas para dados de tabela (CSV, Excel, Parquet, SQLite): prever uma coluna, prever os próximos passos de cada série com a faixa, achar os grupos e as linhas fora do normal. A aba Dados, o Testar de cada uma, os datasets de tabela (Hugging Face, OpenML, Kaggle, bases conhecidas) e as ferramentas `inspect_table`, `predict_table` e `explain` no MCP. O plano e as decisões estão em [TABELAS.md](TABELAS.md). |
+| Outros bancos | a fazer | DuckDB, PostgreSQL e MySQL pelo mesmo caminho do SQLite (pedem bibliotecas a mais e o usuário e a senha guardados como as chaves de acesso). |
+
+## 6. Casos discutidos
 
 Como cada caso usa as etapas acima:
 

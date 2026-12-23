@@ -90,3 +90,20 @@ Como cada caso usa as etapas acima:
 
 Reconhecimento facial e câmeras de loja lidam com dados pessoais (biométricos, no caso do rosto):
 pedem base legal na LGPD, aviso às pessoas e revisão humana das decisões.
+
+## 7. O que ainda não é do Aylis (conferido na 0.31.0)
+
+Código próprio que fica até o Aylis cobrir o mesmo:
+
+- **Servidor MCP** (`rust/src/mcp.rs`): o `McpServer` do Aylis só escuta em `127.0.0.1` e exige
+  token; trocar tiraria a conexão pela rede e a ponte que abre o app fechado.
+- **FFmpeg** (`rust/src/video.rs`, `rust/src/ffi/ffmpeg.rs`): os quadros de um vídeo a cada N
+  segundos e os formatos que o Aylis não abre.
+- **Zoom** (`rust/src/zoom.rs`, `rust/src/forms/frazoom.rs`): o `zoomable` do `Image` não leva
+  junto as caixas desenhadas por cima.
+- **Dica da legenda do gráfico** (`rust/src/forms/fratreino.rs`): o `Chart` não tem dica por item.
+- **Parar o treino com os processos filhos** (`rust/src/worker.rs`): usa o `taskkill`.
+- **Parâmetros na URL** (`with_query` em `rust/src/net.rs`): o `HttpRequest` não os codifica.
+
+Falta conferir no app, depois da troca para a 0.31.0: o gráfico durante um treino, o download do
+Python e as buscas no Roboflow e no Kaggle (precisam das chaves).

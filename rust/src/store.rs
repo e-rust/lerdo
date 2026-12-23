@@ -1580,12 +1580,13 @@ pub fn list() -> Vec<Project> {
     projects
 }
 
-/// Apaga a pasta do projeto (treinos e ONNX inclusive; os dados de origem não são tocados).
+/// Manda a pasta do projeto para a Lixeira (treinos e ONNX inclusive; os dados de origem não são
+/// tocados).
 pub fn delete(project: &Project) -> Result<(), String> {
     if project.id.is_empty() || project.id.contains(['/', '\\', '.']) {
         return Err("Projeto inválido.".into());
     }
-    std::fs::remove_dir_all(project.dir()).map_err(|e| format!("Não foi possível apagar o projeto: {e}"))
+    aylis::platform::move_to_trash(&[project.dir()]).map_err(|e| format!("Não foi possível excluir o projeto: {e}"))
 }
 
 /// Um nome de arquivo a partir do nome do projeto (só letras, números, `-` e `_`).

@@ -24,6 +24,7 @@ pub struct FrmAmbiente {
     pub btnCopiarMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
+    pub evSistema: ApplicationEvents,
     pub data: super::ambiente::Data,
 }
 
@@ -52,6 +53,7 @@ pub struct FrmAmbienteComponents {
     pub btnCopiarMcp: Button,
     pub lblMcp: Label,
     pub memLog: Memo,
+    pub evSistema: ApplicationEvents,
 }
 
 impl std::ops::Deref for FrmAmbiente {
@@ -89,6 +91,7 @@ impl FrmAmbiente {
             btnCopiarMcp: Button { id: handles::resolve(ui, root, "btnCopiarMcp", "Button", &mut problems) },
             lblMcp: Label { id: handles::resolve(ui, root, "lblMcp", "Label", &mut problems) },
             memLog: Memo { id: handles::resolve(ui, root, "memLog", "Memo", &mut problems) },
+            evSistema: ApplicationEvents { id: handles::resolve(ui, root, "evSistema", "ApplicationEvents", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -116,6 +119,7 @@ impl FrmAmbiente {
             btnCopiarMcp: instance.btnCopiarMcp,
             lblMcp: instance.lblMcp,
             memLog: instance.memLog,
+            evSistema: instance.evSistema,
         }));
         Ok(Box::new(instance))
     }
@@ -168,6 +172,19 @@ impl FrmAmbiente {
     pub fn get_mut(ui: &mut Ui) -> Option<&mut FrmAmbiente> {
         let form = ui.find_path("frmAmbiente")?;
         ui.form_instance_mut(form)
+    }
+
+    /// O ApplicationEvents deste form com o nome (`None` se não há um ApplicationEvents com ele).
+    pub fn find_application_events(&self, name: &str) -> Option<ApplicationEvents> {
+        match name {
+            "evSistema" => Some(self.evSistema),
+            _ => None,
+        }
+    }
+
+    /// O ApplicationEvents que disparou o evento (`None` se o `sender` não é um ApplicationEvents deste form).
+    pub fn sender_as_application_events(&self, ui: &Ui, sender: ComponentId) -> Option<ApplicationEvents> {
+        self.find_application_events(ui.name(sender)?)
     }
 
     /// O Button deste form com o nome (`None` se não há um Button com ele).

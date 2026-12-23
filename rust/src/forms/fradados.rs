@@ -264,16 +264,14 @@ impl FraDados {
         } else {
             PathBuf::from(&text)
         };
-        let mut cmd = std::process::Command::new("explorer.exe");
+        let target = path.display().to_string();
         if path.is_file() {
-            cmd.arg(format!("/select,{}", path.display()));
+            aylis::prelude::AppLink::reveal(ui, &target)
         } else if path.is_dir() {
-            cmd.arg(&path);
+            aylis::prelude::AppLink::open_url(ui, &target)
         } else {
-            return Err(format!("O caminho não existe: {}", path.display()));
+            Err(format!("O caminho não existe: {target}"))
         }
-        cmd.spawn().map_err(|e| format!("Não foi possível abrir o Explorer: {e}"))?;
-        Ok(())
     }
 
     pub fn btnPastaBase_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {

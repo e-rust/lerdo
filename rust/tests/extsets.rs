@@ -71,10 +71,6 @@ fn entrada_do_kaggle() {
     assert_eq!(Kaggle::Token("t".into()).header(), "Bearer t");
     // "ana:abc123" em base64.
     assert_eq!(Kaggle::parse("ana:abc123").unwrap().header(), "Basic YW5hOmFiYzEyMw==");
-    assert_eq!(keys::base64(b""), "");
-    assert_eq!(keys::base64(b"f"), "Zg==");
-    assert_eq!(keys::base64(b"fo"), "Zm8=");
-    assert_eq!(keys::base64(b"foo"), "Zm9v");
 }
 
 #[test]

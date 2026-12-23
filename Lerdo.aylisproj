@@ -1,7 +1,6 @@
 {
   "aylis_project": 1,
   "name": "Lerdo",
-  "language": "rust",
   "main_form": "frmPrincipal",
   "forms": [
     {
@@ -127,6 +126,9 @@
   ],
   "theme": "themes/lerdo.json",
   "font": "Inter",
+  "features": [
+    "http"
+  ],
   "output": {
     "dir": "runtime",
     "name": "Lerdo"

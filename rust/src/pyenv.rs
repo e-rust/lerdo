@@ -5,7 +5,6 @@
 //! arquivos da versão (a página da AMD para Windows: ROCm 7.2.1, PyTorch 2.9.1, Python 3.12,
 //! driver Adrenalin 26.2.2 ou mais novo), e as bibliotecas com versão exata.
 
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -236,15 +235,7 @@ pub fn python() -> Command {
     cmd
 }
 
-/// As placas de vídeo do Windows (para sugerir AMD, NVIDIA ou CPU).
-pub fn detect_gpus() -> Vec<String> {
-    let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_VideoController).Name"]);
-    worker::hide_window(&mut cmd);
-    let Ok(out) = cmd.output() else { return Vec::new() };
-    String::from_utf8_lossy(&out.stdout).lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect()
-}
-
+/// AMD, NVIDIA ou CPU, pelos nomes das placas de vídeo.
 pub fn suggest(gpus: &[String]) -> Accel {
     let has = |word: &str| gpus.iter().any(|g| g.to_uppercase().contains(word));
     if has("NVIDIA") {
@@ -296,51 +287,26 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// O SHA-256 de um arquivo, em hexadecimal.
+fn file_sha256(path: &Path) -> std::io::Result<String> {
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+    Ok(hex(&hasher.finalize()))
+}
+
 /// Baixa conferindo o SHA-256 (o arquivo só fica com o nome final se bater).
 fn download(url: &str, dest: &Path, sha256: &str, report: &dyn Fn(Msg), stop: &AtomicBool) -> Result<(), String> {
-    if let Ok(mut f) = std::fs::File::open(dest) {
-        let mut hasher = Sha256::new();
-        let mut buf = vec![0u8; 1 << 16];
-        while let Ok(n) = f.read(&mut buf) {
-            if n == 0 {
-                break;
-            }
-            hasher.update(&buf[..n]);
-        }
-        if hex(&hasher.finalize()) == sha256 {
-            return Ok(());
-        }
+    if file_sha256(dest).is_ok_and(|got| got == sha256) {
+        return Ok(());
     }
-    let response = ureq::get(url).call().map_err(|e| format!("Não foi possível baixar {url}: {e}"))?;
-    let total: Option<u64> = response.header("Content-Length").and_then(|s| s.parse().ok());
-    let mut reader = response.into_reader();
-    let tmp = dest.with_extension("part");
-    let mut file = std::fs::File::create(&tmp).map_err(|e| format!("Não foi possível gravar {}: {e}", tmp.display()))?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
-    let (mut done, mut shown) = (0u64, 0u64);
-    loop {
-        if stop.load(Ordering::Relaxed) {
-            drop(file);
-            let _ = std::fs::remove_file(&tmp);
-            return Err("Interrompido.".into());
+    let tmp = dest.with_extension("new");
+    let progress = |done: u64, total: u64| {
+        if total > 0 {
+            report(Msg::Progress(0.12 * done as f64 / total as f64));
         }
-        let n = reader.read(&mut buf).map_err(|e| format!("O download caiu: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        file.write_all(&buf[..n]).map_err(|e| format!("Não foi possível gravar: {e}"))?;
-        hasher.update(&buf[..n]);
-        done += n as u64;
-        if done - shown >= 1 << 20 {
-            shown = done;
-            if let Some(total) = total.filter(|t| *t > 0) {
-                report(Msg::Progress(0.12 * done as f64 / total as f64));
-            }
-        }
-    }
-    drop(file);
-    let got = hex(&hasher.finalize());
+    };
+    crate::net::download(url, &tmp, &progress, stop)?;
+    let got = file_sha256(&tmp).map_err(|e| format!("Não foi possível ler {}: {e}", tmp.display()))?;
     if got != sha256 {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("O arquivo baixado não confere (SHA-256 {got}). Tente de novo."));

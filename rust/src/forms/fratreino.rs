@@ -256,7 +256,7 @@ impl FraTreino {
                     let hidden = chart.data().get(index).is_some_and(|s| s.hidden);
                     chart.set_series_visible(index, hidden);
                 }
-                ui.request_repaint();
+                ui.damage(f.chtMetricas.id);
             });
         });
     }
@@ -911,14 +911,12 @@ impl FraTreino {
         Ok(())
     }
 
-    pub fn btnAbrirPasta_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) {
-        let _ = (ui, sender);
+    pub fn btnAbrirPasta_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
+        let _ = sender;
         // A pasta do ONNX do último treino (a pasta escolhida pode ter mudado depois dele).
         let last = session::project().trained_onnx().and_then(|p| p.parent().map(PathBuf::from));
         let dir = last.unwrap_or_else(|| session::project().onnx_dir());
-        let mut cmd = std::process::Command::new("explorer.exe");
-        cmd.arg(dir);
-        let _ = cmd.spawn();
+        aylis::prelude::AppLink::open_url(ui, &dir.display().to_string())
     }
 
     pub fn cbDesempenho_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {

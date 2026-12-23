@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::net;
 use crate::store::Task;
 
 /// O endereço da busca do Hugging Face.
@@ -434,12 +435,8 @@ pub fn is_vision(dataset: &Dataset) -> bool {
 /// A busca no Hugging Face (a rede: rode fora da thread da tela).
 pub fn search_hf(query: &Query) -> Result<Vec<Dataset>, String> {
     let url = hf_url(query);
-    let response = ureq::get(&url)
-        .timeout(Duration::from_secs(20))
-        .call()
-        .map_err(|e| format!("Não foi possível falar com o Hugging Face (sem internet?): {e}"))?;
-    let body = response.into_string().map_err(|e| format!("Não foi possível ler a resposta do Hugging Face: {e}"))?;
-    let found = parse_hf(&body, query.commercial_only)?;
+    let response = net::send(net::get(&url, 20)).map_err(|e| format!("Não foi possível falar com o Hugging Face (sem internet?): {e}"))?;
+    let found = parse_hf(&response.text(), query.commercial_only)?;
     Ok(if query.task.is_none() { found.into_iter().filter(is_vision).collect() } else { found })
 }
 
@@ -761,8 +758,8 @@ fn openml_license(text: &str) -> License {
 
 /// A ficha de um dataset do OpenML.
 fn openml_dataset(did: u64, rows: u64) -> Option<Dataset> {
-    let body = ureq::get(&format!("{OPENML_API}/data/{did}")).timeout(Duration::from_secs(15)).call().ok()?.into_string().ok()?;
-    let v: Value = serde_json::from_str(&body).ok()?;
+    let response = net::send(net::get(&format!("{OPENML_API}/data/{did}"), 15)).ok()?;
+    let v: Value = serde_json::from_slice(&response.body).ok()?;
     let d = v.get("data_set_description")?;
     let text = |k: &str| d.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
     let name = text("name");
@@ -807,16 +804,16 @@ pub fn search_openml(query: &Query) -> Result<Vec<Dataset>, String> {
     let mut reached = false;
     for name in openml_names(&query.text) {
         let url = format!("{OPENML_API}/data/list/limit/20/status/active/data_name/{}", encode(&name));
-        match ureq::get(&url).timeout(Duration::from_secs(15)).call() {
+        match net::send(net::get(&url, 15)) {
             Ok(response) => {
                 reached = true;
-                let v: Value = response.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+                let v: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
                 let list = v.pointer("/data/dataset").and_then(Value::as_array).cloned().unwrap_or_default();
                 items.extend(list.iter().filter_map(openml_item));
             }
             // "Nenhum resultado" volta como erro 412.
-            Err(ureq::Error::Status(_, _)) => reached = true,
-            Err(_) => {}
+            Err(net::Fail::Status(_)) => reached = true,
+            Err(net::Fail::Transport(_)) => {}
         }
         if !items.is_empty() {
             break;

@@ -262,7 +262,7 @@ impl FrmPrincipal {
         }
         let main = self.form.id;
         let text = format!(
-            "Excluir o projeto \"{}\"?\n\nApaga os treinos e o ONNX gerado ({}), sem volta. As pastas de imagens não são tocadas.",
+            "Excluir o projeto \"{}\"?\n\nOs treinos e o ONNX gerado ({}) vão para a Lixeira. As pastas de imagens não são tocadas.",
             project.name,
             project.dir().display()
         );

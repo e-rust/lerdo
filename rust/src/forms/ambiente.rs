@@ -64,14 +64,7 @@ impl FrmAmbiente {
         );
         self.lblEstado.set_text(ui, saved.as_ref().map_or_else(|| "Ainda não preparado.".to_string(), EnvStatus::describe_all));
         self.pbAmbiente.set_value(ui, if saved.as_ref().is_some_and(|s| s.ready) { 1.0 } else { 0.0 });
-        self.lblPlaca.set_text(ui, "Procurando a placa de vídeo...");
-        let form = self.form.id;
-        ui.background(form, pyenv::detect_gpus, move |ui, gpus| {
-            ui.with_form(form, move |f: &mut FrmAmbiente, ui| f.gpus_found(ui, gpus, saved));
-        });
-    }
-
-    fn gpus_found(&mut self, ui: &mut Ui, gpus: Vec<String>, saved: Option<EnvStatus>) {
+        let gpus: Vec<String> = self.evSistema.gpus(ui).unwrap_or_default().into_iter().map(|g| g.name).collect();
         let text = if gpus.is_empty() { "Nenhuma placa de vídeo encontrada.".to_string() } else { format!("Placa: {}", gpus.join(", ")) };
         self.lblPlaca.set_text(ui, text);
         let accel = saved.map_or_else(|| pyenv::suggest(&gpus), |s| s.accel);

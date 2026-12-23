@@ -343,14 +343,9 @@ impl FrmDatasets {
 
     /// Abre a página do dataset no navegador padrão.
     pub fn btnAbrir_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {
-        let _ = (ui, sender);
+        let _ = sender;
         let Some(d) = self.data.selected.and_then(|i| self.data.found.get(i)) else { return Ok(()) };
-        // O Explorer abre o endereço no navegador padrão.
-        std::process::Command::new("explorer.exe")
-            .arg(&d.url)
-            .spawn()
-            .map_err(|e| format!("Não foi possível abrir o navegador: {e}"))?;
-        Ok(())
+        aylis::prelude::AppLink::open_url(ui, &d.url).map_err(|e| format!("Não foi possível abrir o navegador: {e}"))
     }
 
     pub fn lvDatasets_item_click(&mut self, ui: &mut Ui, sender: crate::generated::ListView, value: i64) {

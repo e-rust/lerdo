@@ -6,12 +6,11 @@
 //! dataset no formato YOLO (ou na pasta por classe, na classificação) e o Kaggle manda o zip
 //! do dataset; o worker abre o zip e acha o que tem dentro.
 
-use std::time::Duration;
-
 use serde_json::Value;
 
 use crate::datasets::{Dataset, Query, license};
 use crate::keys;
+use crate::net;
 use crate::store::Task;
 
 pub const ROBOFLOW: &str = "Roboflow";
@@ -178,24 +177,17 @@ fn items(v: &Value) -> Vec<Value> {
 /// A busca no Roboflow Universe (`None`: sem a chave).
 pub fn search_roboflow(query: &Query) -> Option<Result<Vec<Dataset>, String>> {
     let key = keys::roboflow_key()?;
-    let mut request = ureq::get("https://api.roboflow.com/universe/search")
-        .timeout(Duration::from_secs(20))
-        .set("Authorization", &format!("Bearer {key}"))
-        .query("q", if query.text.trim().is_empty() { "images" } else { query.text.trim() })
-        .query("limit", "12")
-        .query("page", "1")
-        .query("api_key", &key);
+    let text = if query.text.trim().is_empty() { "images" } else { query.text.trim() };
+    let mut params = vec![("q", text), ("limit", "12"), ("page", "1"), ("api_key", key.as_str())];
     if let Some(kind) = query.task.and_then(roboflow_type) {
-        request = request.query("projectType", kind);
+        params.push(("projectType", kind));
     }
-    Some(match request.call() {
-        Ok(response) => response
-            .into_string()
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
+    let request = net::get(&net::with_query("https://api.roboflow.com/universe/search", &params), 20).bearer(&key);
+    Some(match net::send(request) {
+        Ok(response) => serde_json::from_slice::<Value>(&response.body)
             .map_err(|e| format!("Roboflow: resposta ilegível ({e})."))
             .map(|v| items(&v).iter().filter_map(from_roboflow).filter(|d| !query.commercial_only || d.license.commercial.allowed()).collect()),
-        Err(ureq::Error::Status(401 | 403, _)) => Err("Roboflow: a chave da API foi recusada (confira em Chaves de acesso).".into()),
+        Err(net::Fail::Status(401 | 403)) => Err("Roboflow: a chave da API foi recusada (confira em Chaves de acesso).".into()),
         Err(e) => Err(format!("Roboflow: {e}")),
     })
 }
@@ -261,20 +253,12 @@ fn kaggle_words(task: Option<Task>) -> &'static str {
 pub fn search_kaggle(query: &Query) -> Option<Result<Vec<Dataset>, String>> {
     let auth = keys::kaggle()?;
     let words = format!("{} {}", query.text.trim(), kaggle_words(query.task)).trim().to_string();
-    let request = ureq::get("https://www.kaggle.com/api/v1/datasets/list")
-        .timeout(Duration::from_secs(20))
-        .set("Authorization", &auth.header())
-        .query("search", &words)
-        .query("sortBy", "hottest")
-        .query("page", "1");
-    Some(match request.call() {
-        Ok(response) => response
-            .into_string()
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
+    let url = net::with_query("https://www.kaggle.com/api/v1/datasets/list", &[("search", &words), ("sortBy", "hottest"), ("page", "1")]);
+    Some(match net::send(net::get(&url, 20).header("Authorization", auth.header())) {
+        Ok(response) => serde_json::from_slice::<Value>(&response.body)
             .map_err(|e| format!("Kaggle: resposta ilegível ({e})."))
             .map(|v| items(&v).iter().filter_map(from_kaggle).filter(|d| !query.commercial_only || d.license.commercial.allowed()).collect()),
-        Err(ureq::Error::Status(401 | 403, _)) => Err("Kaggle: o acesso foi recusado (confira em Chaves de acesso).".into()),
+        Err(net::Fail::Status(401 | 403)) => Err("Kaggle: o acesso foi recusado (confira em Chaves de acesso).".into()),
         Err(e) => Err(format!("Kaggle: {e}")),
     })
 }

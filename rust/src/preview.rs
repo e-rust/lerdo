@@ -11,13 +11,13 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::io::Read;
 use std::path::PathBuf;
-use std::time::Duration;
 
+use aylis::prelude::HttpRequest;
 use serde_json::Value;
 
 use crate::datasets::{Dataset, encode};
+use crate::net;
 
 /// Quantas imagens a ficha mostra.
 pub const COUNT: usize = 6;
@@ -73,13 +73,16 @@ pub fn urls(dataset: &Dataset) -> Result<Vec<String>, String> {
 }
 
 fn get_json(url: &str) -> Result<Value, String> {
-    let mut request = ureq::get(url).timeout(Duration::from_secs(20)).set("User-Agent", "lerdo-preview");
-    if let Some(token) = hub_token(url) {
-        request = request.set("Authorization", &format!("Bearer {token}"));
+    serde_json::from_slice(&net::send(request(url, 20)).map_err(|e| e.to_string())?.body).map_err(|e| e.to_string())
+}
+
+/// O pedido, com o token quando é do Hugging Face.
+fn request(url: &str, seconds: u32) -> HttpRequest {
+    let request = net::get(url, seconds);
+    match hub_token(url) {
+        Some(token) => request.bearer(&token),
+        None => request,
     }
-    let response = request.call().map_err(|e| e.to_string())?;
-    let text = response.into_string().map_err(|e| e.to_string())?;
-    serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
 /// O token só vai para o Hugging Face (os datasets com aceite de termos).
@@ -156,17 +159,8 @@ fn download(url: &str, dir: &std::path::Path, id: &str) -> Result<PathBuf, Strin
     if path.is_file() {
         return Ok(path);
     }
-    let mut request = ureq::get(url).timeout(Duration::from_secs(30)).set("User-Agent", "lerdo-preview");
-    if let Some(token) = hub_token(url) {
-        request = request.set("Authorization", &format!("Bearer {token}"));
-    }
-    let response = request.call().map_err(|e| e.to_string())?;
-    let mut bytes = Vec::new();
-    response.into_reader().take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err("imagem grande demais para a prévia".into());
-    }
-    let tmp = path.with_extension("part");
-    std::fs::write(&tmp, &bytes).and_then(|()| std::fs::rename(&tmp, &path)).map_err(|e| e.to_string())?;
+    // O arquivo só aparece inteiro; as imagens das buscas também vêm por `http://`.
+    let request = request(url, 30).allow_http(true).max_response_bytes(MAX_BYTES).save_to(&path);
+    net::send(request).map_err(|e| e.to_string())?;
     Ok(path)
 }

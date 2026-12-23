@@ -505,7 +505,7 @@ fn show_thumb(ui: &mut Ui, slot: Slot, ready: Option<Ready>) {
             if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(slot.image) {
                 view.set_picture(Some(picture));
             }
-            ui.request_repaint();
+            ui.damage(slot.image);
             Some(size)
         }
         None => {

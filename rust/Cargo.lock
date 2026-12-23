@@ -482,34 +482,37 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "aylis"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f79568af13346f4bef50cfcef594c30fbbf960b051719384746bac7f3f1356b"
+checksum = "1be0637e6e3d710d3d8bfd29be853fa69a8a51020d9b3374b089a98e72814416"
 dependencies = [
  "aylis-3d",
+ "aylis-automation",
  "aylis-build",
  "aylis-controls",
+ "aylis-controls-system",
  "aylis-core",
  "aylis-data",
  "aylis-dbcontrols",
  "aylis-devlink",
+ "aylis-icons",
  "aylis-json",
  "aylis-media",
+ "aylis-platform-console",
  "aylis-platform-winit",
  "aylis-project",
- "aylis-remote",
+ "aylis-providers",
  "js-sys",
  "serde_json",
- "tungstenite",
  "wasm-bindgen",
  "web-sys",
 ]
 
 [[package]]
 name = "aylis-3d"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed3a779acd3ec40b9088acdfab2b5730ffc8128b17af4c9125ae20dac097b2aa"
+checksum = "19b5ce07971091da42089a0021fbe9346bc656395ab8117e7908c8625d29e123"
 dependencies = [
  "aylis-core",
  "bytemuck",
@@ -539,19 +542,54 @@ dependencies = [
 ]
 
 [[package]]
-name = "aylis-build"
-version = "0.18.0"
+name = "aylis-api"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32b38f593feba8d3dec9f422379f69789b5625b99ea19881229d3759ad43d9f4"
+checksum = "1164ad0a6fe35b3e47ec40269fd34002c6fba7c95af55240f6274ffb0c568095"
+dependencies = [
+ "aylis-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aylis-automation"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42b3cce4f307e629f5f07d653f84168d5fe45a3a2d3a3e044a45a3a648ecf9ef"
+dependencies = [
+ "aylis-api",
+ "aylis-controls",
+ "aylis-controls-system",
+ "aylis-core",
+ "aylis-data",
+ "aylis-db",
+ "aylis-dbcontrols",
+ "aylis-json",
+ "aylis-markdown",
+ "aylis-media",
+ "aylis-project",
+ "aylis-providers",
+ "aylis-vector",
+ "aylis-webview",
+ "getrandom 0.3.4",
+ "serde_json",
+]
+
+[[package]]
+name = "aylis-build"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8641e43f815519c254d8b89661b696ec432e54a7b034883469073a7d97b4fa86"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "aylis-controls"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07109c0d3fe4f030ee036255e04793aaf71a95d2deecb970a61505493f2a877a"
+checksum = "807613eac605ae7adabf939c302c40dc619a15fd402e8bd25db849dd7b043251"
 dependencies = [
  "aylis-controls-base",
  "aylis-controls-charts",
@@ -563,10 +601,11 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-base"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08c30bef1cfdb13800d28f7fbe0ce90a8c583ebcf060f253692c5aa9e248ccee"
+checksum = "fed19b377500242af878f0375901dcfac12e70a85139defb8c776ac4fe7e7a46"
 dependencies = [
+ "aylis-controls-system",
  "aylis-core",
  "fancy-regex",
  "gif",
@@ -581,9 +620,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-charts"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68f2436601c3dbe52bf61e2d777d75ae004139fa4deff92753627822568a1a7b"
+checksum = "5614ecbd0554dbd0bfce47b8d37fabd3dac04bbadb3284d6bd1e796c3319f5de"
 dependencies = [
  "aylis-core",
  "serde",
@@ -592,9 +631,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-device"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71d8a995df2e8a6854995049e55643b5f0e6832ba7a9136bbf9d14a5f1015964"
+checksum = "33d50cda8d114ced3d423753742be0532e5f56fd66244ccea6aa12bd3fd875e0"
 dependencies = [
  "aylis-core",
  "serde",
@@ -603,9 +642,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-editors"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2800c9b13d62f4750380cc1ded3be8c39a11a67345b941cfea5d629215fa5d46"
+checksum = "15ee5d0ad43f3703141c39b530a99c5accbeaacb0819d2408883844e23385712"
 dependencies = [
  "aylis-core",
  "image",
@@ -615,9 +654,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-industrial"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a8e30bc9df388ea980aff9b5792ffb34ff05d42cc003de0ce731d96b9d70323"
+checksum = "5db20d856b8af6c2235666cd9dee093f84cfa284c3ca150b636d9109b018e00e"
 dependencies = [
  "aylis-core",
  "serde",
@@ -625,20 +664,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "aylis-core"
-version = "0.18.0"
+name = "aylis-controls-system"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "142b89a6a2b0e9b6f5c5de61fe998c83115804a77f44df426accead20c86c137"
+checksum = "51991178685fad126f0cab3c6322c353eaabeee8865d0407d002b08818793969"
 dependencies = [
+ "aylis-core",
+ "fs4",
+ "libc",
+ "serde",
  "serde_json",
+ "windows",
+]
+
+[[package]]
+name = "aylis-core"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33ccf691faea928b3f97ef7f52e523dd7589a1b7a67bacf2a6432338d19bfc6b"
+dependencies = [
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
  "web-time",
 ]
 
 [[package]]
 name = "aylis-d2d"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e024154b7e339be619031b7add586de69d9a1c5d8dec42bb5587b1734d18928"
+checksum = "808f7b8247ff6dc2a3671ebe67f14c6539721c43201d443e71d5a41ed178628e"
 dependencies = [
  "aylis-core",
  "unicode-properties",
@@ -649,9 +704,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-data"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdf5bf58b2524eafc8e91d709ab44d1858aae32756ee355ce693d92e5d9cada4"
+checksum = "08be039f4aff7f7bf3994b2e45733e61f3a51b426dfb2fddefcda68d61296ab6"
 dependencies = [
  "aylis-core",
  "hashbrown 0.17.2",
@@ -660,10 +715,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "aylis-dbcontrols"
-version = "0.18.0"
+name = "aylis-db"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6530f8c91a21c1e57fb295d487f1451b600fc91e3f80e573049dfcf41d1ba7a7"
+checksum = "b1f84b160e227a832265644467fcf8059f3d70718d52e184fde0cd7fb2d1ef5c"
+dependencies = [
+ "aylis-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aylis-dbcontrols"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f44186939285b6bd7cf4e20a1c7fb6397e9027035ac46720b03a4301606c11d0"
 dependencies = [
  "aylis-controls",
  "aylis-core",
@@ -674,9 +740,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-devlink"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69b1b85f09e37958d627823a2dcbea9e74a43a12fea14d8f1746f2450574f627"
+checksum = "11b5eff57d6e641d46c1ef0bda08dc1aa6182661a912abc9f8a35fcbf0ff2c54"
 dependencies = [
  "getrandom 0.2.17",
  "serde_json",
@@ -685,10 +751,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "aylis-json"
-version = "0.18.0"
+name = "aylis-icons"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc1975388dee669454d220c28e5609a769a581c5cb95a22db3e3e8a669418eb5"
+checksum = "bd8850344988deb7c95556ea14d77b7791e03492107bc9521e29454d15292833"
+
+[[package]]
+name = "aylis-json"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "223e41533fbca9e2010d81d73e4aaa239cfa83c612554cb63dc155d1d8302034"
 dependencies = [
  "aylis-core",
  "serde_json",
@@ -696,9 +768,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-markdown"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ffcb86269631867575162d5871dd495dcba0da71fee99492fa46e438a4ef5b2"
+checksum = "91bfad739b8cd326074812b6ff5f14c3ddf9a306e83c7dec7752460a1a563dc3"
 dependencies = [
  "aylis-controls-base",
  "aylis-core",
@@ -707,11 +779,13 @@ dependencies = [
 
 [[package]]
 name = "aylis-media"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2990ce36b0299cee78f14ec13f1995bf190b8532b235ac121a37f98cfe3b88c8"
+checksum = "775597bde333dc010c5c99075209e45dcb53002d40ab4f014b84da7e6237ca73"
 dependencies = [
+ "aylis-controls-system",
  "aylis-core",
+ "block2 0.5.1",
  "cpal",
  "image",
  "jni 0.21.1",
@@ -722,22 +796,34 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
  "png",
+ "pulseaudio",
  "serde",
  "serde_json",
  "symphonia",
- "ureq 3.5.2",
+ "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "windows",
  "windows-core",
+ "x11-dl",
+ "zbus",
+]
+
+[[package]]
+name = "aylis-platform-console"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab5a7b0effedfb58d1b74d2ad2f3d124fa2eeb8b06cf852a70abd44308feecf1"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
 name = "aylis-platform-winit"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d001f829f7cad089d0c851674ba7ff599d0c28881bb5e22cc8bd0275cb221ef"
+checksum = "c3074e8213f93c02d665fd2bfe8a88df830ead09732b899666a6281a63cc5a0f"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -754,15 +840,19 @@ dependencies = [
  "glutin-winit",
  "jni 0.21.1",
  "js-sys",
+ "libc",
  "libloading",
  "log",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
+ "png",
+ "pulseaudio",
  "raw-window-handle",
  "rfd",
  "serde_json",
  "softbuffer",
- "ureq 3.5.2",
+ "trash",
+ "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wayland-backend",
@@ -783,12 +873,14 @@ dependencies = [
 
 [[package]]
 name = "aylis-project"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a2e0ba88373eb1bc6099fc174aeeffd2dadb60718619e3761e210e02a940877"
+checksum = "9db4c48d1c44a0eeb6c6fe4b4c21cd52fd8b9e74ae54317f742ebb1522edef97"
 dependencies = [
+ "aylis-api",
  "aylis-build",
  "aylis-core",
+ "aylis-icons",
  "aylis-json",
  "aylis-vector",
  "junction",
@@ -800,9 +892,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-providers"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fa568945b14f5233cc52d7c9689d27282ba1ee7a163a7b05cfc2b7eece48ba7"
+checksum = "ae02cae9f1b9271e14b238db57659cfa4e0a0d2bccf6fd1ba51922fab132a19e"
 dependencies = [
  "aylis-core",
  "aylis-data",
@@ -817,8 +909,9 @@ dependencies = [
  "serde_json",
  "sha2",
  "skrifa",
+ "spellbook",
  "tungstenite",
- "ureq 3.5.2",
+ "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -827,33 +920,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "aylis-remote"
-version = "0.18.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1da554fb22d5515aa1862e095036cba0536f33f6bfc4488a98bb7fc59ff8d4c"
-dependencies = [
- "aylis-controls",
- "aylis-core",
- "aylis-data",
- "aylis-dbcontrols",
- "aylis-json",
- "aylis-markdown",
- "aylis-media",
- "aylis-project",
- "aylis-providers",
- "aylis-vector",
- "aylis-webview",
- "getrandom 0.3.4",
- "miniz_oxide 0.8.9",
- "serde_json",
- "web-time",
-]
-
-[[package]]
 name = "aylis-skia"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "491976bec4f77235eb2edf1b595eb1a6317115d0808998d17d525503ec2e14bc"
+checksum = "7512604b9cb91c339e6bd40039d6e082933987172a777a61bc9137ac9b6f9529"
 dependencies = [
  "aylis-core",
  "skia-safe",
@@ -862,9 +932,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-vector"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66956abd219873d0178f90df909ca75bbe7ff920a56d16bf85dd5d04091bc8d9"
+checksum = "4bf4297db459bb1f359b71ee94b10dea8302aa73337500124737fb14b78d5f41"
 dependencies = [
  "aylis-core",
  "roxmltree",
@@ -873,9 +943,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-web"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4e483506f7c8ee1567dcc18385dec1aa9bf9bf9177893f1d2d35c04e14cedc2"
+checksum = "08a519eb34882ab7d150642bb3ed29d9b6c5f34a1f4834f26ccfef19bbf58903"
 dependencies = [
  "aylis-core",
  "js-sys",
@@ -885,9 +955,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-webview"
-version = "0.18.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1291fc7b96c97d457923350f51d0f2e4ffc40fb108d594bf2f57cc514f50f00"
+checksum = "6a99baa8e871a4d94a1f712689574f2ba6a60ffed5bb8200ebecaaede3acb357"
 dependencies = [
  "aylis-core",
 ]
@@ -1328,6 +1398,7 @@ dependencies = [
  "block2 0.6.2",
  "coreaudio-rs",
  "dasp_sample",
+ "futures",
  "jni 0.22.4",
  "js-sys",
  "libc",
@@ -1343,6 +1414,8 @@ dependencies = [
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
+ "portable-atomic",
+ "pulseaudio",
  "web-sys",
  "windows",
  "windows-core",
@@ -1481,17 +1554,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "displaydoc"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "dlib"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1592,6 +1654,17 @@ name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
+
+[[package]]
+name = "enum-primitive-derive"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba7795da175654fe16979af73f81f26a8ea27638d8d9823d317016888a63dc4c"
+dependencies = [
+ "num-traits",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "enumflags2"
@@ -1818,12 +1891,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
-name = "form_urlencoded"
-version = "1.2.3"
+name = "fs4"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
+checksum = "8640e34b88f7652208ce9e88b1a37a2ae95227d84abec377ccd3c5cfeb141ed4"
 dependencies = [
- "percent-encoding",
+ "rustix 1.1.6",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -1831,6 +1930,17 @@ name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
 
 [[package]]
 name = "futures-io"
@@ -1863,6 +1973,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures-sink"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
+
+[[package]]
 name = "futures-task"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1874,9 +1990,13 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
+ "futures-io",
  "futures-macro",
+ "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -2226,110 +2346,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
-name = "icu_collections"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd"
-dependencies = [
- "displaydoc",
- "potential_utf",
- "utf8_iter",
- "yoke",
- "zerofrom",
- "zerovec",
-]
-
-[[package]]
-name = "icu_locale_core"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0"
-dependencies = [
- "displaydoc",
- "litemap",
- "tinystr",
- "writeable",
- "zerovec",
-]
-
-[[package]]
-name = "icu_normalizer"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599"
-dependencies = [
- "icu_collections",
- "icu_normalizer_data",
- "icu_properties",
- "icu_provider",
- "smallvec",
- "zerovec",
-]
-
-[[package]]
-name = "icu_normalizer_data"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc"
-
-[[package]]
-name = "icu_properties"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f"
-dependencies = [
- "displaydoc",
- "icu_collections",
- "icu_locale_core",
- "icu_properties_data",
- "icu_provider",
- "zerotrie",
- "zerovec",
-]
-
-[[package]]
-name = "icu_properties_data"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf"
-
-[[package]]
-name = "icu_provider"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514"
-dependencies = [
- "displaydoc",
- "icu_locale_core",
- "writeable",
- "yoke",
- "zerofrom",
- "zerotrie",
- "zerovec",
-]
-
-[[package]]
-name = "idna"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de"
-dependencies = [
- "idna_adapter",
- "smallvec",
- "utf8_iter",
-]
-
-[[package]]
-name = "idna_adapter"
-version = "1.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
-dependencies = [
- "icu_normalizer",
- "icu_properties",
-]
-
-[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2429,6 +2445,42 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "jni"
@@ -2612,7 +2664,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tar",
- "ureq 2.12.1",
 ]
 
 [[package]]
@@ -2676,12 +2727,6 @@ name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
-
-[[package]]
-name = "litemap"
-version = "0.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "litrs"
@@ -2784,6 +2829,18 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "mio"
+version = "1.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
+dependencies = [
+ "libc",
+ "log",
+ "wasi",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3652,15 +3709,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "potential_utf"
-version = "0.1.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661"
-dependencies = [
- "zerovec",
-]
-
-[[package]]
 name = "ppv-lite86"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3718,6 +3766,22 @@ dependencies = [
  "bitflags 2.13.2",
  "memchr",
  "unicase",
+]
+
+[[package]]
+name = "pulseaudio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ba79a4c6904c987cc31fa50e9b750539404511c2dbd9ce95e5e58444177a21e"
+dependencies = [
+ "bitflags 2.13.2",
+ "byteorder",
+ "enum-primitive-derive",
+ "futures",
+ "log",
+ "mio",
+ "num-traits",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -4459,6 +4523,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash 0.2.0",
+ "hashbrown 0.17.2",
+]
+
+[[package]]
 name = "spirv"
 version = "0.4.0+sdk-1.4.341.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4843,16 +4917,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tinystr"
-version = "0.8.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
-dependencies = [
- "displaydoc",
- "zerovec",
-]
-
-[[package]]
 name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4948,6 +5012,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
+]
+
+[[package]]
+name = "trash"
+version = "5.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e1720ba5e47e99caccf9c4ffa27fff6721ef3739be724bca9f1cff22e6a4e79"
+dependencies = [
+ "jiff",
+ "libc",
+ "log",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "urlencoding",
+ "windows",
 ]
 
 [[package]]
@@ -5079,22 +5158,6 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "ureq"
-version = "2.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02d1a66277ed75f640d608235660df48c8e3c19f3b4edb6a263315626cc3c01d"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "log",
- "once_cell",
- "rustls",
- "rustls-pki-types",
- "url",
- "webpki-roots 0.26.11",
-]
-
-[[package]]
-name = "ureq"
 version = "3.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d"
@@ -5124,18 +5187,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "url"
-version = "2.5.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
-dependencies = [
- "form_urlencoded",
- "idna",
- "percent-encoding",
- "serde",
-]
-
-[[package]]
 name = "urlencoding"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5152,21 +5203,6 @@ name = "utf8-zero"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
-
-[[package]]
-name = "utf8_iter"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0"
-dependencies = [
- "utf_types",
-]
-
-[[package]]
-name = "utf_types"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uuid"
@@ -5279,6 +5315,7 @@ checksum = "38a91b4eaddff87b1cd1074985e3713da4af2c49742d1b356b2c01670a67a078"
 dependencies = [
  "cc",
  "downcast-rs",
+ "log",
  "rustix 1.1.6",
  "scoped-tls",
  "smallvec",
@@ -5991,12 +6028,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "writeable"
-version = "0.6.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
-
-[[package]]
 name = "x11-dl"
 version = "2.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6263,39 +6294,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "zerotrie"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f"
-dependencies = [
- "displaydoc",
- "yoke",
- "zerofrom",
-]
-
-[[package]]
-name = "zerovec"
-version = "0.11.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40"
-dependencies = [
- "yoke",
- "zerofrom",
- "zerovec-derive",
-]
-
-[[package]]
-name = "zerovec-derive"
-version = "0.11.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]

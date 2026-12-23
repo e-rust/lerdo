@@ -309,7 +309,7 @@ para uma pessoa revisar (Confirmar ou Descartar).
    onde o `.onnx` é salvo (vazio: a pasta `onnx` do projeto), com **Escolher...** e o botão que
    abre cada pasta no Explorer. **Salvar** grava (com outras pastas, os dados são conferidos de
    novo); embaixo ficam o resumo dos dados e os botões **Verificar os dados** e **Excluir
-   projeto**.
+   projeto** (a pasta do projeto vai para a Lixeira).
 4. **Galeria** (aba): as imagens do projeto, 48 por página, filtradas por categoria, com as
    caixas desenhadas na detecção; clicar numa mostra a imagem grande ao lado.
    **Rotular** (nos projetos com uma pasta por categoria e nos vários rótulos): escolha as imagens e a categoria de
@@ -620,6 +620,7 @@ com os pesos das classes (três ou mais, o `class_weights`): o ONNX calcula
 | `rust/src/scan.rs` | A conferência dos dados antes do treino |
 | `rust/src/gallery.rs` | As imagens do projeto (categorias e caixas) e o desenho da grade e das caixas |
 | `rust/src/pyenv.rs` | O Python portátil e as bibliotecas (versões fixas) |
+| `rust/src/net.rs` | Os pedidos HTTP das threads de trabalho (as buscas, as prévias, o Python), pelo HTTP do Aylis |
 | `rust/src/worker.rs` | O processo do Python e os eventos dele |
 | `rust/src/mcp.rs` | O servidor MCP, a ponte stdio e a entrada no Claude Desktop |
 | `trainer/lerdo_trainer/` | O treino em Python (embutido no executável e gravado na pasta do app ao abrir) |

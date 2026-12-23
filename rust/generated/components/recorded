@@ -1,97 +1,97 @@
 {
-  "rust/fraAnotar": {
+  "fraAnotar": {
     "nanos": 1796528763032786800,
     "len": 94772
   },
-  "rust/fraAvancado": {
+  "fraAvancado": {
     "nanos": 1796749449685648600,
     "len": 5660
   },
-  "rust/fraCaixa": {
+  "fraCaixa": {
     "nanos": 1796085503248000100,
     "len": 464
   },
-  "rust/fraCamera": {
+  "fraCamera": {
     "nanos": 1796527697905538400,
     "len": 15296
   },
-  "rust/fraComparar": {
+  "fraComparar": {
     "nanos": 1796842365268010100,
     "len": 11115
   },
-  "rust/fraCopias": {
+  "fraCopias": {
     "nanos": 1796509922955116900,
     "len": 26726
   },
-  "rust/fraDados": {
-    "nanos": 1796856343025151200,
-    "len": 14748
+  "fraDados": {
+    "nanos": 1797992897467734000,
+    "len": 14639
   },
-  "rust/fraForma": {
+  "fraForma": {
     "nanos": 1796517901487703600,
     "len": 464
   },
-  "rust/fraGaleria": {
+  "fraGaleria": {
     "nanos": 1796519018194110800,
     "len": 25485
   },
-  "rust/fraGrupoOpcoes": {
+  "fraGrupoOpcoes": {
     "nanos": 1796497020210484600,
     "len": 482
   },
-  "rust/fraMiniatura": {
+  "fraMiniatura": {
     "nanos": 1796085503246482300,
     "len": 476
   },
-  "rust/fraOpcao": {
+  "fraOpcao": {
     "nanos": 1796749505366895300,
     "len": 9306
   },
-  "rust/fraPonto": {
+  "fraPonto": {
     "nanos": 1796517901487703600,
     "len": 464
   },
-  "rust/fraTabela": {
+  "fraTabela": {
     "nanos": 1796858432369939900,
     "len": 40175
   },
-  "rust/fraTestar": {
+  "fraTestar": {
     "nanos": 1796520247429133300,
     "len": 31454
   },
-  "rust/fraTesteTabela": {
+  "fraTesteTabela": {
     "nanos": 1796858504028171000,
     "len": 44112
   },
-  "rust/fraTrechos": {
+  "fraTrechos": {
     "nanos": 1796528236598805000,
     "len": 14793
   },
-  "rust/fraTreino": {
-    "nanos": 1796842238196952000,
-    "len": 57464
+  "fraTreino": {
+    "nanos": 1797992897745595200,
+    "len": 57444
   },
-  "rust/fraZoom": {
-    "nanos": 1796496675190252800,
-    "len": 6990
+  "fraZoom": {
+    "nanos": 1797992897841513800,
+    "len": 6996
   },
-  "rust/frmAmbiente": {
-    "nanos": 1796784037707477900,
-    "len": 13142
+  "frmAmbiente": {
+    "nanos": 1797992909834428000,
+    "len": 12885
   },
-  "rust/frmDatasets": {
-    "nanos": 1796843093709845400,
-    "len": 22783
+  "frmDatasets": {
+    "nanos": 1797992897352798600,
+    "len": 22643
   },
-  "rust/frmNovoProjeto": {
+  "frmNovoProjeto": {
     "nanos": 1796856343023123000,
     "len": 14147
   },
-  "rust/frmPrincipal": {
-    "nanos": 1796833962840417200,
-    "len": 15976
+  "frmPrincipal": {
+    "nanos": 1797992897266828000,
+    "len": 15979
   },
-  "rust/frmProjeto": {
+  "frmProjeto": {
     "nanos": 1796833704945231600,
     "len": 13474
   }

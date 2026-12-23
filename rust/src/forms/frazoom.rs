@@ -84,7 +84,7 @@ impl FraZoom {
                     if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(self.imgFoto.id) {
                         view.set_picture(Some(image));
                     }
-                    ui.request_repaint();
+                    ui.damage(self.imgFoto.id);
                 }
                 None => {
                     let _ = self.imgFoto.set_image_file(ui, &path.display().to_string());

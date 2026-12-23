@@ -36,6 +36,8 @@ pub mod extsets;
 pub mod preview;
 /// A tarefa Movimento: os vídeos e os trechos marcados.
 pub mod motion;
+/// Os pedidos HTTP das threads de trabalho.
+pub mod net;
 /// As opções avançadas do treino: o padrão, a faixa e a dica de cada uma.
 pub mod options;
 /// Os contornos e os pontos pintados na imagem.

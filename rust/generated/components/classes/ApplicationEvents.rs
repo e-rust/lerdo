@@ -61,6 +61,18 @@ impl ApplicationEvents {
     pub fn set_window_icon(self, ui: &mut Ui, value: impl Into<aylis::prelude::IconRef>) {
         handles::write(ui, self.id, "window_icon", PropValue::String(Into::<aylis::prelude::IconRef>::into(value).into_string()))
     }
+    pub fn keep_awake(self, ui: &Ui) -> aylis::prelude::KeepAwake {
+        handles::read_enum::<aylis::prelude::KeepAwake>(ui, self.id, "keep_awake")
+    }
+    pub fn set_keep_awake(self, ui: &mut Ui, value: aylis::prelude::KeepAwake) {
+        handles::write(ui, self.id, "keep_awake", PropValue::enum_value(value))
+    }
+    pub fn crash_minidump(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "crash_minidump").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_crash_minidump(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "crash_minidump", value)
+    }
     pub fn on_exception(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_exception"))
     }
@@ -90,6 +102,18 @@ impl ApplicationEvents {
     }
     pub fn set_on_resume(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_resume", Into::<String>::into(value))
+    }
+    pub fn on_background(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_background"))
+    }
+    pub fn set_on_background(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_background", Into::<String>::into(value))
+    }
+    pub fn on_foreground(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_foreground"))
+    }
+    pub fn set_on_foreground(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_foreground", Into::<String>::into(value))
     }
     pub fn on_idle(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_idle"))
@@ -139,6 +163,18 @@ impl ApplicationEvents {
     pub fn set_on_crash_report(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_crash_report", Into::<String>::into(value))
     }
+    pub fn on_elevated_exit(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_elevated_exit"))
+    }
+    pub fn set_on_elevated_exit(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_elevated_exit", Into::<String>::into(value))
+    }
+    pub fn on_firewall_change(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_firewall_change"))
+    }
+    pub fn set_on_firewall_change(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_firewall_change", Into::<String>::into(value))
+    }
     pub fn start_with_login(self, ui: &mut Ui) -> Result<bool, String> {
         let v = handles::try_call(ui, self.id, "start_with_login", &[])?;
         Ok(v.to_bool().unwrap_or_default())
@@ -181,6 +217,20 @@ impl ApplicationEvents {
     }
     pub fn relaunch_elevated(self, ui: &mut Ui, arguments: &[&str]) -> Result<(), String> {
         handles::try_call(ui, self.id, "relaunch_elevated", &[handles::list_value(arguments)]).map(|_| ())
+    }
+    pub fn run_elevated(self, ui: &mut Ui, program: &str, arguments: &[&str], hidden: bool) -> Result<(), String> {
+        handles::try_call(ui, self.id, "run_elevated", &[PropValue::String(program.to_string()), handles::list_value(arguments), hidden.into()]).map(|_| ())
+    }
+    pub fn firewall_status(self, ui: &mut Ui) -> Result<Option<FirewallStatus>, String> {
+        let v = handles::try_call(ui, self.id, "firewall_status", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| FirewallStatus::from_json(&j)))
+    }
+    pub fn firewall_allow(self, ui: &mut Ui, public: bool) -> Result<(), String> {
+        handles::try_call(ui, self.id, "firewall_allow", &[public.into()]).map(|_| ())
+    }
+    pub fn gpu_usage(self, ui: &mut Ui) -> Result<f64, String> {
+        let v = handles::try_call(ui, self.id, "gpu_usage", &[])?;
+        Ok(v.to_f64().unwrap_or_default())
     }
     pub fn disk_space(self, ui: &mut Ui, path: &str) -> Result<Option<DiskSpace>, String> {
         let v = handles::try_call(ui, self.id, "disk_space", &[PropValue::String(path.to_string())])?;

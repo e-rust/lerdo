@@ -164,7 +164,7 @@
                 "class": "RadioGroup",
                 "name": "rgFormato",
                 "caption": "Formato dos retângulos",
-                "items": "YOLO (um .txt por imagem);COCO (um .json)",
+                "items": ["YOLO (um .txt por imagem)", "COCO (um .json)"],
                 "item_index": 0,
                 "columns": 2,
                 "on_change": "rgFormato_change",

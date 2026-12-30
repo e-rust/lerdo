@@ -64,7 +64,7 @@
           {
             "class": "ComboBox",
             "name": "cbAcelerador",
-            "items": "GPU AMD (ROCm);GPU NVIDIA (CUDA);Só CPU",
+            "items": ["GPU AMD (ROCm)", "GPU NVIDIA (CUDA)", "Só CPU"],
             "item_index": 0,
             "align": "client",
             "tag_string": "env.accel"

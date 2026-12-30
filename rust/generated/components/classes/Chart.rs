@@ -61,6 +61,12 @@ impl Chart {
     pub fn set_stepped(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "stepped", value)
     }
+    pub fn span_gaps(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "span_gaps").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_span_gaps(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "span_gaps", value)
+    }
     pub fn tension(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "tension").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }
@@ -163,6 +169,12 @@ impl Chart {
     pub fn set_legend_position(self, ui: &mut Ui, value: aylis::prelude::LegendPosition) {
         handles::write(ui, self.id, "legend_position", PropValue::enum_value(value))
     }
+    pub fn legend_hints(self, ui: &Ui) -> Vec<String> {
+        handles::read_list(ui, self.id, "legend_hints")
+    }
+    pub fn set_legend_hints(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
+        handles::write(ui, self.id, "legend_hints", handles::list_value(value))
+    }
     pub fn stacked(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "stacked").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -228,6 +240,18 @@ impl Chart {
     }
     pub fn set_on_click(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_click", Into::<String>::into(value))
+    }
+    pub fn on_legend_click(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_legend_click"))
+    }
+    pub fn set_on_legend_click(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_legend_click", Into::<String>::into(value))
+    }
+    pub fn on_legend_hover(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_legend_hover"))
+    }
+    pub fn set_on_legend_hover(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_legend_hover", Into::<String>::into(value))
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
@@ -325,6 +349,12 @@ impl Chart {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -408,6 +438,54 @@ impl Chart {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()

@@ -1,7 +1,7 @@
 //! As explicações do gráfico do treino: aparecem inteiras ao parar o mouse no título e na legenda.
 
 use aylis::core::{Canvas, Path, PointF, PointerEvent, RectF, Shadow, SizeF, Stroke, TextStyle, Brush};
-use lerdo::generated::FraTreino;
+use lerdo::generated::{ChartSeries, FraTreino};
 use lerdo::generated::fratreino::{explain, how_to_read};
 use lerdo::store::Task;
 
@@ -45,17 +45,29 @@ fn dicas_do_grafico_aparecem_inteiras() {
     let mut texts = vec![how_to_read(det), how_to_read(cls)];
     texts.extend(["train_loss", "map50_95", "map50"].map(|k| explain(k, det, Some(&detection))));
     texts.extend(["train_loss", "val_loss", "val_acc"].map(|k| explain(k, cls, Some(&classification))));
-    frame.lblLegenda.set_visible(ui, true);
-    frame.lblLegenda.set_left(ui, 400.0);
-    frame.lblLegenda.set_top(ui, 40.0);
+    let chart = frame.chtMetricas;
+    let series = ["a", "b"].map(|name| ChartSeries { name: name.into(), values: vec![1.0, 2.0], ..Default::default() });
+    chart.set_series(ui, &series);
+    ui.layout();
+    ui.paint(form, &mut Probe::default());
+    // O segundo item da legenda, na tela.
+    let area = ui.absolute_rect(chart.id).unwrap();
+    let item = ui.get::<aylis::prelude::Chart>(chart.id).unwrap().legend_items()[1].0;
+    let legend = PointF::new(area.x + item.x + item.width / 2.0, area.y + item.y + item.height / 2.0);
     let mut time = 0.0;
-    for label in [frame.lblComoLer, frame.lblLegenda] {
+    for on_legend in [false, true] {
         for text in &texts {
-            label.set_hint(ui, text.clone());
-            ui.layout();
-            let area = ui.absolute_rect(label.id).unwrap();
+            let at = if on_legend {
+                chart.set_legend_hints(ui, &["outra", text.as_str()]);
+                legend
+            } else {
+                frame.lblComoLer.set_hint(ui, text.clone());
+                ui.layout();
+                let area = ui.absolute_rect(frame.lblComoLer.id).unwrap();
+                PointF::new(area.x + 5.0, area.y + 5.0)
+            };
             ui.pointer_move(form, PointerEvent::default());
-            ui.pointer_move(form, PointerEvent { position: PointF::new(area.x + 5.0, area.y + 5.0), ..Default::default() });
+            ui.pointer_move(form, PointerEvent { position: at, ..Default::default() });
             time += 5.0;
             ui.set_time(time);
             ui.run_timers();
@@ -65,5 +77,13 @@ fn dicas_do_grafico_aparecem_inteiras() {
             let last = text.split_whitespace().last().unwrap();
             assert!(probe.0.last().unwrap().ends_with(last), "a última linha aparece: {:?}", probe.0.last());
         }
+    }
+    // O clique no item esconde a curva dele, e outro clique mostra de novo.
+    for hidden in [true, false] {
+        let event = PointerEvent { position: legend, ..Default::default() };
+        ui.pointer_down(form, event);
+        ui.pointer_up(form, event);
+        let now: Vec<bool> = ui.get::<aylis::prelude::Chart>(chart.id).unwrap().data().iter().map(|s| s.hidden).collect();
+        assert_eq!(now, [false, hidden]);
     }
 }

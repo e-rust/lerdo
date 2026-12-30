@@ -164,7 +164,7 @@
                   {
                     "class": "ComboBox",
                     "name": "cbRecorteDe",
-                    "items": "Aleatório;Centro;Topo;Base;Esquerda;Direita",
+                    "items": ["Aleatório", "Centro", "Topo", "Base", "Esquerda", "Direita"],
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
                     "align": "client",
@@ -191,7 +191,7 @@
                   {
                     "class": "ComboBox",
                     "name": "cbRecorteProp",
-                    "items": "Livre;Manter",
+                    "items": ["Livre", "Manter"],
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
                     "align": "client",
@@ -278,7 +278,7 @@
                   {
                     "class": "ComboBox",
                     "name": "cbEspelhar",
-                    "items": "Não;Horizontal;Vertical;Os dois",
+                    "items": ["Não", "Horizontal", "Vertical", "Os dois"],
                     "item_index": 0,
                     "on_change": "cbEspelhar_change",
                     "align": "client",

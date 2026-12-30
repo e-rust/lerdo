@@ -41,7 +41,7 @@ pub fn with_query(url: &str, params: &[(&str, &str)]) -> String {
 
 /// Manda e espera; só uma resposta 2xx é `Ok`.
 pub fn send(request: HttpRequest) -> Result<HttpResponse, Fail> {
-    let response = http_blocking(request).map_err(Fail::Transport)?;
+    let response = http_blocking(request).map_err(|e| Fail::Transport(e.to_string()))?;
     if response.ok() { Ok(response) } else { Err(Fail::Status(response.status)) }
 }
 

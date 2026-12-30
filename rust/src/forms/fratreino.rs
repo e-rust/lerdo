@@ -223,9 +223,6 @@ pub struct Data {
     seen: Vec<bool>,
     /// A última época, para as dicas da legenda.
     metric: Option<Value>,
-    /// Os eventos da legenda já estão ligados, e o item (a série) sob o mouse.
-    legend_bound: bool,
-    legend: usize,
     /// A pasta do treino em andamento (onde as métricas ficam gravadas).
     run_dir: Option<PathBuf>,
     /// A velocidade do ONNX medida no fim do treino em andamento (`avg_ms`, `avg_model_ms`,
@@ -236,51 +233,20 @@ pub struct Data {
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FraTreino {
-    /// A dica de cada item da legenda: o gráfico só tem uma, então o `lblLegenda` (vazio) vai para
-    /// cima do item sob o mouse com a dica dele, e repassa o clique (que esconde a curva).
-    fn bind_legend(&mut self, ui: &mut Ui) {
-        if std::mem::replace(&mut self.data.legend_bound, true) {
-            return;
-        }
-        let form = self.form.id;
-        ui.on(self.chtMetricas.id, "on_pointer_move", move |ui, _, args| {
-            if let EventArgs::Pointer(e) = args {
-                let at = e.position;
-                ui.with_form(form, move |f: &mut FraTreino, ui| f.legend_hint(ui, at));
-            }
-        });
-        ui.on(self.lblLegenda.id, "on_click", move |ui, _, _| {
-            ui.with_form(form, |f: &mut FraTreino, ui| {
-                let index = f.data.legend;
-                if let Some(chart) = ui.get_mut::<aylis::prelude::Chart>(f.chtMetricas.id) {
-                    let hidden = chart.data().get(index).is_some_and(|s| s.hidden);
-                    chart.set_series_visible(index, hidden);
-                }
-                ui.damage(f.chtMetricas.id);
-            });
-        });
-    }
-
-    fn legend_hint(&mut self, ui: &mut Ui, at: PointF) {
-        let items = ui.get_mut::<aylis::prelude::Chart>(self.chtMetricas.id).map(|c| c.legend_items()).unwrap_or_default();
-        let item = items.into_iter().find(|(r, _)| r.contains(at));
-        self.lblLegenda.set_visible(ui, item.is_some());
-        let Some((rect, index)) = item else { return };
+    /// A dica de cada item da legenda. As séries do gráfico são só as curvas que já têm valor.
+    fn legend_hints(&self, ui: &mut Ui) {
         let task = session::task();
-        // As séries do gráfico são só as curvas que já têm valor.
-        let curve = curves(task).iter().zip(&self.data.seen).filter(|(_, seen)| **seen).nth(index);
-        let hint = curve.map(|(c, _)| explain(c.key, task, self.data.metric.as_ref())).unwrap_or_default();
-        self.data.legend = index;
-        self.lblLegenda.set_left(ui, f64::from(rect.x));
-        self.lblLegenda.set_top(ui, f64::from(rect.y));
-        self.lblLegenda.set_width(ui, f64::from(rect.width));
-        self.lblLegenda.set_height(ui, f64::from(rect.height));
-        self.lblLegenda.set_hint(ui, hint);
+        let hints: Vec<String> = curves(task)
+            .iter()
+            .zip(&self.data.seen)
+            .filter(|(_, seen)| **seen)
+            .map(|(c, _)| explain(c.key, task, self.data.metric.as_ref()))
+            .collect();
+        self.chtMetricas.set_legend_hints(ui, &hints);
     }
 
     /// As opções e o último treino do projeto recém-aberto.
     pub fn load(&mut self, ui: &mut Ui) {
-        self.bind_legend(ui);
         let project = session::project();
         let models = store::models(project.task);
         let labels: Vec<&str> = models.iter().map(|m| m.label).collect();
@@ -360,7 +326,6 @@ impl FraTreino {
         let n = curves(session::task()).len();
         self.data.epochs.clear();
         self.data.metric = None;
-        self.lblLegenda.set_visible(ui, false);
         self.data.values = vec![Vec::new(); n];
         self.data.seen = vec![false; n];
         self.data.log.clear();
@@ -838,6 +803,7 @@ impl FraTreino {
         self.chtMetricas.set_labels(ui, &self.data.epochs);
         self.chtMetricas.set_series(ui, &series);
         self.data.metric = Some(v.clone());
+        self.legend_hints(ui);
         // A métrica atrasada não volta a barra nem a etapa, que já estão na época seguinte.
         // Nas árvores de uma tabela são rodadas (a rede da tabela também conta assim, para ler igual).
         let unit = if session::task().table() { "Rodada" } else { "Época" };

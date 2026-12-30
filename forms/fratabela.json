@@ -231,7 +231,7 @@
               {
                 "class": "ComboBox",
                 "name": "cbCalcTipo",
-                "items": "Parte de uma data;Conta com as colunas",
+                "items": ["Parte de uma data", "Conta com as colunas"],
                 "item_index": 0,
                 "on_change": "cbCalcTipo_change",
                 "width": 190,
@@ -249,7 +249,7 @@
               {
                 "class": "ComboBox",
                 "name": "cbCalcParte",
-                "items": "Ano;Trimestre;Mês;Semana do ano;Dia;Dia da semana;Fim de semana (sim ou não);Hora",
+                "items": ["Ano", "Trimestre", "Mês", "Semana do ano", "Dia", "Dia da semana", "Fim de semana (sim ou não)", "Hora"],
                 "item_index": 0,
                 "width": 220,
                 "align": "left",
@@ -356,7 +356,7 @@
               {
                 "class": "ComboBox",
                 "name": "cbFiltroCondicao",
-                "items": "=;≠;<;≤;>;≥;contém;não contém;é um de (a; b; c);está vazia",
+                "items": ["=", "≠", "<", "≤", ">", "≥", "contém", "não contém", "é um de (a; b; c)", "está vazia"],
                 "item_index": 0,
                 "on_change": "cbFiltroCondicao_change",
                 "width": 120,

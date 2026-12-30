@@ -94,7 +94,6 @@ pub struct FraTreino {
     pub lyGrafico: Layout,
     pub chtMetricas: Chart,
     pub lblComoLer: Label,
-    pub lblLegenda: Label,
     pub memLog: Memo,
     pub tmTempo: Timer,
     pub data: super::fratreino::Data,
@@ -195,7 +194,6 @@ pub struct FraTreinoComponents {
     pub lyGrafico: Layout,
     pub chtMetricas: Chart,
     pub lblComoLer: Label,
-    pub lblLegenda: Label,
     pub memLog: Memo,
     pub tmTempo: Timer,
 }
@@ -305,7 +303,6 @@ impl FraTreino {
             lyGrafico: Layout { id: handles::resolve(ui, root, "lyGrafico", "Layout", &mut problems) },
             chtMetricas: Chart { id: handles::resolve(ui, root, "chtMetricas", "Chart", &mut problems) },
             lblComoLer: Label { id: handles::resolve(ui, root, "lblComoLer", "Label", &mut problems) },
-            lblLegenda: Label { id: handles::resolve(ui, root, "lblLegenda", "Label", &mut problems) },
             memLog: Memo { id: handles::resolve(ui, root, "memLog", "Memo", &mut problems) },
             tmTempo: Timer { id: handles::resolve(ui, root, "tmTempo", "Timer", &mut problems) },
             data: Default::default(),
@@ -405,7 +402,6 @@ impl FraTreino {
             lyGrafico: instance.lyGrafico,
             chtMetricas: instance.chtMetricas,
             lblComoLer: instance.lblComoLer,
-            lblLegenda: instance.lblLegenda,
             memLog: instance.memLog,
             tmTempo: instance.tmTempo,
         }));
@@ -557,7 +553,6 @@ impl FraTreino {
             "lblEtapa" => Some(self.lblEtapa),
             "lblTempo" => Some(self.lblTempo),
             "lblComoLer" => Some(self.lblComoLer),
-            "lblLegenda" => Some(self.lblLegenda),
             _ => None,
         }
     }

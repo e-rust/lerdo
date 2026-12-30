@@ -48,7 +48,7 @@
           {
             "class": "ComboBox",
             "name": "cbTarefa",
-            "items": "Qualquer tarefa;Classificação;Vários rótulos;Detecção;Segmentação;Pontos-chave;Anomalia;Semelhança;Tabela;Série no tempo;Padrões",
+            "items": ["Qualquer tarefa", "Classificação", "Vários rótulos", "Detecção", "Segmentação", "Pontos-chave", "Anomalia", "Semelhança", "Tabela", "Série no tempo", "Padrões"],
             "item_index": 0,
             "on_change": "cbTarefa_change",
             "width": 200,

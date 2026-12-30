@@ -208,6 +208,28 @@ fn juntar_repetidas_e_bancos() {
     assert_eq!(lerdo::keys::db_key("C:/a.csv"), None);
 }
 
+/// A tela escolhe a condição pela posição na lista: os itens do form e os do código têm de ser
+/// os mesmos, na mesma ordem.
+#[test]
+fn as_condicoes_da_tela_sao_as_do_codigo() {
+    fn items(node: &serde_json::Value, name: &str) -> Option<Vec<String>> {
+        match node {
+            serde_json::Value::Object(map) => {
+                if map.get("name").and_then(|n| n.as_str()) == Some(name) {
+                    return serde_json::from_value(map.get("items")?.clone()).ok();
+                }
+                map.values().find_map(|v| items(v, name))
+            }
+            serde_json::Value::Array(list) => list.iter().find_map(|v| items(v, name)),
+            _ => None,
+        }
+    }
+    let form: serde_json::Value = serde_json::from_str(include_str!("../../forms/fratabela.json")).unwrap();
+    let ops: Vec<String> = store::FILTER_OPS.iter().map(|(_, text)| text.to_string()).collect();
+    assert_eq!(items(&form, "cbFiltroCondicao"), Some(ops));
+    assert_eq!(items(&form, "cbCalcParte").map(|l| l.len()), Some(store::DATE_PARTS.len()));
+}
+
 #[test]
 fn ponto_de_corte_e_pesos_das_classes() {
     assert_eq!(tables::threshold_cut(0.3).unwrap(), json!({ "threshold": 0.3 }));

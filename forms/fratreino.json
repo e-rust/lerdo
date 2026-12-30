@@ -216,7 +216,7 @@
                       {
                         "class": "ComboBox",
                         "name": "cbTamanhoImagem",
-                        "items": "O do modelo",
+                        "items": ["O do modelo"],
                         "item_index": 0,
                         "on_change": "cbCampo_change",
                         "height": 34,
@@ -263,7 +263,7 @@
                       {
                         "class": "ComboBox",
                         "name": "cbDispositivo",
-                        "items": "Automático;GPU;CPU",
+                        "items": ["Automático", "GPU", "CPU"],
                         "item_index": 0,
                         "on_change": "cbCampo_change",
                         "height": 34,
@@ -425,7 +425,7 @@
                       {
                         "class": "ComboBox",
                         "name": "cbDesempenho",
-                        "items": "Automático;Manual",
+                        "items": ["Automático", "Manual"],
                         "item_index": 0,
                         "on_change": "cbDesempenho_change",
                         "height": 34,
@@ -472,7 +472,7 @@
                       {
                         "class": "ComboBox",
                         "name": "cbPrecisao",
-                        "items": "16 bits (rápido);32 bits",
+                        "items": ["16 bits (rápido)", "32 bits"],
                         "item_index": 0,
                         "on_change": "cbCampo_change",
                         "height": 34,
@@ -628,7 +628,7 @@
                   {
                     "class": "ComboBox",
                     "name": "cbMemoria",
-                    "items": "Automático;Memória da GPU;Memória do computador;Arquivo temporário no disco",
+                    "items": ["Automático", "Memória da GPU", "Memória do computador", "Arquivo temporário no disco"],
                     "item_index": 0,
                     "on_change": "cbCampo_change",
                     "height": 34,
@@ -732,7 +732,7 @@
                       {
                         "class": "ComboBox",
                         "name": "cbEconomia",
-                        "items": "Não;Sim (mais lento)",
+                        "items": ["Não", "Sim (mais lento)"],
                         "item_index": 0,
                         "on_change": "cbCampo_change",
                         "height": 34,
@@ -862,15 +862,6 @@
                 "width": 160,
                 "height": 30,
                 "hit_test": true
-              },
-              {
-                "class": "Label",
-                "name": "lblLegenda",
-                "width": 10,
-                "height": 10,
-                "visible": false,
-                "hit_test": true,
-                "cursor": "pointer"
               }
             ]
           },

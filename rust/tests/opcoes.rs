@@ -90,23 +90,6 @@ fn store_models(task: Task) -> &'static [lerdo::store::ModelChoice] {
 }
 
 #[test]
-fn contorno_e_pontos_pintados_na_imagem() {
-    use lerdo::gallery::NormBox;
-    let mut img = image::RgbaImage::from_pixel(100, 100, image::Rgba([0, 0, 0, 255]));
-    let shape = NormBox {
-        polygon: vec![(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)],
-        points: vec![(0.1, 0.9, 1.0), (0.9, 0.9, 0.0)],
-        skeleton: std::sync::Arc::new(vec![(0, 1)]),
-        ..NormBox::default()
-    };
-    lerdo::overlay::draw(&mut img, &[shape]);
-    assert_ne!(img.get_pixel(50, 50).0, [0, 0, 0, 255], "o meio do contorno fica pintado");
-    assert_eq!(img.get_pixel(2, 50).0, [0, 0, 0, 255], "fora do contorno, nada");
-    assert_ne!(img.get_pixel(10, 90).0, [0, 0, 0, 255], "o ponto visível aparece");
-    assert_eq!(img.get_pixel(90, 90).0, [0, 0, 0, 255], "o ponto com visibilidade 0 não");
-}
-
-#[test]
 fn resultado_por_classe_com_a_matriz() {
     let lines = lerdo::runs::per_class_lines(&json!({
         "rows": [

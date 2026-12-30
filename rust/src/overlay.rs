@@ -1,117 +1,82 @@
-//! O contorno (segmentação) e os pontos com o esqueleto (pontos-chave) pintados nos pixels da
-//! imagem: as caixas são componentes por cima da foto (`gallery::draw_boxes`), mas um contorno
-//! cheio e os pontos ficam melhores desenhados na própria imagem, que o zoom amplia junto.
+//! As caixas, o contorno (segmentação) e os pontos com o esqueleto (pontos-chave) desenhados por
+//! cima de uma imagem, sem mexer nos pixels dela: o Aylis chama o desenho no espaço da imagem, e
+//! ele acompanha o zoom com o traço e o texto sempre nítidos e do mesmo tamanho.
 
-use std::path::Path;
+use aylis::controls::ImageSpace;
+use aylis::core::{Brush, Canvas, Color, ComponentId, FontWeight, PaintCtx, Path, PointF, RectF, Stroke, TextStyle, Ui};
+use aylis::prelude::ImageView;
 
-use image::RgbaImage;
+use crate::gallery::{BOX_COLORS, NormBox};
 
-use crate::gallery::NormBox;
-
-/// As cores por classe (próximas dos tokens do tema das caixas: primary, success, warning...).
-const COLORS: &[[u8; 3]] = &[[147, 51, 234], [22, 163, 74], [234, 140, 0], [220, 38, 38], [14, 116, 228], [219, 39, 119]];
-
-fn color(class: usize) -> [u8; 3] {
-    COLORS[class % COLORS.len()]
-}
-
-fn blend(img: &mut RgbaImage, x: i64, y: i64, c: [u8; 3], alpha: f32) {
-    if x < 0 || y < 0 || x >= i64::from(img.width()) || y >= i64::from(img.height()) {
-        return;
-    }
-    let p = img.get_pixel_mut(x as u32, y as u32);
-    for k in 0..3 {
-        p.0[k] = (f32::from(p.0[k]) * (1.0 - alpha) + f32::from(c[k]) * alpha).round() as u8;
+/// Põe `boxes` por cima da imagem do componente `image` (sem nenhuma, tira o desenho).
+pub fn set(ui: &mut Ui, image: ComponentId, boxes: Vec<NormBox>) {
+    if boxes.is_empty() {
+        ImageView::clear_overlay(ui, image);
+    } else {
+        ImageView::set_overlay(ui, image, move |canvas, ctx, space| paint(canvas, ctx, space, &boxes));
     }
 }
 
-/// Preenche o polígono (pontos em pixels) pela regra par-ímpar, linha a linha.
-fn fill_polygon(img: &mut RgbaImage, points: &[(f32, f32)], c: [u8; 3], alpha: f32) {
-    if points.len() < 3 {
-        return;
-    }
-    let (y0, y1) = points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
-    let (y0, y1) = (y0.floor().max(0.0) as i64, y1.ceil().min(img.height() as f32 - 1.0) as i64);
-    let mut xs = Vec::new();
-    for y in y0..=y1 {
-        let fy = y as f32 + 0.5;
-        xs.clear();
-        for i in 0..points.len() {
-            let (a, b) = (points[i], points[(i + 1) % points.len()]);
-            if (a.1 <= fy) != (b.1 <= fy) {
-                xs.push(a.0 + (fy - a.1) / (b.1 - a.1) * (b.0 - a.0));
-            }
-        }
-        xs.sort_by(f32::total_cmp);
-        for pair in xs.chunks(2) {
-            if let [from, to] = pair {
-                for x in from.round() as i64..to.round() as i64 {
-                    blend(img, x, y, c, alpha);
-                }
-            }
-        }
-    }
+fn disc(canvas: &mut dyn Canvas, center: PointF, radius: f32, color: Color) {
+    canvas.fill_ellipse(RectF::new(center.x - radius, center.y - radius, radius * 2.0, radius * 2.0), &Brush::from(color));
 }
 
-/// Uma linha com `width` pixels de espessura.
-fn line(img: &mut RgbaImage, a: (f32, f32), b: (f32, f32), c: [u8; 3], width: f32) {
-    let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs()).ceil().max(1.0) as i64;
-    for i in 0..=steps {
-        let t = i as f32 / steps as f32;
-        disc(img, (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), width / 2.0, c, 1.0);
-    }
-}
-
-fn disc(img: &mut RgbaImage, center: (f32, f32), radius: f32, c: [u8; 3], alpha: f32) {
-    let r = radius.max(0.5);
-    for y in (center.1 - r).floor() as i64..=(center.1 + r).ceil() as i64 {
-        for x in (center.0 - r).floor() as i64..=(center.0 + r).ceil() as i64 {
-            let (dx, dy) = (x as f32 + 0.5 - center.0, y as f32 + 0.5 - center.1);
-            if dx * dx + dy * dy <= r * r {
-                blend(img, x, y, c, alpha);
-            }
-        }
-    }
-}
-
-/// Pinta os contornos e os pontos de `boxes` (0..1) em `img`. A espessura acompanha o tamanho
-/// da imagem (uma miniatura de 240 px e uma foto de 4000 px ficam com o mesmo jeito).
-pub fn draw(img: &mut RgbaImage, boxes: &[NormBox]) {
-    let (w, h) = (img.width() as f32, img.height() as f32);
-    let thick = (w.max(h) / 240.0).max(1.0) * 1.5;
+/// O canvas vem em pixels da imagem; o desenho usa pontos da tela, para o traço e o texto não
+/// crescerem com o zoom.
+fn paint(canvas: &mut dyn Canvas, ctx: &PaintCtx<'_>, space: &ImageSpace, boxes: &[NormBox]) {
+    let (w, h) = (space.size.width * space.scale.x, space.size.height * space.scale.y);
+    // Mais fino na miniatura do que na imagem grande.
+    let shown = (space.visible.width * space.scale.x).max(space.visible.height * space.scale.y);
+    let thick = (shown / 160.0).clamp(1.0, 3.0);
+    canvas.save();
+    canvas.scale(1.0 / space.scale.x, 1.0 / space.scale.y);
     for b in boxes {
-        let c = color(b.class);
-        if b.polygon.len() >= 3 {
-            let pts: Vec<(f32, f32)> = b.polygon.iter().map(|(x, y)| (x * w, y * h)).collect();
-            fill_polygon(img, &pts, c, 0.35);
-            for i in 0..pts.len() {
-                line(img, pts[i], pts[(i + 1) % pts.len()], c, thick);
-            }
-        }
-        if !b.points.is_empty() {
-            // Visibilidade 0 (fora da imagem ou não anotado) ou confiança baixa: o ponto não entra.
-            let shown = |p: &(f32, f32, f32)| p.2 > 0.0 && (b.score.is_none() || p.2 >= 0.3);
-            for (i, j) in b.skeleton.iter() {
-                if let (Some(p), Some(q)) = (b.points.get(*i), b.points.get(*j)) {
-                    if shown(p) && shown(q) {
-                        line(img, (p.0 * w, p.1 * h), (q.0 * w, q.1 * h), c, thick);
-                    }
-                }
-            }
-            for p in b.points.iter().filter(|p| shown(p)) {
-                disc(img, (p.0 * w, p.1 * h), thick * 2.2, [255, 255, 255], 1.0);
-                disc(img, (p.0 * w, p.1 * h), thick * 1.5, c, 1.0);
-            }
-        }
+        shape(canvas, ctx, b, (w, h), thick);
     }
+    // As caixas e os nomes por cima dos contornos.
+    for b in boxes {
+        frame(canvas, ctx, b, (w, h));
+    }
+    canvas.restore();
 }
 
-/// A imagem do arquivo (reduzida a `max_px` no lado maior) com os contornos e os pontos: a
-/// prévia grande da galeria e dos testes. `None` se o arquivo não abre.
-pub fn picture(path: &Path, boxes: &[NormBox], max_px: u32) -> Option<aylis::core::Image> {
-    let full = image::open(path).ok()?;
-    let small = if full.width() > max_px || full.height() > max_px { full.thumbnail(max_px, max_px) } else { full };
-    let mut rgba = small.to_rgba8();
-    draw(&mut rgba, boxes);
-    Some(aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw()))
+fn color(ctx: &PaintCtx<'_>, class: usize) -> Color {
+    ctx.theme.color(BOX_COLORS[class % BOX_COLORS.len()])
+}
+
+/// A caixa, com o nome da classe (e a confiança, numa previsão) no canto de cima.
+fn frame(canvas: &mut dyn Canvas, ctx: &PaintCtx<'_>, b: &NormBox, (w, h): (f32, f32)) {
+    let c = color(ctx, b.class);
+    let r = RectF::new(b.x * w, b.y * h, (b.w * w).max(2.0), (b.h * h).max(2.0));
+    canvas.stroke_rect(r.inflate(-1.0), 0.0, &Stroke::new(c, 2.0));
+    let text = match b.score {
+        Some(s) => format!("{} {:.0}%", b.label, s * 100.0),
+        None => b.label.clone(),
+    };
+    let style = TextStyle { font: ctx.font(11.0).weight(FontWeight::Bold), color: c, ..TextStyle::default() };
+    canvas.draw_text(&text, RectF::new(r.x + 3.0, r.y + 1.0, 160.0, 16.0), &style);
+}
+
+/// O contorno cheio e os pontos com o esqueleto.
+fn shape(canvas: &mut dyn Canvas, ctx: &PaintCtx<'_>, b: &NormBox, (w, h): (f32, f32), thick: f32) {
+    let c = color(ctx, b.class);
+    if b.polygon.len() >= 3 {
+        let points: Vec<PointF> = b.polygon.iter().map(|(x, y)| PointF::new(x * w, y * h)).collect();
+        let mut path = Path::new();
+        path.polygon(&points, true);
+        canvas.fill_path(&path, &Brush::from(c.with_opacity(0.35)));
+        canvas.stroke_path(&path, &Stroke::new(c, thick));
+    }
+    // Visibilidade 0 (fora da imagem ou não anotado) ou confiança baixa: o ponto não entra.
+    let shown = |p: &&(f32, f32, f32)| p.2 > 0.0 && (b.score.is_none() || p.2 >= 0.3);
+    let at = |p: &(f32, f32, f32)| PointF::new(p.0 * w, p.1 * h);
+    for (i, j) in b.skeleton.iter() {
+        if let (Some(p), Some(q)) = (b.points.get(*i).filter(shown), b.points.get(*j).filter(shown)) {
+            canvas.draw_line(at(p), at(q), &Stroke::new(c, thick).round());
+        }
+    }
+    for p in b.points.iter().filter(shown) {
+        disc(canvas, at(p), thick * 2.2, Color::WHITE);
+        disc(canvas, at(p), thick * 1.5, c);
+    }
 }

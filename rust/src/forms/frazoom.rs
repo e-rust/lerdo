@@ -16,9 +16,6 @@ use crate::generated::{FraZoom, Frame};
 use crate::store;
 use crate::zoom::Zoom;
 
-/// O lado maior da imagem pintada com contornos ou pontos (a foto inteira pesaria na memória).
-const PAINTED_PX: u32 = 1600;
-
 /// A imagem, o tamanho dela em pixels e as caixas.
 pub type Picture = (PathBuf, Option<(u32, u32)>, Vec<NormBox>);
 
@@ -61,7 +58,7 @@ impl FraZoom {
             return;
         }
         let form = self.form.id;
-        // As caixas são postas pelo tamanho da área, que só existe com ela à vista.
+        // A folha tem o tamanho da área, que só existe com ela à vista.
         ui.on(self.lyArea.id, "on_resize", move |ui, _, _| {
             ui.with_form(form, |f: &mut FraZoom, ui| f.place(ui, true));
         });
@@ -77,19 +74,8 @@ impl FraZoom {
         self.bind_events(ui);
         self.imgFoto.set_visible(ui, picture.is_some());
         if let Some((path, _, boxes)) = &picture {
-            // Com contornos ou pontos, a imagem vai pintada (o zoom amplia o desenho junto).
-            let painted = boxes.iter().any(NormBox::has_shape).then(|| crate::overlay::picture(path, boxes, PAINTED_PX)).flatten();
-            match painted {
-                Some(image) => {
-                    if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(self.imgFoto.id) {
-                        view.set_picture(Some(image));
-                    }
-                    ui.damage(self.imgFoto.id);
-                }
-                None => {
-                    let _ = self.imgFoto.set_image_file(ui, &path.display().to_string());
-                }
-            }
+            let _ = self.imgFoto.set_image_file(ui, &path.display().to_string());
+            crate::overlay::set(ui, self.imgFoto.id, boxes.clone());
         }
         self.data.picture = picture;
         self.place(ui, true);
@@ -118,8 +104,6 @@ impl FraZoom {
         let sheet = (area.0 * view.scale, area.1 * view.scale);
         self.lyFolha.set_width(ui, f64::from(sheet.0));
         self.lyFolha.set_height(ui, f64::from(sheet.1));
-        let boxes = self.data.picture.as_ref().map_or(&[][..], |p| &p.2);
-        gallery::draw_boxes(ui, self.lyFolha.id, self.imgFoto.id, sheet, size, boxes);
         let zoomed = view.scale > 1.0;
         self.lyArea.set_cursor(ui, if zoomed { CursorShape::Grab } else { CursorShape::Default });
         let text = match (self.data.picture.is_some(), zoomed) {

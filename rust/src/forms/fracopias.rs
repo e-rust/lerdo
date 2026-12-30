@@ -448,7 +448,6 @@ impl FraCopias {
             title: "Original".into(),
             detail: file_name(&sample.path),
             boxes: sample.boxes.clone(),
-            size: sample.size,
         }];
         let mut recipes = vec![None];
         for (i, result) in self.data.results.iter().enumerate() {
@@ -459,7 +458,6 @@ impl FraCopias {
                 title: format!("Cópia {}", i + 1),
                 detail: r.error.as_ref().map_or(label, |e| format!("erro: {e}")),
                 boxes: r.boxes.clone(),
-                size: r.size,
             });
             recipes.push(Some(i));
         }

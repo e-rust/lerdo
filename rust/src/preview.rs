@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use aylis::prelude::HttpRequest;
 use serde_json::Value;
 
-use crate::datasets::{Dataset, encode};
+use crate::datasets::Dataset;
 use crate::net;
 
 /// Quantas imagens a ficha mostra.
@@ -93,11 +93,11 @@ fn hub_token(url: &str) -> Option<String> {
 
 /// Pelo visualizador: a primeira divisão, as primeiras linhas e a primeira coluna de imagem.
 fn viewer_urls(id: &str) -> Result<Vec<String>, String> {
-    let splits = get_json(&format!("{VIEWER}/splits?dataset={}", encode(id)))?;
+    let splits = get_json(&net::with_query(&format!("{VIEWER}/splits"), &[("dataset", id)]))?;
     let first = splits.get("splits").and_then(Value::as_array).and_then(|l| l.first()).ok_or("sem divisões")?;
     let config = first.get("config").and_then(Value::as_str).unwrap_or("default");
     let split = first.get("split").and_then(Value::as_str).unwrap_or("train");
-    let rows = get_json(&format!("{VIEWER}/first-rows?dataset={}&config={}&split={}", encode(id), encode(config), encode(split)))?;
+    let rows = get_json(&net::with_query(&format!("{VIEWER}/first-rows"), &[("dataset", id), ("config", config), ("split", split)]))?;
     Ok(spread(&image_srcs(&rows), COUNT))
 }
 
@@ -132,7 +132,7 @@ fn file_urls(id: &str) -> Result<Vec<String>, String> {
         .filter(|f| f.get("type").and_then(Value::as_str) == Some("file"))
         .filter_map(|f| f.get("path").and_then(Value::as_str))
         .filter(|p| p.rsplit('.').next().is_some_and(|ext| IMAGE_EXT.contains(&ext.to_lowercase().as_str())))
-        .map(|p| format!("{HUB}/datasets/{id}/resolve/main/{}", p.split('/').map(encode).collect::<Vec<_>>().join("/")))
+        .map(|p| format!("{HUB}/datasets/{id}/resolve/main/{}", p.split('/').map(aylis::providers::net::percent_encode).collect::<Vec<_>>().join("/")))
         .collect();
     if images.is_empty() {
         return Err("Sem prévia: o dataset não tem imagens soltas nem o visualizador do Hugging Face.".into());

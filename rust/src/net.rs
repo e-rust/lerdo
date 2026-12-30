@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use aylis::prelude::{HttpRequest, HttpResponse};
+use aylis::prelude::{HttpRequest, HttpRequestQuery, HttpResponse};
 use aylis::providers::net::http_blocking;
 
 /// Por que um pedido não deu certo.
@@ -35,8 +35,7 @@ pub fn get(url: &str, seconds: u32) -> HttpRequest {
 
 /// O endereço com os parâmetros da busca.
 pub fn with_query(url: &str, params: &[(&str, &str)]) -> String {
-    let pairs: Vec<String> = params.iter().map(|(k, v)| format!("{k}={}", crate::datasets::encode(v))).collect();
-    format!("{url}?{}", pairs.join("&"))
+    params.iter().fold(HttpRequest::get(url), |request, (name, value)| request.query(name, value)).url
 }
 
 /// Manda e espera; só uma resposta 2xx é `Ok`.

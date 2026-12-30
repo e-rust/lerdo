@@ -316,24 +316,12 @@ pub fn hf_url(query: &Query) -> String {
             None => "modality:image".to_string(),
         },
     };
-    let mut url = format!("{HF_API}?filter={}&sort=downloads&direction=-1&limit={HF_LIMIT}&full=true", encode(&filter));
+    let limit = HF_LIMIT.to_string();
+    let mut params = vec![("filter", filter.as_str()), ("sort", "downloads"), ("direction", "-1"), ("limit", &limit), ("full", "true")];
     if !text.is_empty() {
-        url.push_str(&format!("&search={}", encode(&text)));
+        params.push(("search", &text));
     }
-    url
-}
-
-/// Codifica um pedaço do endereço (o que não é letra, número ou `-_.~` vira `%XX`).
-pub fn encode(text: &str) -> String {
-    let mut out = String::new();
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+    net::with_query(HF_API, &params)
 }
 
 /// Um item da resposta do Hugging Face.
@@ -803,7 +791,7 @@ pub fn search_openml(query: &Query) -> Result<Vec<Dataset>, String> {
     let mut items: Vec<(u64, String, u64, u64)> = Vec::new();
     let mut reached = false;
     for name in openml_names(&query.text) {
-        let url = format!("{OPENML_API}/data/list/limit/20/status/active/data_name/{}", encode(&name));
+        let url = format!("{OPENML_API}/data/list/limit/20/status/active/data_name/{}", aylis::providers::net::percent_encode(&name));
         match net::send(net::get(&url, 15)) {
             Ok(response) => {
                 reached = true;

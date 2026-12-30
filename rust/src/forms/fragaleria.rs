@@ -171,7 +171,6 @@ impl FraGaleria {
                     title: s.label.clone(),
                     detail: file_name(&s.path),
                     boxes: s.boxes.clone(),
-                    size: s.size,
                 }
             })
             .collect();

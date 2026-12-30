@@ -3,15 +3,15 @@
 //! o contorno na segmentação e os pontos nos pontos-chave), lidas das mesmas pastas e arquivos do
 //! treino.
 //!
-//! Também o desenho de uma grade de miniaturas (`fraMiniatura`) e das caixas (`fraCaixa`)
-//! sobre uma imagem, usado pela galeria, pelos testes e pelas prévias.
+//! Também a grade de miniaturas (`fraMiniatura`) da galeria, dos testes e das cópias, com as
+//! caixas por cima (`overlay`).
 
 use std::path::{Path, PathBuf};
 
 use aylis::prelude::handles::ColorRef;
 use aylis::prelude::*;
 
-use crate::generated::{FlowLayout, FraCaixa, FraMiniatura, Panel};
+use crate::generated::{FlowLayout, FraMiniatura, Panel};
 use crate::scan::{anomaly_bases, images_in, is_normal, names_file, read_label_csv, subdirs, VAL_NAMES};
 use crate::store::{AnnFormat, DataKind, Project, Task};
 
@@ -35,13 +35,6 @@ pub struct NormBox {
     /// Pontos-chave: x, y (0..1) e a visibilidade (0: fora; anotado) ou a confiança (previsto).
     pub points: Vec<(f32, f32, f32)>,
     pub skeleton: Skeleton,
-}
-
-impl NormBox {
-    /// Tem algo para desenhar além da caixa (um contorno ou pontos).
-    pub fn has_shape(&self) -> bool {
-        !self.polygon.is_empty() || !self.points.is_empty()
-    }
 }
 
 /// Uma imagem do projeto (ou testada).
@@ -361,38 +354,6 @@ pub fn image_size(path: &Path) -> Option<(u32, u32)> {
 /// As cores das caixas, por classe: tokens do tema, não cores fixas.
 pub const BOX_COLORS: &[&str] = &["primary", "success", "warning", "danger", "info", "accent"];
 
-/// Desenha as caixas sobre uma imagem mostrada com `fit: contain` numa área `area` (o
-/// tamanho do componente que tem a imagem e recebe as caixas). Apaga as caixas de antes
-/// (todo filho de `layer` que não é `keep`).
-pub fn draw_boxes(ui: &mut Ui, layer: ComponentId, keep: ComponentId, area: (f32, f32), size: Option<(u32, u32)>, boxes: &[NormBox]) {
-    let old: Vec<ComponentId> = ui.children(layer).iter().copied().filter(|c| *c != keep).collect();
-    ui.free_many(&old);
-    let Some((iw, ih)) = size.filter(|(w, h)| *w > 0 && *h > 0) else { return };
-    let (aw, ah) = area;
-    if aw <= 0.0 || ah <= 0.0 {
-        return;
-    }
-    // A imagem com `contain`: a escala que cabe e as faixas em volta.
-    let scale = (aw / iw as f32).min(ah / ih as f32);
-    let (dw, dh) = (iw as f32 * scale, ih as f32 * scale);
-    let (ox, oy) = ((aw - dw) / 2.0, (ah - dh) / 2.0);
-    for b in boxes {
-        let Ok(frame) = FraCaixa::create_in(ui, layer) else { continue };
-        frame.form.set_left(ui, f64::from(ox + b.x * dw));
-        frame.form.set_top(ui, f64::from(oy + b.y * dh));
-        frame.form.set_width(ui, f64::from((b.w * dw).max(2.0)));
-        frame.form.set_height(ui, f64::from((b.h * dh).max(2.0)));
-        let color = BOX_COLORS[b.class % BOX_COLORS.len()];
-        let text = match b.score {
-            Some(s) => format!("{} {:.0}%", b.label, s * 100.0),
-            None => b.label.clone(),
-        };
-        frame.lblCaixa.set_text(ui, text);
-        frame.rcCaixa.set_stroke(ui, ColorRef::token(color));
-        frame.lblCaixa.set_text_color(ui, ColorRef::token(color));
-    }
-}
-
 /// O tamanho de um componente já posto na tela (0 antes da primeira arrumação).
 pub fn size_of(ui: &mut Ui, id: ComponentId) -> (f32, f32) {
     ui.bounds(id).map_or((0.0, 0.0), |b| (b.width, b.height))
@@ -404,15 +365,12 @@ pub struct Thumb {
     pub title: String,
     pub detail: String,
     pub boxes: Vec<NormBox>,
-    pub size: Option<(u32, u32)>,
 }
 
 /// O tamanho do `fraMiniatura` (três por linha na janela padrão, com a prévia ao lado).
 pub const CARD_W: f32 = 164.0;
 pub const CARD_H: f32 = 180.0;
 pub const GAP: f32 = 12.0;
-/// A área da imagem dentro do cartão (o cartão menos o enchimento e as legendas).
-const PHOTO: (f32, f32) = (CARD_W - 12.0, CARD_H - 12.0 - 42.0);
 
 /// Refaz a grade: uma miniatura por item, com as caixas; `on_click(i)` ao clicar na i-ésima.
 /// A altura da grade é a das linhas, para o `ScrollBox` rolar até a última.
@@ -433,9 +391,8 @@ const THUMB_BATCH: usize = 6;
 /// Quantas miniaturas o cache guarda (cerca de 230 KB cada).
 const CACHE_MAX: usize = 400;
 
-/// Uma miniatura pronta, o tamanho da imagem original (para as caixas) e os pixels (para pintar
-/// contornos e pontos por cima, sem ler o arquivo de novo).
-type Ready = (aylis::core::Image, (u32, u32), std::sync::Arc<::image::RgbaImage>);
+/// Uma miniatura pronta.
+type Ready = aylis::core::Image;
 type CacheKey = (PathBuf, Option<std::time::SystemTime>);
 
 /// As miniaturas já feitas: voltar a uma página não lê os arquivos de novo. A data do
@@ -460,11 +417,9 @@ fn thumbnail(path: &Path) -> Option<Ready> {
     }
     let bytes = std::fs::read(path).ok()?;
     let full = ::image::load_from_memory(&bytes).ok()?;
-    let size = (full.width(), full.height());
-    let small = if size.0 > THUMB_PX || size.1 > THUMB_PX { full.thumbnail(THUMB_PX, THUMB_PX) } else { full };
-    let rgba = small.to_rgba8();
-    let pixels = std::sync::Arc::new(rgba.clone());
-    let ready = (aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw()), size, pixels);
+    let small = if full.width() > THUMB_PX || full.height() > THUMB_PX { full.thumbnail(THUMB_PX, THUMB_PX) } else { full };
+    let rgba = small.into_rgba8();
+    let ready = aylis::core::Image::rgba(rgba.width(), rgba.height(), rgba.into_raw());
     if let Ok(mut cache) = CACHE.lock() {
         if cache.len() >= CACHE_MAX {
             cache.clear();
@@ -485,9 +440,7 @@ struct Slot {
     path: PathBuf,
     card: Panel,
     image: ComponentId,
-    layer: ComponentId,
     boxes: Vec<NormBox>,
-    size: Option<(u32, u32)>,
 }
 
 /// Põe a miniatura no cartão, se ele ainda é o da mesma imagem (a página pode ter mudado).
@@ -495,27 +448,18 @@ fn show_thumb(ui: &mut Ui, slot: Slot, ready: Option<Ready>) {
     if slot.card.hint(ui) != slot.path.display().to_string() {
         return;
     }
-    let size = match ready {
-        Some((mut picture, size, pixels)) => {
-            if slot.boxes.iter().any(NormBox::has_shape) {
-                let mut painted = (*pixels).clone();
-                crate::overlay::draw(&mut painted, &slot.boxes);
-                picture = aylis::core::Image::rgba(painted.width(), painted.height(), painted.into_raw());
-            }
+    match ready {
+        Some(picture) => {
             if let Some(view) = ui.get_mut::<aylis::prelude::ImageView>(slot.image) {
                 view.set_picture(Some(picture));
             }
             ui.damage(slot.image);
-            Some(size)
         }
         None => {
             let _ = aylis::prelude::ImageView::set_image_file(ui, slot.image, &slot.path.display().to_string());
-            slot.size.or_else(|| image_size(&slot.path))
         }
-    };
-    if !slot.boxes.is_empty() {
-        draw_boxes(ui, slot.layer, slot.image, PHOTO, slot.size.or(size), &slot.boxes);
     }
+    crate::overlay::set(ui, slot.image, slot.boxes);
 }
 
 /// Devolve os cartões criados, na ordem de `items` (para marcar o selecionado). As fotos
@@ -544,9 +488,7 @@ pub fn fill_grid(ui: &mut Ui, owner: ComponentId, flow: FlowLayout, scroll: Comp
             path: item.path.clone(),
             card: card.pnlCard,
             image: card.imgFoto.id,
-            layer: card.lyFoto.id,
             boxes: item.boxes.clone(),
-            size: item.size,
         });
     }
     // As já no cache entram agora: a grade refeita a cada resultado do teste não pisca.

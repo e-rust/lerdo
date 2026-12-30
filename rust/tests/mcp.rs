@@ -50,10 +50,15 @@ fn creates_the_file_when_missing_and_refuses_broken_json() {
 
 /// Um `initialize` pelo HTTP; devolve a linha de status da resposta.
 fn initialize(ip: std::net::IpAddr, port: u16) -> String {
+    initialize_from(ip, port, "")
+}
+
+/// Como o [`initialize`], com mais cabeçalhos (cada um com o `\r\n`).
+fn initialize_from(ip: std::net::IpAddr, port: u16, headers: &str) -> String {
     use std::io::{Read, Write};
     let body = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}"#;
     let mut stream = std::net::TcpStream::connect((ip, port)).unwrap();
-    write!(stream, "POST /mcp HTTP/1.1\r\nHost: {ip}:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+    write!(stream, "POST /mcp HTTP/1.1\r\nHost: {ip}:{port}\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     let mut reply = String::new();
     stream.read_to_string(&mut reply).unwrap();
     reply.lines().next().unwrap_or_default().to_string()
@@ -71,6 +76,9 @@ fn outra_maquina_conecta_so_com_a_opcao() {
     lerdo::mcp::start(app.ui.poster(), port, false).unwrap();
     assert!(closed(lan));
     assert!(initialize(here, port).contains("200"));
+    // Uma página de outro site, aberta no navegador, não fala com o servidor.
+    assert!(initialize_from(here, port, "Origin: https://exemplo.com\r\n").contains("403"));
+    assert!(initialize_from(here, port, "Origin: http://localhost:3000\r\n").contains("200"));
 
     // Aceitando outras máquinas (religa na mesma porta): pelo IP da rede e daqui.
     lerdo::mcp::start(app.ui.poster(), port, true).unwrap();

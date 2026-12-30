@@ -612,7 +612,7 @@ com os pesos das classes (três ou mais, o `class_weights`): o ONNX calcula
 | `rust/src/assist.rs` e `trainer/lerdo_trainer/segment.py` | A varinha: o worker `segment` (o SAM fica aberto e responde cada clique) |
 | `rust/src/chain.rs` | A cadeia: o recorte de cada caixa para o modelo de outro projeto (e o giro pelos pontos-chave) |
 | `rust/src/watch.rs` e `trainer/lerdo_trainer/watch.py` | A aba Câmera: o worker `watch` (o vídeo ou o RTSP pelo OpenCV, o rastreamento, a regra e a foto), a lista dos alertas e a revisão |
-| `rust/src/overlay.rs` | O contorno e os pontos-chave pintados nas imagens |
+| `rust/src/overlay.rs` | As caixas, o contorno e os pontos-chave desenhados por cima das imagens |
 | `rust/src/annotate.rs` | A anotação: os `.txt` e as classes (e as perguntas em inglês de cada uma), e a conta do desenho (do mouse à imagem, as alças da caixa) |
 | `rust/src/suggest.rs` e `trainer/lerdo_trainer/suggest.py` | As sugestões: o comando `suggest` do worker (o modelo do projeto, OWLv2, Grounding DINO, SAM 3, Qwen3-VL, ViTPose, MediaPipe) e a leitura dos eventos para a aba Anotar e o MCP |
 | `docs/ROTEIRO.md` | O que falta no Lerdo, em etapas |

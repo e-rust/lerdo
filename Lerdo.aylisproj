@@ -127,7 +127,8 @@
   "theme": "themes/lerdo.json",
   "font": "Inter",
   "features": [
-    "http"
+    "http",
+    "mcp"
   ],
   "output": {
     "dir": "runtime",

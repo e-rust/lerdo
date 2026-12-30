@@ -93,16 +93,18 @@ pedem base legal na LGPD, aviso às pessoas e revisão humana das decisões.
 
 ## 7. O código próprio e o Aylis (visto na 0.34.0)
 
-O Aylis já tem o equivalente, e a troca ainda não foi feita:
+O que passou a ser do Aylis, e a parte que continua do Lerdo:
 
-- **Servidor MCP** (`rust/src/mcp.rs`): o `McpServer` agora atende a rede e pode dispensar o token.
-  A ponte stdio dele só fala com o app aberto; a do Lerdo também abre o app fechado e se registra
-  no Claude Desktop, e essa parte fica.
-- **Zoom** (`rust/src/zoom.rs`, `rust/src/forms/frazoom.rs`): o `set_overlay` do `ImageView` desenha
-  por cima da imagem e segue o zoom.
-- **Parar o treino com os processos filhos** (`rust/src/worker.rs`): o `spawn_helper`.
-- **Placas de vídeo** (`evSistema` em `forms/ambiente.json`): a função `aylis::gpus`.
-- **Parâmetros na URL** (`with_query` em `rust/src/net.rs`): o `percent_encode` do Aylis.
+- **Servidor MCP** (`rust/src/mcp.rs`): o transporte HTTP é o `aylis::mcp::http`. Ficam as
+  ferramentas, a ponte stdio (a do Aylis só fala com o app aberto; a do Lerdo também o abre) e o
+  registro no Claude Desktop.
+- **Caixas, contornos e pontos** (`rust/src/overlay.rs`): o `set_overlay` do `ImageView`, nas
+  miniaturas e na imagem grande. Fica o controle do zoom (`rust/src/zoom.rs`): o do Aylis amplia só
+  com Ctrl+roda, até 5x, e não arrasta com o mouse nem volta com dois cliques.
+- **Processos do treino** (`rust/src/worker.rs`): o `spawn_helper`. O treino e os filhos dele acabam
+  junto com o app, também quando ele cai. Fica a leitura da saída em linhas e eventos.
+- **Placas de vídeo**: a função `aylis::gpus`.
+- **Parâmetros na URL** (`with_query` em `rust/src/net.rs`): o `query` do `HttpRequest`.
 
 Continua próprio:
 

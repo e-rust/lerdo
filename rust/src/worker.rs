@@ -4,8 +4,11 @@
 use std::io::Read;
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use aylis::controls::{HelperChild, spawn_helper};
 
 pub const EVENT_PREFIX: &str = "@@lerdo ";
 
@@ -28,32 +31,18 @@ pub fn text(v: &serde_json::Value, key: &str) -> String {
     v.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_string()
 }
 
-/// O processo em andamento (para parar).
+/// O processo em andamento (para parar). Soltar não encerra: ele segue até acabar, ou até o app
+/// fechar (o programa auxiliar do Aylis nunca fica rodando sem o app).
 #[derive(Clone)]
 pub struct Process {
-    pid: u32,
+    child: Arc<Mutex<HelperChild>>,
 }
 
 impl Process {
-    /// Derruba a árvore inteira: os DataLoaders do PyTorch abrem processos filhos.
+    /// Encerra o processo e tudo o que ele abriu: os DataLoaders do PyTorch abrem processos filhos.
     pub fn kill(&self) {
-        let mut cmd = Command::new("taskkill");
-        cmd.args(["/PID", &self.pid.to_string(), "/T", "/F"]).stdout(Stdio::null()).stderr(Stdio::null());
-        hide_window(&mut cmd);
-        let _ = cmd.status();
+        self.child.lock().unwrap_or_else(PoisonError::into_inner).kill();
     }
-}
-
-/// Sem a janela de console piscando no Windows.
-pub fn hide_window(cmd: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(windows))]
-    let _ = cmd;
 }
 
 /// Inicia o processo; a saída (as duas) chega pelo canal, e `Exit` por último.
@@ -70,28 +59,40 @@ pub fn spawn_with_input(cmd: Command) -> std::io::Result<(Process, Receiver<Outp
 
 fn spawn_inner(mut cmd: Command, input: bool) -> std::io::Result<(Process, Receiver<Output>, Option<ChildStdin>)> {
     cmd.stdin(if input { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    hide_window(&mut cmd);
-    let mut child = cmd.spawn()?;
-    let pid = child.id();
-    let stdin = child.stdin.take();
+    let mut helper = spawn_helper(cmd)?;
+    let stdin = helper.child().stdin.take();
     let (tx, rx) = mpsc::channel();
     let mut readers = Vec::new();
-    if let Some(out) = child.stdout.take() {
+    if let Some(out) = helper.child().stdout.take() {
         let tx = tx.clone();
         readers.push(thread::spawn(move || read_lines(out, &tx)));
     }
-    if let Some(err) = child.stderr.take() {
+    if let Some(err) = helper.child().stderr.take() {
         let tx = tx.clone();
         readers.push(thread::spawn(move || read_lines(err, &tx)));
     }
+    let child = Arc::new(Mutex::new(helper));
+    // A thread guarda o processo até ele acabar: soltar a última referência o encerraria.
+    let running = child.clone();
     thread::spawn(move || {
         for reader in readers {
             let _ = reader.join();
         }
-        let code = child.wait().ok().and_then(|s| s.code());
-        let _ = tx.send(Output::Exit(code));
+        let _ = tx.send(Output::Exit(wait(&running)));
     });
-    Ok((Process { pid }, rx, stdin))
+    Ok((Process { child }, rx, stdin))
+}
+
+/// Espera o processo acabar sem segurar a trava: o `kill` entra no meio.
+fn wait(child: &Mutex<HelperChild>) -> Option<i32> {
+    loop {
+        let status = child.lock().unwrap_or_else(PoisonError::into_inner).try_wait();
+        match status {
+            Ok(Some(status)) => return status.code(),
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+            Err(_) => return None,
+        }
+    }
 }
 
 /// Linhas terminadas em `\n` ou `\r`: as barras de progresso (tqdm) reescrevem a linha com `\r`.

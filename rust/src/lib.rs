@@ -40,7 +40,7 @@ pub mod motion;
 pub mod net;
 /// As opções avançadas do treino: o padrão, a faixa e a dica de cada uma.
 pub mod options;
-/// Os contornos e os pontos pintados na imagem.
+/// As caixas, os contornos e os pontos desenhados por cima da imagem.
 pub mod overlay;
 /// As caixas sugeridas para anotar (o modelo do projeto, OWLv2, Grounding DINO).
 pub mod suggest;

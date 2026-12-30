@@ -537,7 +537,6 @@ impl FraTestar {
                 title: test_title(t),
                 detail: test_detail(t, doubt),
                 boxes: t.boxes.clone(),
-                size: t.size,
             })
             .collect();
         let form = self.form.id;

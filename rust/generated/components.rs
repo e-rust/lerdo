@@ -292,27 +292,6 @@ impl aylis::prelude::PropEnum for EmptyStateStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum FirewallStatusBlock {
-    #[default]
-    None,
-    Unknown,
-    Rule,
-    NotAllowed,
-    AllInbound,
-}
-
-impl aylis::prelude::PropEnum for FirewallStatusBlock {
-    const NAMES: &'static [&'static str] = &["none", "unknown", "rule", "not_allowed", "all_inbound"];
-    fn from_index(index: usize) -> Option<Self> {
-        [Self::None, Self::Unknown, Self::Rule, Self::NotAllowed, Self::AllInbound].get(index).copied()
-    }
-    fn index(self) -> usize {
-        self as usize
-    }
-}
-
-/// Os valores de um enum do acesso tipado.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FlowLayoutStyle {
     #[default]
     Default,
@@ -1021,50 +1000,6 @@ impl Default for ColumnSpec {
 
 /// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
 #[derive(Clone, Debug, PartialEq)]
-pub struct DiskSpace {
-    pub available: f64,
-    pub free: f64,
-    pub total: f64,
-}
-
-impl DiskSpace {
-    /// O registro lido do JSON.
-    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
-        Self {
-            available: v.get("available").and_then(|x| x.as_f64()).unwrap_or_default(),
-            free: v.get("free").and_then(|x| x.as_f64()).unwrap_or_default(),
-            total: v.get("total").and_then(|x| x.as_f64()).unwrap_or_default(),
-        }
-    }
-
-    /// O registro em JSON.
-    pub fn to_json(&self) -> aylis::json::serde_json::Value {
-        let mut m = aylis::json::serde_json::Map::new();
-        m.insert("available".into(), aylis::json::serde_json::Value::from(self.available));
-        m.insert("free".into(), aylis::json::serde_json::Value::from(self.free));
-        m.insert("total".into(), aylis::json::serde_json::Value::from(self.total));
-        aylis::json::serde_json::Value::Object(m)
-    }
-
-    /// A lista em JSON, como a tela grava.
-    pub fn list_text(items: &[Self]) -> String {
-        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
-    }
-
-    /// A lista do texto com o JSON (vazia se não é uma lista).
-    pub fn list_from_text(text: &str) -> Vec<Self> {
-        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
-    }
-}
-
-impl Default for DiskSpace {
-    fn default() -> Self {
-        Self::from_json(&aylis::json::serde_json::Value::Null)
-    }
-}
-
-/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
-#[derive(Clone, Debug, PartialEq)]
 pub struct FilterParam {
     pub name: String,
     pub value: String,
@@ -1099,106 +1034,6 @@ impl FilterParam {
 }
 
 impl Default for FilterParam {
-    fn default() -> Self {
-        Self::from_json(&aylis::json::serde_json::Value::Null)
-    }
-}
-
-/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
-#[derive(Clone, Debug, PartialEq)]
-pub struct FirewallStatus {
-    pub allowed: bool,
-    pub block: FirewallStatusBlock,
-    pub public_network: bool,
-}
-
-impl FirewallStatus {
-    /// O registro lido do JSON.
-    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
-        Self {
-            allowed: v.get("allowed").and_then(|x| x.as_bool()).unwrap_or_default(),
-            block: v.get("block").and_then(|x| x.as_str()).and_then(<FirewallStatusBlock as aylis::prelude::PropEnum>::from_name).or_else(|| <FirewallStatusBlock as aylis::prelude::PropEnum>::from_index(0)).expect("enum"),
-            public_network: v.get("public_network").and_then(|x| x.as_bool()).unwrap_or_default(),
-        }
-    }
-
-    /// O registro em JSON.
-    pub fn to_json(&self) -> aylis::json::serde_json::Value {
-        let mut m = aylis::json::serde_json::Map::new();
-        m.insert("allowed".into(), aylis::json::serde_json::Value::from(self.allowed));
-        m.insert("block".into(), aylis::json::serde_json::Value::from(aylis::prelude::PropEnum::name(self.block)));
-        m.insert("public_network".into(), aylis::json::serde_json::Value::from(self.public_network));
-        aylis::json::serde_json::Value::Object(m)
-    }
-
-    /// A lista em JSON, como a tela grava.
-    pub fn list_text(items: &[Self]) -> String {
-        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
-    }
-
-    /// A lista do texto com o JSON (vazia se não é uma lista).
-    pub fn list_from_text(text: &str) -> Vec<Self> {
-        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
-    }
-}
-
-impl Default for FirewallStatus {
-    fn default() -> Self {
-        Self::from_json(&aylis::json::serde_json::Value::Null)
-    }
-}
-
-/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
-#[derive(Clone, Debug, PartialEq)]
-pub struct GpuInfo {
-    pub name: String,
-    pub vendor: String,
-    pub vendor_id: i64,
-    pub device_id: i64,
-    pub driver: String,
-    pub node: String,
-    pub render_node: String,
-}
-
-impl GpuInfo {
-    /// O registro lido do JSON.
-    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
-        Self {
-            name: v.get("name").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-            vendor: v.get("vendor").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-            vendor_id: v.get("vendor_id").and_then(|x| x.as_i64()).unwrap_or_default(),
-            device_id: v.get("device_id").and_then(|x| x.as_i64()).unwrap_or_default(),
-            driver: v.get("driver").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-            node: v.get("node").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-            render_node: v.get("render_node").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-        }
-    }
-
-    /// O registro em JSON.
-    pub fn to_json(&self) -> aylis::json::serde_json::Value {
-        let mut m = aylis::json::serde_json::Map::new();
-        m.insert("name".into(), aylis::json::serde_json::Value::from(self.name.clone()));
-        m.insert("vendor".into(), aylis::json::serde_json::Value::from(self.vendor.clone()));
-        m.insert("vendor_id".into(), aylis::json::serde_json::Value::from(self.vendor_id));
-        m.insert("device_id".into(), aylis::json::serde_json::Value::from(self.device_id));
-        m.insert("driver".into(), aylis::json::serde_json::Value::from(self.driver.clone()));
-        m.insert("node".into(), aylis::json::serde_json::Value::from(self.node.clone()));
-        m.insert("render_node".into(), aylis::json::serde_json::Value::from(self.render_node.clone()));
-        aylis::json::serde_json::Value::Object(m)
-    }
-
-    /// A lista em JSON, como a tela grava.
-    pub fn list_text(items: &[Self]) -> String {
-        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
-    }
-
-    /// A lista do texto com o JSON (vazia se não é uma lista).
-    pub fn list_from_text(text: &str) -> Vec<Self> {
-        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
-    }
-}
-
-impl Default for GpuInfo {
     fn default() -> Self {
         Self::from_json(&aylis::json::serde_json::Value::Null)
     }
@@ -1549,59 +1384,6 @@ impl Default for OutputSpec {
 
 /// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
 #[derive(Clone, Debug, PartialEq)]
-pub struct ResourceUsage {
-    pub memory_total: f64,
-    pub memory_available: f64,
-    pub process_memory: f64,
-    pub process_cpu: f64,
-    pub cpu_count: i64,
-    pub system_cpu: f64,
-}
-
-impl ResourceUsage {
-    /// O registro lido do JSON.
-    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
-        Self {
-            memory_total: v.get("memory_total").and_then(|x| x.as_f64()).unwrap_or_default(),
-            memory_available: v.get("memory_available").and_then(|x| x.as_f64()).unwrap_or_default(),
-            process_memory: v.get("process_memory").and_then(|x| x.as_f64()).unwrap_or_default(),
-            process_cpu: v.get("process_cpu").and_then(|x| x.as_f64()).unwrap_or_default(),
-            cpu_count: v.get("cpu_count").and_then(|x| x.as_i64()).unwrap_or_default(),
-            system_cpu: v.get("system_cpu").and_then(|x| x.as_f64()).unwrap_or_default(),
-        }
-    }
-
-    /// O registro em JSON.
-    pub fn to_json(&self) -> aylis::json::serde_json::Value {
-        let mut m = aylis::json::serde_json::Map::new();
-        m.insert("memory_total".into(), aylis::json::serde_json::Value::from(self.memory_total));
-        m.insert("memory_available".into(), aylis::json::serde_json::Value::from(self.memory_available));
-        m.insert("process_memory".into(), aylis::json::serde_json::Value::from(self.process_memory));
-        m.insert("process_cpu".into(), aylis::json::serde_json::Value::from(self.process_cpu));
-        m.insert("cpu_count".into(), aylis::json::serde_json::Value::from(self.cpu_count));
-        m.insert("system_cpu".into(), aylis::json::serde_json::Value::from(self.system_cpu));
-        aylis::json::serde_json::Value::Object(m)
-    }
-
-    /// A lista em JSON, como a tela grava.
-    pub fn list_text(items: &[Self]) -> String {
-        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
-    }
-
-    /// A lista do texto com o JSON (vazia se não é uma lista).
-    pub fn list_from_text(text: &str) -> Vec<Self> {
-        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
-    }
-}
-
-impl Default for ResourceUsage {
-    fn default() -> Self {
-        Self::from_json(&aylis::json::serde_json::Value::Null)
-    }
-}
-
-/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
-#[derive(Clone, Debug, PartialEq)]
 pub struct Suggestion {
     pub label: String,
     pub detail: String,
@@ -1859,7 +1641,6 @@ impl Default for TextStyleRange {
         Self::from_json(&aylis::json::serde_json::Value::Null)
     }
 }
-include!("components/classes/ApplicationEvents.rs");
 include!("components/classes/Badge.rs");
 include!("components/classes/Button.rs");
 include!("components/classes/Chart.rs");

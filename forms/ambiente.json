@@ -194,10 +194,6 @@
         "read_only": true,
         "wrap": true,
         "align": "client"
-      },
-      {
-        "class": "ApplicationEvents",
-        "name": "evSistema"
       }
     ]
   }

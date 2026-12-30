@@ -2,8 +2,8 @@
 //! lê os treinos e as métricas, treina, para e testa o ONNX.
 //!
 //! Duas pontas:
-//! - o app aberto escuta em `http://127.0.0.1:<porta>/mcp` (o transporte HTTP do MCP, com a
-//!   resposta em JSON): só a própria máquina conecta, e um `Origin` de fora é recusado. Com
+//! - o app aberto escuta em `http://127.0.0.1:<porta>/mcp` (o transporte HTTP do MCP é o do
+//!   Aylis, `aylis::mcp::http`; aqui ficam as ferramentas): só a própria máquina conecta, e um `Origin` de fora é recusado. Com
 //!   "aceitar conexões de outras máquinas", escuta em todas as interfaces e qualquer máquina da
 //!   rede conecta;
 //! - `Lerdo.exe --mcp-stdio [--port N]` é a ponte para os clientes que só falam stdio (o
@@ -13,14 +13,15 @@
 //! A porta, se o servidor liga e se aceita outras máquinas ficam em `mcp.json`, na pasta de
 //! dados do app.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{IpAddr, Shutdown, TcpListener, TcpStream, UdpSocket};
+use std::io::{BufRead, Read, Write};
+use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use aylis::mcp::http::{self, Access, HttpServer};
 use aylis::prelude::{Poster, Ui};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,8 +36,6 @@ pub const DEFAULT_PORT: u16 = 47811;
 pub const SERVER_NAME: &str = "lerdo";
 /// As versões do protocolo que o servidor fala (a primeira é a preferida).
 const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
-/// O maior corpo de pedido aceito.
-const MAX_BODY: usize = 4 * 1024 * 1024;
 /// Quantas imagens um `predict` testa no máximo.
 const MAX_PREDICT: usize = 200;
 /// O máximo de imagens que o suggest_labeling testa numa pasta.
@@ -93,17 +92,15 @@ pub fn save_settings(settings: &Settings) -> Result<(), String> {
 // ---- O servidor HTTP (no app) ----
 
 struct Running {
-    port: u16,
+    server: HttpServer,
     external: bool,
-    stop: Arc<AtomicBool>,
-    listener: std::thread::JoinHandle<()>,
 }
 
 static SERVER: Mutex<Option<Running>> = Mutex::new(None);
 
 /// A porta em que o servidor está escutando agora.
 pub fn running_port() -> Option<u16> {
-    SERVER.lock().ok()?.as_ref().map(|r| r.port)
+    SERVER.lock().ok()?.as_ref().map(|r| r.server.port())
 }
 
 /// Se o servidor ligado aceita conexões de outras máquinas.
@@ -115,44 +112,31 @@ pub fn running_external() -> bool {
 /// parar). Com `external`, escuta em todas as interfaces (outras máquinas da rede conectam).
 /// Com a porta ocupada, devolve o erro e fica desligado.
 pub fn start(poster: Poster, port: u16, external: bool) -> Result<(), String> {
-    let same = SERVER.lock().ok().is_some_and(|s| s.as_ref().is_some_and(|r| r.port == port && r.external == external));
+    let same = SERVER.lock().ok().is_some_and(|s| s.as_ref().is_some_and(|r| r.server.port() == port && r.external == external));
     if same {
         return Ok(());
     }
     stop();
-    let address = if external { "0.0.0.0" } else { "127.0.0.1" };
-    let listener = TcpListener::bind((address, port))
-        .map_err(|e| format!("A porta {port} não está livre ({e}): escolha outra."))?;
-    let flag = Arc::new(AtomicBool::new(false));
-    let stop_flag = flag.clone();
-    let thread = std::thread::Builder::new()
-        .name("lerdo-mcp".into())
-        .spawn(move || {
-            for stream in listener.incoming() {
-                if stop_flag.load(Ordering::Relaxed) {
-                    break;
-                }
-                let Ok(stream) = stream else { continue };
-                let poster = poster.clone();
-                // Um pedido demorado (um teste do ONNX) não segura os outros.
-                let _ = std::thread::Builder::new().name("lerdo-mcp-req".into()).spawn(move || serve(stream, &poster));
-            }
-        })
-        .map_err(|e| e.to_string())?;
-    if let Ok(mut server) = SERVER.lock() {
-        *server = Some(Running { port, external, stop: flag, listener: thread });
+    // Sem token: o endereço que os clientes já têm continua valendo.
+    let access = Access { network: external, token: None };
+    let server = http::start_with(port, access, "lerdo-mcp", Arc::new(move |message| handle(&message, &poster)))
+        .map_err(|e| format!("O servidor não ligou ({e}): escolha outra porta."))?;
+    if let Ok(mut running) = SERVER.lock() {
+        *running = Some(Running { server, external });
     }
     Ok(())
 }
 
-/// Desliga o servidor (uma conexão a si mesmo destrava o `accept`) e espera a porta ficar livre,
-/// para religar logo em seguida na mesma porta.
+/// Desliga o servidor e espera a porta ficar livre, para religar logo em seguida na mesma porta
+/// (a thread que escuta fecha o soquete pouco depois do `stop` do Aylis).
 pub fn stop() {
     let running = SERVER.lock().ok().and_then(|mut s| s.take());
-    if let Some(r) = running {
-        r.stop.store(true, Ordering::Relaxed);
-        if TcpStream::connect_timeout(&([127, 0, 0, 1], r.port).into(), Duration::from_millis(300)).is_ok() {
-            let _ = r.listener.join();
+    if let Some(Running { server, external }) = running {
+        server.stop();
+        let address = if external { "0.0.0.0" } else { "127.0.0.1" };
+        let until = Instant::now() + Duration::from_secs(1);
+        while TcpListener::bind((address, server.port())).is_err() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 }
@@ -166,111 +150,13 @@ pub fn apply(poster: Poster) -> Result<(), String> {
     }
 }
 
-struct Request {
-    method: String,
-    path: String,
-    origin: Option<String>,
-    body: Vec<u8>,
-}
-
-fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
-    stream.set_read_timeout(Some(Duration::from_secs(30))).map_err(|e| e.to_string())?;
-    let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
-    let mut line = String::new();
-    reader.read_line(&mut line).map_err(|e| e.to_string())?;
-    let mut parts = line.split_whitespace();
-    let method = parts.next().unwrap_or_default().to_string();
-    let path = parts.next().unwrap_or_default().to_string();
-    let (mut length, mut origin) = (0usize, None);
-    loop {
-        let mut header = String::new();
-        if reader.read_line(&mut header).map_err(|e| e.to_string())? == 0 {
-            break;
-        }
-        let header = header.trim_end();
-        if header.is_empty() {
-            break;
-        }
-        if let Some((name, value)) = header.split_once(':') {
-            match name.trim().to_ascii_lowercase().as_str() {
-                "content-length" => length = value.trim().parse().map_err(|_| "Content-Length inválido")?,
-                "origin" => origin = Some(value.trim().to_string()),
-                _ => {}
-            }
-        }
-    }
-    if length > MAX_BODY {
-        return Err("Pedido grande demais.".into());
-    }
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).map_err(|e| e.to_string())?;
-    Ok(Request { method, path, origin, body })
-}
-
-fn respond(stream: &mut TcpStream, status: &str, body: &str) {
-    let content = if body.is_empty() { "" } else { "Content-Type: application/json\r\n" };
-    let head = format!("HTTP/1.1 {status}\r\n{content}Content-Length: {}\r\nConnection: close\r\n\r\n", body.len());
-    let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(body.as_bytes());
-    let _ = stream.flush();
-    let _ = stream.shutdown(Shutdown::Both);
-}
-
-/// Só a própria máquina: uma página aberta no navegador não fala com o servidor (o `Origin`
-/// dela é de fora).
-fn local_origin(origin: &str) -> bool {
-    let host = origin.split("://").nth(1).unwrap_or(origin);
-    let host = host.split('/').next().unwrap_or_default();
-    let host = if host.starts_with('[') { host.split(']').next().map(|h| format!("{h}]")).unwrap_or_default() } else { host.split(':').next().unwrap_or_default().to_string() };
-    matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
-}
-
-fn serve(mut stream: TcpStream, poster: &Poster) {
-    let request = match read_request(&mut stream) {
-        Ok(r) => r,
-        Err(e) => return respond(&mut stream, "400 Bad Request", &json!({ "error": e }).to_string()),
-    };
-    if request.origin.as_deref().is_some_and(|o| !local_origin(o)) {
-        return respond(&mut stream, "403 Forbidden", &json!({ "error": "Origin de fora" }).to_string());
-    }
-    if request.path.split('?').next() != Some("/mcp") {
-        return respond(&mut stream, "404 Not Found", "");
-    }
-    match request.method.as_str() {
-        "POST" => {}
-        // Sem o fluxo SSE do servidor: as respostas vão no corpo do POST.
-        "GET" | "DELETE" => return respond(&mut stream, "405 Method Not Allowed", ""),
-        _ => return respond(&mut stream, "405 Method Not Allowed", ""),
-    }
-    let message: Value = match serde_json::from_slice(&request.body) {
-        Ok(v) => v,
-        Err(e) => {
-            let error = json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": format!("JSON inválido: {e}") } });
-            return respond(&mut stream, "400 Bad Request", &error.to_string());
-        }
-    };
-    let reply = match message {
-        Value::Array(batch) => {
-            let replies: Vec<Value> = batch.iter().filter_map(|m| handle(m, poster)).collect();
-            (!replies.is_empty()).then(|| Value::Array(replies))
-        }
-        single => handle(&single, poster),
-    };
-    match reply {
-        Some(reply) => respond(&mut stream, "200 OK", &reply.to_string()),
-        // Só notificações: aceitas, sem corpo.
-        None => respond(&mut stream, "202 Accepted", ""),
-    }
-}
-
 // ---- O JSON-RPC do MCP ----
 
 fn handle(message: &Value, poster: &Poster) -> Option<Value> {
-    let id = message.get("id").cloned();
+    // Notificação (sem id): nada a responder.
+    let id = message.get("id").cloned()?;
     let method = message.get("method").and_then(Value::as_str).unwrap_or_default();
     let params = message.get("params").cloned().unwrap_or(Value::Null);
-    // Notificação (sem id): nada a responder.
-    let id = id?;
     let result = match method {
         "initialize" => {
             let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or_default();
@@ -278,7 +164,7 @@ fn handle(message: &Value, poster: &Poster) -> Option<Value> {
             Ok(json!({
                 "protocolVersion": version,
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": SERVER_NAME, "title": "Lerdo", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": SERVER_NAME, "title": "Lerdo", "version": aylis::app_version() },
                 "instructions": "O Lerdo treina modelos de imagem (classificação, vários rótulos, detecção, segmentação, \
                     pontos-chave, anomalia e semelhança) e gera o ONNX. Comece por list_projects; get_project mostra as pastas \
                     e o estado; create_project cria e update_project muda um projeto (os dados, os parâmetros e as opções \

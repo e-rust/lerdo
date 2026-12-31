@@ -55,6 +55,12 @@ impl ListBox {
     pub fn set_selected(self, ui: &mut Ui, value: &[f64]) {
         handles::write(ui, self.id, "selected", handles::numbers_value(value))
     }
+    pub fn drag_select(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "drag_select").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_drag_select(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "drag_select", value)
+    }
     pub fn on_change(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_change"))
     }

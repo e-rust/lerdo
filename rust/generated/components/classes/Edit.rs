@@ -217,6 +217,12 @@ impl Edit {
     pub fn set_keyboard_suggestions(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "keyboard_suggestions", value)
     }
+    pub fn content_type(self, ui: &Ui) -> aylis::prelude::ContentType {
+        handles::read_enum::<aylis::prelude::ContentType>(ui, self.id, "content_type")
+    }
+    pub fn set_content_type(self, ui: &mut Ui, value: aylis::prelude::ContentType) {
+        handles::write(ui, self.id, "content_type", PropValue::enum_value(value))
+    }
     pub fn keyboard_image_types(self, ui: &Ui) -> Vec<String> {
         handles::read_list(ui, self.id, "keyboard_image_types")
     }

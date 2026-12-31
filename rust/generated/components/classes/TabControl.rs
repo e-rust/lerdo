@@ -55,11 +55,47 @@ impl TabControl {
     pub fn set_tab_width(self, ui: &mut Ui, value: f64) {
         handles::write(ui, self.id, "tab_width", value)
     }
+    pub fn closable(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "closable").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_closable(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "closable", value)
+    }
+    pub fn auto_close(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "auto_close").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_auto_close(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "auto_close", value)
+    }
+    pub fn reorder(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "reorder").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_reorder(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "reorder", value)
+    }
+    pub fn show_list(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "show_list").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_show_list(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "show_list", value)
+    }
     pub fn on_change(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_change"))
     }
     pub fn set_on_change(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_change", Into::<String>::into(value))
+    }
+    pub fn on_close(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_close"))
+    }
+    pub fn set_on_close(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_close", Into::<String>::into(value))
+    }
+    pub fn on_reorder(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_reorder"))
+    }
+    pub fn set_on_reorder(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_reorder", Into::<String>::into(value))
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()

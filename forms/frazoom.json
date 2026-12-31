@@ -18,28 +18,16 @@
         "style": "muted"
       },
       {
-        "class": "Layout",
-        "name": "lyArea",
+        "class": "Image",
+        "name": "imgFoto",
+        "zoomable": true,
+        "wheel_zoom": true,
+        "drag_pan": true,
+        "max_zoom": 8,
+        "zoom_bounds": "image",
+        "on_transform": "imgFoto_transform",
         "align": "client",
-        "hit_test": true,
-        "clip_children": true,
-        "captures_wheel": true,
-        "captures_gesture": true,
-        "captures_zoom_wheel": true,
-        "children": [
-          {
-            "class": "Layout",
-            "name": "lyFolha",
-            "children": [
-              {
-                "class": "Image",
-                "name": "imgFoto",
-                "align": "client",
-                "hit_test": false
-              }
-            ]
-          }
-        ]
+        "captures_zoom_wheel": true
       }
     ]
   }

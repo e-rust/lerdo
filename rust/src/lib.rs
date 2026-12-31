@@ -66,8 +66,6 @@ pub mod video;
 pub mod watch;
 /// O processo do Python e a leitura dos eventos dele.
 pub mod worker;
-/// O zoom da imagem ampliada.
-pub mod zoom;
 
 /// Cria o aplicativo: tema, idioma, assets e os forms marcados como "criar no início",
 /// com os handlers de todos os forms registrados.

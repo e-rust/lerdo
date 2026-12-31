@@ -37,6 +37,12 @@ impl Pagination {
     pub fn set_total_visible(self, ui: &mut Ui, value: i64) {
         handles::write(ui, self.id, "total_visible", value)
     }
+    pub fn hover_highlight(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "hover_highlight").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_hover_highlight(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "hover_highlight", value)
+    }
     pub fn on_change(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_change"))
     }

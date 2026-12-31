@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use lerdo::annotate::{self, Handle, Mapping};
 use lerdo::gallery::NormBox;
 use lerdo::store::{AnnFormat, DataSource, Project, Task};
-use lerdo::zoom::Zoom;
 
 /// Uma pasta de teste limpa (com o `LERDO_HOME` dentro dela: nada vai para o `.lerdo` de verdade).
 fn temp(name: &str) -> PathBuf {
@@ -271,17 +270,14 @@ fn contornos_e_pontos_no_coco() {
 #[test]
 fn do_mouse_para_a_imagem_com_e_sem_zoom() {
     // Uma imagem 200x100 numa área 400x400: cabe com 400x200, com faixas de 100 em cima e embaixo.
-    let map = Mapping::new((400.0, 400.0), Zoom::default(), (200, 100)).unwrap();
-    assert_eq!(map.origin, (0.0, 100.0));
-    assert_eq!(map.size, (400.0, 200.0));
+    let map = Mapping { origin: (0.0, 100.0), size: (400.0, 200.0) };
     assert_eq!(map.to_norm((200.0, 200.0)), (0.5, 0.5));
-    assert_eq!(map.to_area((1.0, 1.0)), (400.0, 300.0));
-    // Com zoom 2 e a folha deslocada, o mesmo ponto da imagem anda junto.
-    let zoom = Zoom { scale: 2.0, x: -100.0, y: -50.0 };
-    let map = Mapping::new((400.0, 400.0), zoom, (200, 100)).unwrap();
-    let (x, y) = map.to_area((0.5, 0.5));
-    assert_eq!(map.to_norm((x, y)), (0.5, 0.5));
-    assert_eq!(map.size, (800.0, 400.0));
+    assert_eq!(map.to_sheet((1.0, 1.0)), (400.0, 200.0));
+    // Com zoom 2 e a imagem deslocada: a folha anda com ela, e a tolerância cai pela metade.
+    let zoomed = Mapping { origin: (-100.0, 0.0), size: (800.0, 400.0) };
+    let (x, y) = zoomed.to_sheet((0.5, 0.25));
+    assert_eq!(zoomed.to_norm((zoomed.origin.0 + x, zoomed.origin.1 + y)), (0.5, 0.25));
+    assert_eq!(zoomed.tolerance(8.0), (map.tolerance(8.0).0 / 2.0, map.tolerance(8.0).1 / 2.0));
 }
 
 #[test]

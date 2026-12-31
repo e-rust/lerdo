@@ -485,16 +485,16 @@
             "cursor": "crosshair",
             "children": [
               {
+                "class": "Image",
+                "name": "imgFoto",
+                "max_zoom": 8,
+                "zoom_bounds": "image",
+                "align": "client",
+                "hit_test": false
+              },
+              {
                 "class": "Layout",
-                "name": "lyFolha",
-                "children": [
-                  {
-                    "class": "Image",
-                    "name": "imgFoto",
-                    "align": "client",
-                    "hit_test": false
-                  }
-                ]
+                "name": "lyFolha"
               }
             ]
           }

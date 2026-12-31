@@ -43,6 +43,12 @@ impl ProgressBar {
     pub fn set_color(self, ui: &mut Ui, value: impl Into<handles::ColorRef>) {
         handles::write(ui, self.id, "color", Into::<handles::ColorRef>::into(value))
     }
+    pub fn indeterminate(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "indeterminate").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_indeterminate(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "indeterminate", value)
+    }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }

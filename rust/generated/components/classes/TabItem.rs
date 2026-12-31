@@ -37,6 +37,12 @@ impl TabItem {
     pub fn set_on_show(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_show", Into::<String>::into(value))
     }
+    pub fn on_first_show(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_first_show"))
+    }
+    pub fn set_on_first_show(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_first_show", Into::<String>::into(value))
+    }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }

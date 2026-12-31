@@ -49,6 +49,12 @@ impl FlowLayout {
     pub fn set_baseline(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "baseline", value)
     }
+    pub fn bidi_mode(self, ui: &Ui) -> aylis::prelude::BidiMode {
+        handles::read_enum::<aylis::prelude::BidiMode>(ui, self.id, "bidi_mode")
+    }
+    pub fn set_bidi_mode(self, ui: &mut Ui, value: aylis::prelude::BidiMode) {
+        handles::write(ui, self.id, "bidi_mode", PropValue::enum_value(value))
+    }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }

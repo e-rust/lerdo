@@ -136,9 +136,9 @@ impl FrmPrincipal {
     pub fn refresh(&mut self, ui: &mut Ui) {
         self.data.projects = store::list();
         let items: Vec<ListViewItem> = if self.data.projects.is_empty() {
-            vec![ListViewItem { title: "Nenhum projeto ainda".into(), detail: "Clique em Novo projeto para começar.".into() }]
+            vec![ListViewItem { title: "Nenhum projeto ainda".into(), detail: "Clique em Novo projeto para começar.".into(), ..Default::default() }]
         } else {
-            self.data.projects.iter().map(|p| ListViewItem { title: p.name.clone(), detail: p.detail() }).collect()
+            self.data.projects.iter().map(|p| ListViewItem { title: p.name.clone(), detail: p.detail(), ..Default::default() }).collect()
         };
         self.lvProjetos.set_items(ui, &items);
         // O projeto aberto continua marcado na lista.

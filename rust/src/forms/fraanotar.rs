@@ -28,7 +28,6 @@ use crate::session;
 use crate::store::{self, Project};
 use crate::suggest::{self, Event};
 use crate::worker::{Output, Process};
-use crate::zoom::Zoom;
 
 /// A distância (em pixels da tela) em que a borda de uma caixa se deixa pegar.
 const GRAB_PX: f32 = 7.0;
@@ -69,7 +68,6 @@ pub struct Data {
     boxes: Vec<NormBox>,
     selected: Option<usize>,
     size: Option<(u32, u32)>,
-    view: Zoom,
     drag: Option<Drag>,
     /// Os retângulos na tela, um por caixa, e o da caixa sendo desenhada.
     frames: Vec<FraCaixaComponents>,
@@ -247,7 +245,7 @@ impl FraAnotar {
         self.finish_drag(ui);
         let index = index.min(self.data.images.len() - 1);
         self.data.index = index;
-        self.data.view = Zoom::default();
+        self.whole_picture(ui);
         self.data.selected = None;
         self.data.drawing.clear();
         self.clear_assist_prompt();
@@ -584,7 +582,7 @@ impl FraAnotar {
             return;
         }
         let form = self.form.id;
-        ui.on(self.lyArea.id, "on_resize", move |ui, _, _| {
+        ui.on(self.imgFoto.id, "on_resize", move |ui, _, _| {
             ui.with_form(form, |f: &mut FraAnotar, ui| f.place(ui, true));
         });
         for event in ["on_wheel", "on_gesture", "on_pointer_down", "on_pointer_move", "on_pointer_up", "on_dbl_click", "on_key_down"] {
@@ -595,35 +593,49 @@ impl FraAnotar {
         }
     }
 
-    fn area(&self, ui: &mut Ui) -> (f32, f32) {
-        gallery::size_of(ui, self.lyArea.id)
+    /// Onde a imagem está agora: o zoom é o do `Image`, e aqui o mouse fica livre para desenhar.
+    fn mapping(&self, ui: &Ui) -> Option<Mapping> {
+        self.data.size?;
+        let r = ImageView::image_rect(ui, self.imgFoto.id)?;
+        Some(Mapping { origin: (r.x, r.y), size: (r.width, r.height) })
     }
 
-    fn mapping(&self, ui: &mut Ui) -> Option<Mapping> {
-        Mapping::new(self.area(ui), self.data.view, self.data.size?)
+    /// Volta à imagem inteira (as caixas, o `place` refaz).
+    fn whole_picture(&self, ui: &mut Ui) {
+        ImageView::set_view(ui, self.imgFoto.id, 1.0, PointF::ZERO);
     }
 
-    /// Põe a folha (a imagem e as caixas) no lugar do zoom; `redraw`: refaz as caixas.
-    fn place(&mut self, ui: &mut Ui, redraw: bool) {
-        let area = self.area(ui);
-        if area.0 <= 0.0 || area.1 <= 0.0 {
-            return;
+    /// Anda com a imagem ampliada.
+    fn pan(&self, ui: &mut Ui, by: PointF) {
+        if let Some(v) = ImageView::view(ui, self.imgFoto.id) {
+            ImageView::set_view(ui, self.imgFoto.id, v.zoom, PointF::new(v.offset.x + by.x, v.offset.y + by.y));
         }
-        self.data.view.keep_inside(area, self.data.size);
-        let view = self.data.view;
-        self.lyFolha.set_left(ui, f64::from(view.x));
-        self.lyFolha.set_top(ui, f64::from(view.y));
-        self.lyFolha.set_width(ui, f64::from(area.0 * view.scale));
-        self.lyFolha.set_height(ui, f64::from(area.1 * view.scale));
+    }
+
+    /// Amplia (ou reduz) `factor` vezes, com o ponto `at` da área parado no lugar.
+    fn zoom_by(&self, ui: &mut Ui, factor: f32, at: PointF) {
+        if let Some(v) = ImageView::view(ui, self.imgFoto.id) {
+            ImageView::zoom_at(ui, self.imgFoto.id, v.zoom * factor, at);
+        }
+    }
+
+    /// Põe a folha das caixas bem em cima da imagem; `redraw`: refaz as caixas.
+    fn place(&mut self, ui: &mut Ui, redraw: bool) {
+        if let Some(map) = self.mapping(ui) {
+            self.lyFolha.set_left(ui, f64::from(map.origin.0));
+            self.lyFolha.set_top(ui, f64::from(map.origin.1));
+            self.lyFolha.set_width(ui, f64::from(map.size.0));
+            self.lyFolha.set_height(ui, f64::from(map.size.1));
+        }
         if redraw {
             self.draw_boxes(ui);
         }
     }
 
     /// O retângulo de uma caixa dentro da folha (em pixels da tela).
-    fn sheet_rect(&self, map: &Mapping, b: &NormBox) -> (f32, f32, f32, f32) {
-        let (x, y) = map.to_area((b.x, b.y));
-        (x - self.data.view.x, y - self.data.view.y, (b.w * map.size.0).max(2.0), (b.h * map.size.1).max(2.0))
+    fn sheet_rect(map: &Mapping, b: &NormBox) -> (f32, f32, f32, f32) {
+        let (x, y) = map.to_sheet((b.x, b.y));
+        (x, y, (b.w * map.size.0).max(2.0), (b.h * map.size.1).max(2.0))
     }
 
     fn set_rect(ui: &mut Ui, frame: &FraCaixaComponents, rect: (f32, f32, f32, f32)) {
@@ -641,7 +653,7 @@ impl FraAnotar {
         let Some(map) = self.mapping(ui) else { return };
         for b in self.data.boxes.clone() {
             let Ok(frame) = FraCaixa::create_in(ui, self.lyFolha.id) else { continue };
-            Self::set_rect(ui, &frame, self.sheet_rect(&map, &b));
+            Self::set_rect(ui, &frame, Self::sheet_rect(&map, &b));
             let color = BOX_COLORS[b.class % BOX_COLORS.len()];
             frame.lblCaixa.set_text(ui, b.label.clone());
             frame.lblCaixa.set_text_color(ui, ColorRef::token(color));
@@ -652,7 +664,7 @@ impl FraAnotar {
         self.data.hints.clear();
         for b in self.current_suggestions() {
             let Ok(frame) = FraCaixa::create_in(ui, self.lyFolha.id) else { continue };
-            Self::set_rect(ui, &frame, self.sheet_rect(&map, &b));
+            Self::set_rect(ui, &frame, Self::sheet_rect(&map, &b));
             let color = BOX_COLORS[b.class % BOX_COLORS.len()];
             let score = b.score.map_or(String::new(), |s| format!(" {:.0}%", s * 100.0));
             frame.lblCaixa.set_text(ui, format!("{}{score}?", b.label));
@@ -698,13 +710,12 @@ impl FraAnotar {
         match (event, args) {
             ("on_wheel", EventArgs::Wheel(e)) => {
                 // Um dente da roda vem com 100: cerca de 20%.
-                self.data.view.around((e.position.x, e.position.y), 1.0018f32.powf(e.delta.y.clamp(-400.0, 400.0)));
+                self.zoom_by(ui, 1.0018f32.powf(e.delta.y.clamp(-400.0, 400.0)), e.position);
                 self.place(ui, true);
             }
             ("on_gesture", EventArgs::Gesture(e)) => {
-                self.data.view.around((e.center.x, e.center.y), e.delta_scale);
-                self.data.view.x += e.pan.x;
-                self.data.view.y += e.pan.y;
+                self.zoom_by(ui, e.delta_scale, e.center);
+                self.pan(ui, e.pan);
                 self.place(ui, true);
             }
             ("on_pointer_down", EventArgs::Pointer(e)) => {
@@ -717,7 +728,9 @@ impl FraAnotar {
                 if self.data.kind == Kind::Polygons && !self.data.drawing.is_empty() {
                     self.close_drawing(ui);
                 } else {
-                    self.data.view = Zoom::default();
+                    // O segundo clique já começou uma caixa: com a imagem noutro lugar, o soltar a gravaria.
+                    self.finish_drag(ui);
+                    self.whole_picture(ui);
                     self.place(ui, true);
                 }
             }
@@ -798,8 +811,7 @@ impl FraAnotar {
         };
         match drag {
             Drag::Pan { last } => {
-                self.data.view.x += at.0 - last.0;
-                self.data.view.y += at.1 - last.1;
+                self.pan(ui, PointF::new(at.0 - last.0, at.1 - last.1));
                 self.data.drag = Some(Drag::Pan { last: at });
                 self.place(ui, false);
             }
@@ -807,7 +819,7 @@ impl FraAnotar {
                 let Some(map) = self.mapping(ui) else { return };
                 let (x, y, w, h) = annotate::from_corners(from, map.to_norm(at));
                 let b = NormBox { x, y, w, h, ..NormBox::default() };
-                let rect = self.sheet_rect(&map, &b);
+                let rect = Self::sheet_rect(&map, &b);
                 let rubber = match self.data.rubber {
                     Some(r) => r,
                     None => {
@@ -832,7 +844,7 @@ impl FraAnotar {
                 } else {
                     annotate::drag(&original, handle, d)
                 };
-                let rect = self.sheet_rect(&map, &moved);
+                let rect = Self::sheet_rect(&map, &moved);
                 self.data.boxes[index] = moved;
                 self.data.drag = Some(Drag::Edit { index, handle, from, original, moved: true });
                 if self.data.kind == Kind::Boxes {
@@ -1125,11 +1137,7 @@ impl FraAnotar {
 
     /// Os contornos, os pontos com o esqueleto e o contorno sendo desenhado.
     fn draw_shapes(&mut self, ui: &mut Ui, map: &Mapping) {
-        let view = self.data.view;
-        let at = |n: (f32, f32)| {
-            let a = map.to_area(n);
-            (a.0 - view.x, a.1 - view.y)
-        };
+        let at = |n: (f32, f32)| map.to_sheet(n);
         let boxes = self.data.boxes.clone();
         for (i, b) in boxes.iter().enumerate() {
             let color = BOX_COLORS[b.class % BOX_COLORS.len()];
@@ -1798,18 +1806,14 @@ impl FraAnotar {
         if !self.data.assist_on {
             return;
         }
-        let view = self.data.view;
-        let at = |n: (f32, f32)| {
-            let a = map.to_area(n);
-            (a.0 - view.x, a.1 - view.y)
-        };
+        let at = |n: (f32, f32)| map.to_sheet(n);
         let color = BOX_COLORS[self.data.class % BOX_COLORS.len()];
         if let Some(b) = self.data.assist_shape.clone() {
             if self.data.kind == Kind::Polygons && b.polygon.len() >= 3 {
                 let points: Vec<(f32, f32)> = b.polygon.iter().map(|p| at(*p)).collect();
                 self.add_path(ui, &[points], true, color, Some(35), 2.5);
             } else if let Ok(frame) = FraCaixa::create_in(ui, self.lyFolha.id) {
-                Self::set_rect(ui, &frame, self.sheet_rect(map, &b));
+                Self::set_rect(ui, &frame, Self::sheet_rect(map, &b));
                 frame.lblCaixa.set_text(ui, format!("{}?", b.label));
                 frame.lblCaixa.set_text_color(ui, ColorRef::token(color));
                 frame.rcCaixa.set_stroke(ui, ColorRef::token(color));
@@ -1821,7 +1825,7 @@ impl FraAnotar {
             && let Ok(frame) = FraCaixa::create_in(ui, self.lyFolha.id)
         {
             let b = NormBox { x, y, w, h, ..NormBox::default() };
-            Self::set_rect(ui, &frame, self.sheet_rect(map, &b));
+            Self::set_rect(ui, &frame, Self::sheet_rect(map, &b));
             frame.lblCaixa.set_text(ui, "");
             frame.rcCaixa.set_stroke(ui, ColorRef::token("#FFFFFF"));
             frame.rcCaixa.set_stroke_dash(ui, &[3.0, 3.0]);

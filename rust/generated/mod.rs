@@ -180,6 +180,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("fraComparar.cbMetricaComp_change", aylis::prelude::instances::form_handler(FraComparar::cbMetricaComp_change));
     ui.register_handler("fraComparar.cdsTreinos_after_scroll", aylis::prelude::instances::form_handler(FraComparar::cdsTreinos_after_scroll));
     ui.register_form_class("fraZoom", FraZoom::bind);
+    ui.register_handler("fraZoom.imgFoto_transform", aylis::prelude::instances::form_handler(FraZoom::imgFoto_transform));
     ui.register_form_class("fraOpcao", FraOpcao::bind);
     ui.register_handler("fraOpcao.dlgPastaOpcao_select", aylis::prelude::instances::form_handler(FraOpcao::dlgPastaOpcao_select));
     ui.register_handler("fraOpcao.btnOpcaoPadrao_click", aylis::prelude::instances::form_handler(FraOpcao::btnOpcaoPadrao_click));

@@ -16,7 +16,6 @@ use serde_json::{json, Value};
 use crate::gallery::{self, NormBox};
 use crate::scan;
 use crate::store::{AnnFormat, Project, Task};
-use crate::zoom::Zoom;
 
 /// O que se anota em cada imagem.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -863,8 +862,7 @@ pub fn prepare_new(project: &mut Project) -> Result<(), String> {
 
 // ---- A conta do desenho ----
 
-/// Onde a imagem aparece na área (em pixels da área): a folha ampliada pelo zoom, com a imagem
-/// inteira dentro dela (`contain`).
+/// Onde a imagem inteira aparece na área, com o zoom (em pixels da área; ampliada, passa dela).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mapping {
     pub origin: (f32, f32),
@@ -872,25 +870,14 @@ pub struct Mapping {
 }
 
 impl Mapping {
-    pub fn new(area: (f32, f32), view: Zoom, image: (u32, u32)) -> Option<Self> {
-        let (iw, ih) = (image.0 as f32, image.1 as f32);
-        if area.0 <= 0.0 || area.1 <= 0.0 || iw <= 0.0 || ih <= 0.0 {
-            return None;
-        }
-        let sheet = (area.0 * view.scale, area.1 * view.scale);
-        let fit = (sheet.0 / iw).min(sheet.1 / ih);
-        let size = (iw * fit, ih * fit);
-        let origin = (view.x + (sheet.0 - size.0) / 2.0, view.y + (sheet.1 - size.1) / 2.0);
-        Some(Self { origin, size })
-    }
-
     /// Um ponto da área em 0..1 da imagem (sem prender: fora da imagem passa de 0..1).
     pub fn to_norm(&self, p: (f32, f32)) -> (f32, f32) {
         ((p.0 - self.origin.0) / self.size.0, (p.1 - self.origin.1) / self.size.1)
     }
 
-    pub fn to_area(&self, n: (f32, f32)) -> (f32, f32) {
-        (self.origin.0 + n.0 * self.size.0, self.origin.1 + n.1 * self.size.1)
+    /// Um ponto (0..1 da imagem) na folha das caixas, que fica bem em cima da imagem.
+    pub fn to_sheet(&self, n: (f32, f32)) -> (f32, f32) {
+        (n.0 * self.size.0, n.1 * self.size.1)
     }
 
     /// `px` pixels da área em 0..1 da imagem, em x e em y.

@@ -25,6 +25,36 @@ impl Splitter {
     pub fn set_min_size(self, ui: &mut Ui, value: f64) {
         handles::write(ui, self.id, "min_size", value)
     }
+    pub fn max_size(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "max_size").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_max_size(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "max_size", value)
+    }
+    pub fn collapsible(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "collapsible").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_collapsible(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "collapsible", value)
+    }
+    pub fn collapsed(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "collapsed").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_collapsed(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "collapsed", value)
+    }
+    pub fn on_moved(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_moved"))
+    }
+    pub fn set_on_moved(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_moved", Into::<String>::into(value))
+    }
+    pub fn on_collapse(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_collapse"))
+    }
+    pub fn set_on_collapse(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_collapse", Into::<String>::into(value))
+    }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }

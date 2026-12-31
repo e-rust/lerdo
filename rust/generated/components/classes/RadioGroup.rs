@@ -43,6 +43,12 @@ impl RadioGroup {
     pub fn set_columns(self, ui: &mut Ui, value: i64) {
         handles::write(ui, self.id, "columns", value)
     }
+    pub fn disabled_items(self, ui: &Ui) -> Vec<String> {
+        handles::read_list(ui, self.id, "disabled_items")
+    }
+    pub fn set_disabled_items(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
+        handles::write(ui, self.id, "disabled_items", handles::list_value(value))
+    }
     pub fn on_change(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_change"))
     }

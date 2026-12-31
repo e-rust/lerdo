@@ -221,7 +221,7 @@ impl FraGaleria {
         let size = sample.size.or_else(|| gallery::image_size(&sample.path));
         let dims = size.map_or(String::new(), |(w, h)| format!("{w}×{h} · "));
         self.lblPreviaDetalhe.set_text(ui, format!("{dims}{}\n{}", sample.label, sample.path.display()));
-        frazoom::show(ui, self.frPrevia, Some((sample.path, size, sample.boxes)));
+        frazoom::show(ui, self.frPrevia, Some((sample.path, sample.boxes)));
     }
 
     pub fn cbFiltro_change(&mut self, ui: &mut Ui, sender: crate::generated::ComboBox, value: String) {

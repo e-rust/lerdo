@@ -31,6 +31,12 @@ impl GridLayout {
     pub fn set_min_column_width(self, ui: &mut Ui, value: f64) {
         handles::write(ui, self.id, "min_column_width", value)
     }
+    pub fn column_widths(self, ui: &Ui) -> Vec<f64> {
+        handles::read_numbers(ui, self.id, "column_widths")
+    }
+    pub fn set_column_widths(self, ui: &mut Ui, value: &[f64]) {
+        handles::write(ui, self.id, "column_widths", handles::numbers_value(value))
+    }
     pub fn gap(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "gap").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }

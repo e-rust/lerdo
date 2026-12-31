@@ -75,7 +75,7 @@ impl FrmDatasets {
             return;
         }
         self.btnBuscar.set_enabled(ui, true);
-        let items: Vec<ListViewItem> = found.iter().map(|d| ListViewItem { title: d.id.clone(), detail: d.detail() }).collect();
+        let items: Vec<ListViewItem> = found.iter().map(|d| ListViewItem { title: d.id.clone(), detail: d.detail(), ..Default::default() }).collect();
         self.lvDatasets.set_items(ui, &items);
         let allowed = found.iter().filter(|d| d.license.commercial.allowed()).count();
         let mut text = match found.len() {

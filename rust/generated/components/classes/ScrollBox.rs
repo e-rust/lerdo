@@ -43,6 +43,12 @@ impl ScrollBox {
     pub fn set_horizontal(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "horizontal", value)
     }
+    pub fn both(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "both").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_both(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "both", value)
+    }
     pub fn pull_to_refresh(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "pull_to_refresh").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -126,6 +132,12 @@ impl ScrollBox {
     }
     pub fn set_scroll_position(self, ui: &mut Ui, value: f64) {
         handles::write(ui, self.id, "scroll_position", value)
+    }
+    pub fn scroll_x(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "scroll_x").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_scroll_x(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "scroll_x", value)
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()

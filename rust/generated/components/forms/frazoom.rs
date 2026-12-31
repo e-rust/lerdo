@@ -5,8 +5,6 @@
 pub struct FraZoom {
     pub form: Form,
     pub lblZoom: Label,
-    pub lyArea: Layout,
-    pub lyFolha: Layout,
     pub imgFoto: Image,
     pub data: super::frazoom::Data,
 }
@@ -17,8 +15,6 @@ pub struct FraZoom {
 pub struct FraZoomComponents {
     pub form: Form,
     pub lblZoom: Label,
-    pub lyArea: Layout,
-    pub lyFolha: Layout,
     pub imgFoto: Image,
 }
 
@@ -38,8 +34,6 @@ impl FraZoom {
         let instance = Self {
             form: Form { id: root },
             lblZoom: Label { id: handles::resolve(ui, root, "lblZoom", "Label", &mut problems) },
-            lyArea: Layout { id: handles::resolve(ui, root, "lyArea", "Layout", &mut problems) },
-            lyFolha: Layout { id: handles::resolve(ui, root, "lyFolha", "Layout", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
             data: Default::default(),
         };
@@ -49,8 +43,6 @@ impl FraZoom {
         ui.set_form_components(root, Box::new(FraZoomComponents {
             form: instance.form,
             lblZoom: instance.lblZoom,
-            lyArea: instance.lyArea,
-            lyFolha: instance.lyFolha,
             imgFoto: instance.imgFoto,
         }));
         Ok(Box::new(instance))
@@ -130,19 +122,5 @@ impl FraZoom {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
-    }
-
-    /// O Layout deste form com o nome (`None` se não há um Layout com ele).
-    pub fn find_layout(&self, name: &str) -> Option<Layout> {
-        match name {
-            "lyArea" => Some(self.lyArea),
-            "lyFolha" => Some(self.lyFolha),
-            _ => None,
-        }
-    }
-
-    /// O Layout que disparou o evento (`None` se o `sender` não é um Layout deste form).
-    pub fn sender_as_layout(&self, ui: &Ui, sender: ComponentId) -> Option<Layout> {
-        self.find_layout(ui.name(sender)?)
     }
 }

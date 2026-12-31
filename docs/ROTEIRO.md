@@ -91,7 +91,7 @@ Como cada caso usa as etapas acima:
 Reconhecimento facial e câmeras de loja lidam com dados pessoais (biométricos, no caso do rosto):
 pedem base legal na LGPD, aviso às pessoas e revisão humana das decisões.
 
-## 7. O código próprio e o Aylis (visto na 0.34.0)
+## 7. O código próprio e o Aylis (visto na 0.35.0)
 
 O que passou a ser do Aylis, e a parte que continua do Lerdo:
 
@@ -99,8 +99,10 @@ O que passou a ser do Aylis, e a parte que continua do Lerdo:
   ferramentas, a ponte stdio (a do Aylis só fala com o app aberto; a do Lerdo também o abre) e o
   registro no Claude Desktop.
 - **Caixas, contornos e pontos** (`rust/src/overlay.rs`): o `set_overlay` do `ImageView`, nas
-  miniaturas e na imagem grande. Fica o controle do zoom (`rust/src/zoom.rs`): o do Aylis amplia só
-  com Ctrl+roda, até 5x, e não arrasta com o mouse nem volta com dois cliques.
+  miniaturas e na imagem grande.
+- **Zoom da imagem** (`frazoom.rs` e `fraanotar.rs`): o do `Image`. Na imagem grande, a roda, o
+  arrasto e os dois cliques são dele; na aba Anotar, o mouse desenha as caixas e o código move a
+  vista (`set_view`, `zoom_at`).
 - **Processos do treino** (`rust/src/worker.rs`): o `spawn_helper`. O treino e os filhos dele acabam
   junto com o app, também quando ele cai. Fica a leitura da saída em linhas e eventos.
 - **Placas de vídeo**: a função `aylis::gpus`.

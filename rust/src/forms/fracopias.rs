@@ -13,17 +13,16 @@ use serde_json::{Value, json};
 use crate::gallery::{self, NormBox, Sample, Thumb, file_name};
 use crate::generated::{FraCopias, ListViewItem, frazoom};
 use crate::store::{self, plural};
-use crate::worker::{self, Output, Process, num, text};
+use crate::worker::{self, Output, Process, text};
 use crate::{pyenv, session};
 
-/// Uma cópia da prévia: o arquivo, as caixas levadas junto e o tamanho (ou o erro).
+/// Uma cópia da prévia: o arquivo e as caixas levadas junto (ou o erro).
 #[derive(Clone)]
 struct CopyResult {
     /// A receita que gerou esta cópia (para reaproveitar a cópia quando a lista muda).
     recipe: store::Recipe,
     path: PathBuf,
     boxes: Vec<NormBox>,
-    size: Option<(u32, u32)>,
     error: Option<String>,
 }
 
@@ -119,6 +118,7 @@ impl FraCopias {
             .map(|(i, r)| ListViewItem {
                 title: format!("Cópia {}", i + 1),
                 detail: if r.is_active() { r.label() } else { "sem filtro (fica fora do treino)".into() },
+                ..Default::default()
             })
             .collect();
         self.data.loading = true;
@@ -397,10 +397,6 @@ impl FraCopias {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    let size = match (num(&v, "width"), num(&v, "height")) {
-                        (Some(w), Some(h)) => Some((w as u32, h as u32)),
-                        _ => None,
-                    };
                     let recipe = self.data.job.get(index).cloned().unwrap_or_default();
                     if v.get("error").is_none() {
                         gallery::preload(std::path::Path::new(&text(&v, "image")));
@@ -410,7 +406,6 @@ impl FraCopias {
                             recipe,
                             path: PathBuf::from(text(&v, "image")),
                             boxes,
-                            size,
                             error: v.get("error").and_then(Value::as_str).map(str::to_string),
                         });
                         changed = true;
@@ -490,10 +485,7 @@ impl FraCopias {
     fn render_zoom(&mut self, ui: &mut Ui) {
         let (title, info, image) = match (self.data.sample.clone(), self.data.zoom) {
             (None, _) => (String::new(), String::new(), None),
-            (Some(s), None) => {
-                let size = s.size.or_else(|| gallery::image_size(&s.path));
-                ("Original".to_string(), file_name(&s.path), Some((s.path, size, s.boxes)))
-            }
+            (Some(s), None) => ("Original".to_string(), file_name(&s.path), Some((s.path, s.boxes))),
             (Some(_), Some(index)) => {
                 let copy = self.data.results.get(index).cloned().flatten();
                 let info = match &copy {
@@ -501,7 +493,7 @@ impl FraCopias {
                     Some(_) => session::project().copies.recipes.get(index).map(store::Recipe::label).unwrap_or_default(),
                     None => "Gerando a cópia...".to_string(),
                 };
-                let image = copy.filter(|c| c.error.is_none()).map(|c| (c.path, c.size, c.boxes));
+                let image = copy.filter(|c| c.error.is_none()).map(|c| (c.path, c.boxes));
                 (format!("Cópia {}", index + 1), info, image)
             }
         };

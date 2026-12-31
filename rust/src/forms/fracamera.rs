@@ -11,7 +11,7 @@ use aylis::prelude::*;
 use std::path::PathBuf;
 
 use crate::generated::frazoom;
-use crate::gallery::{self, NormBox};
+use crate::gallery::NormBox;
 use crate::generated::FraCamera;
 use crate::session;
 use crate::store::{self, Watch};
@@ -126,10 +126,7 @@ impl FraCamera {
             format!("Em {} do vídeo{when} · confiança {}% · {verdict}", watch::time_text(a.time), store::decimal(a.score * 100.0, 1)),
         );
         // A foto já tem a caixa desenhada: a prévia mostra só a foto.
-        let picture = a.snapshot.as_ref().map(PathBuf::from).filter(|p| p.is_file()).map(|path| {
-            let size = gallery::image_size(&path);
-            (path, size, Vec::<NormBox>::new())
-        });
+        let picture = a.snapshot.as_ref().map(PathBuf::from).filter(|p| p.is_file()).map(|path| (path, Vec::<NormBox>::new()));
         frazoom::show(ui, self.frCamFoto, picture);
     }
 

@@ -612,9 +612,8 @@ impl FraTestar {
             }
         }
         self.lblPreviaTesteDetalhe.set_text(ui, lines.join("\n"));
-        let path = t.heatmap.clone().unwrap_or(t.path.clone());
-        let size = t.size.or_else(|| gallery::image_size(&path));
-        frazoom::show(ui, self.frPreviaTeste, Some((path, size, t.boxes)));
+        let path = t.heatmap.unwrap_or(t.path);
+        frazoom::show(ui, self.frPreviaTeste, Some((path, t.boxes)));
     }
 
     pub fn btnEscolherTeste_click(&mut self, ui: &mut Ui, sender: crate::generated::Button) -> Result<(), String> {

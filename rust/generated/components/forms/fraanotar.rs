@@ -48,8 +48,8 @@ pub struct FraAnotar {
     pub lblSugestoes: Label,
     pub lblDicaAnotar: Label,
     pub lyArea: Layout,
-    pub lyFolha: Layout,
     pub imgFoto: Image,
+    pub lyFolha: Layout,
     pub data: super::fraanotar::Data,
 }
 
@@ -102,8 +102,8 @@ pub struct FraAnotarComponents {
     pub lblSugestoes: Label,
     pub lblDicaAnotar: Label,
     pub lyArea: Layout,
-    pub lyFolha: Layout,
     pub imgFoto: Image,
+    pub lyFolha: Layout,
 }
 
 impl std::ops::Deref for FraAnotar {
@@ -165,8 +165,8 @@ impl FraAnotar {
             lblSugestoes: Label { id: handles::resolve(ui, root, "lblSugestoes", "Label", &mut problems) },
             lblDicaAnotar: Label { id: handles::resolve(ui, root, "lblDicaAnotar", "Label", &mut problems) },
             lyArea: Layout { id: handles::resolve(ui, root, "lyArea", "Layout", &mut problems) },
-            lyFolha: Layout { id: handles::resolve(ui, root, "lyFolha", "Layout", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
+            lyFolha: Layout { id: handles::resolve(ui, root, "lyFolha", "Layout", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -218,8 +218,8 @@ impl FraAnotar {
             lblSugestoes: instance.lblSugestoes,
             lblDicaAnotar: instance.lblDicaAnotar,
             lyArea: instance.lyArea,
-            lyFolha: instance.lyFolha,
             imgFoto: instance.imgFoto,
+            lyFolha: instance.lyFolha,
         }));
         Ok(Box::new(instance))
     }

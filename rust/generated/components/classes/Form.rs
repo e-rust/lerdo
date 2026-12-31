@@ -331,6 +331,12 @@ impl Form {
     pub fn set_orientation(self, ui: &mut Ui, value: aylis::prelude::FormOrientation) {
         handles::write(ui, self.id, "orientation", PropValue::enum_value(value))
     }
+    pub fn bidi_mode(self, ui: &Ui) -> aylis::prelude::BidiMode {
+        handles::read_enum::<aylis::prelude::BidiMode>(ui, self.id, "bidi_mode")
+    }
+    pub fn set_bidi_mode(self, ui: &mut Ui, value: aylis::prelude::BidiMode) {
+        handles::write(ui, self.id, "bidi_mode", PropValue::enum_value(value))
+    }
     pub fn host(self, ui: &Ui) -> Option<ComponentId> {
         handles::read_ref(ui, self.id, "host")
     }
@@ -1143,6 +1149,9 @@ impl Form {
     }
     pub fn bring_to_front(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "bring_to_front", &[]).map(|_| ())
+    }
+    pub fn finish_autofill(self, ui: &mut Ui, save: bool) -> Result<(), String> {
+        handles::try_call(ui, self.id, "finish_autofill", &[save.into()]).map(|_| ())
     }
     pub fn set_activation_token(self, ui: &mut Ui, token: &str) -> Result<(), String> {
         handles::try_call(ui, self.id, "set_activation_token", &[PropValue::String(token.to_string())]).map(|_| ())

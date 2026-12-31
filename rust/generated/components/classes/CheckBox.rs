@@ -31,6 +31,18 @@ impl CheckBox {
     pub fn set_checked(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "checked", value)
     }
+    pub fn grayed(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "grayed").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_grayed(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "grayed", value)
+    }
+    pub fn allow_grayed(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "allow_grayed").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_allow_grayed(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "allow_grayed", value)
+    }
     pub fn box_size(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "box_size").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }
@@ -42,6 +54,12 @@ impl CheckBox {
     }
     pub fn set_on_change(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_change", Into::<String>::into(value))
+    }
+    pub fn state(self, ui: &Ui) -> aylis::prelude::CheckState {
+        handles::read_enum::<aylis::prelude::CheckState>(ui, self.id, "state")
+    }
+    pub fn set_state(self, ui: &mut Ui, value: aylis::prelude::CheckState) {
+        handles::write(ui, self.id, "state", PropValue::enum_value(value))
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
